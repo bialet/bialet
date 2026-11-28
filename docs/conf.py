@@ -78,17 +78,23 @@ def _replace_placeholders(app, docname, source):
 
 
 def _generate_ai_prompt_js(app):
-    """Build _static/ai-prompt.js from prompt-guide.md so the AI prompt page's
-    "Copy Prompt" button can copy it without duplicating the text."""
-    src = os.path.join(os.path.dirname(__file__), 'prompt-guide.md')
-    dest_dir = os.path.join(os.path.dirname(__file__), '_static')
-    dest = os.path.join(dest_dir, 'ai-prompt.js')
-    with open(src, encoding='utf-8') as f:
-        content = f.read()
+    """Build _static/ai-prompt.js from the prompt files so the AI prompt page's
+    "Copy" buttons can copy them without duplicating the text."""
+    here = os.path.dirname(__file__)
+    parts = {}
+    for key, name in (('core', 'prompt-guide.md'),
+                      ('reference', 'prompt-reference.md')):
+        with open(os.path.join(here, name), encoding='utf-8') as f:
+            parts[key] = f.read()
+    dest_dir = os.path.join(here, '_static')
     os.makedirs(dest_dir, exist_ok=True)
-    with open(dest, 'w', encoding='utf-8') as f:
-        f.write('// Auto-generated from prompt-guide.md during the docs build. Do not edit directly.\n')
-        f.write('window.BIALET_AI_PROMPT = ' + json.dumps(content) + ';\n')
+    with open(os.path.join(dest_dir, 'ai-prompt.js'), 'w', encoding='utf-8') as f:
+        f.write('// Auto-generated from the prompt files during the docs build. '
+                'Do not edit directly.\n')
+        f.write('window.BIALET_AI_PROMPT = '
+                + json.dumps(parts['core']) + ';\n')
+        f.write('window.BIALET_AI_PROMPT_FULL = '
+                + json.dumps(parts['core'] + '\n\n' + parts['reference']) + ';\n')
 
 
 def setup(app):
@@ -120,7 +126,7 @@ extensions = [
 myst_heading_anchors = 3
 
 templates_path = ['_templates']
-exclude_patterns = ['requirements.txt', 'prompt-guide.md', 'examples/example.md']
+exclude_patterns = ['requirements.txt', 'prompt-guide.md', 'prompt-reference.md', 'examples/example.md']
 
 highlight_language = 'wren'
 highlight_options = {'guess_lang': False}

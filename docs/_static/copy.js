@@ -69,8 +69,12 @@
     document.querySelectorAll("[data-copy-prompt]").forEach(function (button) {
       var label = button.querySelector("[data-copy-label]");
       var original = label ? label.textContent : "";
+      var text =
+        button.getAttribute("data-copy-prompt") === "full"
+          ? window.BIALET_AI_PROMPT_FULL
+          : window.BIALET_AI_PROMPT;
       button.addEventListener("click", function () {
-        copy(window.BIALET_AI_PROMPT, function () {
+        copy(text, function () {
           if (label) label.textContent = "Copied";
           flash(button, function () {
             if (label) label.textContent = original;

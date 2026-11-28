@@ -9,10 +9,12 @@ templates, the database API, and project structure — so it writes idiomatic
 ```{admonition} How to use it
 :class: tip
 
-1. Copy the whole block below.
+1. Copy **Part 1** below.
 2. Paste it as the first message in a new chat (or as a system/project prompt).
 3. Follow it with what you want to build, e.g. "Build a guestbook app with a
    name and message field."
+4. When the task needs auth, cron, uploads, JSON endpoints or tests, paste
+   **Part 2** as well — or start with the full prompt.
 ```
 
 ````{admonition} Using a coding agent?
@@ -31,12 +33,18 @@ below, not both.
 ````
 
 <div class="ai-prompt-actions">
-  <button type="button" class="sd-sphinx-override sd-btn sd-text-wrap sd-btn-outline-secondary" data-copy-prompt>
-    <span data-copy-label>Copy Prompt</span>
+  <button type="button" class="sd-sphinx-override sd-btn sd-text-wrap sd-btn-outline-secondary" data-copy-prompt="core">
+    <span data-copy-label>Copy Part 1</span>
+  </button>
+  <button type="button" class="sd-sphinx-override sd-btn sd-text-wrap sd-btn-outline-secondary" data-copy-prompt="full">
+    <span data-copy-label>Copy the full prompt (Part 1 + 2)</span>
   </button>
 </div>
 
 <div class="copy-status" role="status" aria-live="polite"></div>
+
+Part 1 is roughly a third shorter than the full prompt: it covers everything a
+normal app needs and leaves the long tail for later.
 
 <p>Or feed the whole site to your tool:
 <a href="llms.txt">llms.txt</a> (index) and
@@ -45,5 +53,17 @@ below, not both.
 ---
 
 ```{literalinclude} prompt-guide.md
+:language: markdown
+```
+
+(part-2)=
+## Part 2 — when the task needs it
+
+Dates, optional filters, shared logic, sessions and auth, cron, uploads,
+external modules, Markdown files, JSON APIs, HTMX, a complete worked example and
+the test suite. Nothing here is needed to build a CRUD page; read it when the
+task calls for it.
+
+```{literalinclude} prompt-reference.md
 :language: markdown
 ```
