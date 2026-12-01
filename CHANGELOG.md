@@ -4,7 +4,7 @@ Releases 1.2.6–1.2.13 were tagged and published on the
 [releases page](https://github.com/bialet/bialet/releases); this file resumes at
 1.2.14.
 
-## Unreleased
+## 1.2.30 — 2026-12-01
 
 ### Added
 
@@ -13,6 +13,15 @@ Releases 1.2.6–1.2.13 were tagged and published on the
   call above all — delays a start or a restart by its own duration, so the page
   asks for short ticks and small per-call timeouts.
 
+### Changed
+
+- The AI prompt page is split in two. Part 1 keeps philosophy, Wren, routing,
+  views, database, models, controllers, request/response, security and styling;
+  Part 2 holds dates, optional filters, shared logic, sessions and auth, cron,
+  uploads, external modules, Markdown, JSON APIs, HTMX, the worked example and
+  the tests. Two buttons copy Part 1 alone or the full prompt; Part 1 is about a
+  third shorter, which is what a normal app needs.
+
 ### Fixed
 
 - A first cron tick that does network I/O no longer keeps the server from
@@ -20,13 +29,17 @@ Releases 1.2.6–1.2.13 were tagged and published on the
   HTTP process, and a tick holds `run_mutex` for its whole run while the
   `pthread_atfork` prepare handler waits on that same mutex: the port was
   listening but nothing replied until the tick ended. The thread now starts in
-  the supervisor once the child reports ready. This is the bug fixed on master
-  by `a4aee44` and shipped in this release; `1.2.29` and earlier are affected
-  (POSIX only, Windows has no `fork()`).
+  the supervisor once the child reports ready, so a fresh server answers in
+  milliseconds even when the first tick spends 20 s on an unresponsive host.
+  `1.2.29` and every earlier release are affected; Windows has no `fork()` and
+  never was.
 - A `fork()` that does have to wait for a background run now says so instead of
   hanging silently: after 100 ms the supervisor logs
   `fork delayed <N>ms by a background run`, naming the cron tick or the
   file-watch migration and the `Http` timeout that would shorten it.
+- [Pitfalls](docs/pitfalls.md) and [Recipes](docs/recipes.md) said a `Query`
+  takes three positional arguments. It takes seven; eight or more fails with
+  `Query does not implement 'fetch(_,_,_,_,_,_,_,_)'`.
 
 ## 1.2.29 — 2026-11-24
 

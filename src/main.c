@@ -245,8 +245,10 @@ static long timespec_diff_ms(const struct timespec* from,
 }
 
 static void atfork_prepare(void) {
-  struct timespec before;
-  struct timespec after;
+  // Initialized so a failed clock_gettime() leaves a zero delta rather than an
+  // indeterminate one; the mutex work below must happen regardless.
+  struct timespec before = {0, 0};
+  struct timespec after = {0, 0};
   clock_gettime(CLOCK_MONOTONIC, &before);
   pthread_mutex_lock(&run_mutex);
   clock_gettime(CLOCK_MONOTONIC, &after);
