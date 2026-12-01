@@ -3747,6 +3747,62 @@ else
   skip_test "Cron does not delay server  " "requires local POSIX binary access"
 fi
 
+# Tests - A delayed fork is logged
+# The start-up fix does not remove the lock itself: a tick in flight when the
+# HTTP child dies still delays the fork that replaces it by the length of the
+# tick. That is the residual case, and it used to be silent -- the supervisor
+# sat in fork() with no log line at all. It must now warn with the measured
+# wait. The tick holds run_mutex for 8 s; the child is killed with its 1 s CPU
+# limit while the tick is spinning, so the replacement fork has to wait.
+if [[ "$TARGET_EXEC" != "-" && "$IS_WINE" == 0 ]]; then
+  fork_warn_line=$LINENO
+  _test_start_ms=$(now_ms)
+  fork_warn_root=$(mktemp -d)
+  fork_warn_log=/tmp/tests-forkwarn.log
+  rm -f "$fork_warn_log"
+  cat > "$fork_warn_root/_cron.wren" <<'CRON_EOF'
+Cron.every(1) { |d|
+  System.print("CRON-SPIN-START")
+  var until = Date.now.unix + 8
+  while (Date.now.unix < until) {}
+}
+CRON_EOF
+  printf 'return "alive"\n' > "$fork_warn_root/index.wren"
+  printf 'var i = 0\nwhile (true) { i = i + 1 }\n' > "$fork_warn_root/spin.wren"
+  require_free_port "$HOST" "$CRON_PORT" "delayed fork server"
+  "$TARGET_EXEC" -h "$HOST" -p "$CRON_PORT" -c 1 -C 2 -l "$fork_warn_log" \
+    "$fork_warn_root" > /dev/null 2>&1 &
+  disown
+  wait_http "http://$HOST:$CRON_PORT/" 200 20
+  # The marker means the tick owns run_mutex; killing the child now cannot
+  # race with the tick not having started yet.
+  fork_warn_spinning=0
+  for _ in $(seq 1 50); do
+    grep -q "CRON-SPIN-START" "$fork_warn_log" 2>/dev/null && fork_warn_spinning=1 && break
+    sleep 0.2
+  done
+  curl -s -o /dev/null --max-time 10 "http://$HOST:$CRON_PORT/spin"
+  fork_warn_seen=0
+  for _ in $(seq 1 100); do
+    grep -E -q "fork delayed [0-9]+ ?ms by a background run" "$fork_warn_log" 2>/dev/null \
+      && fork_warn_seen=1 && break
+    sleep 0.2
+  done
+  fork_warn_after=""
+  wait_http "http://$HOST:$CRON_PORT/" 200 20
+  fork_warn_after=$(curl -s --max-time 5 "http://$HOST:$CRON_PORT/" 2>/dev/null)
+  stop_matching_servers "$TARGET_EXEC -h $HOST -p $CRON_PORT -c 1 -C 2 -l $fork_warn_log"
+  rm -rf "$fork_warn_root"
+  if [[ "$fork_warn_spinning" == 1 && "$fork_warn_seen" == 1 && "$fork_warn_after" == "alive" ]]; then
+    report_result "Delayed fork is logged     " "$fork_warn_line" 0
+  else
+    report_result "Delayed fork is logged     " "$fork_warn_line" 1 \
+      "spinning:$fork_warn_spinning warned:$fork_warn_seen served:$fork_warn_after (log: $fork_warn_log)"
+  fi
+else
+  skip_test "Delayed fork is logged     " "requires local POSIX binary access"
+fi
+
 # Tests - bialet dev
 # `bialet dev` must serve the current directory, turn on live reload and error
 # pages for that run, inject the live-reload script into HTML, and bump the

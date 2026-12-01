@@ -225,14 +225,47 @@ void* cron_thread(void* arg) {
 // tz_lock too (after run_mutex, the order a Date call takes them in): a
 // thread logging at the moment of fork() would otherwise leave the child
 // with a held lock and no thread to release it.
+// How long the last fork() waited for run_mutex. Only the thread that forks
+// writes it (the supervisor's main thread), so no lock is needed.
+static long fork_lock_wait_ms = 0;
+
+// Warning threshold for that wait. A healthy fork sees a few microseconds. A
+// cron tick that makes an outbound Http call holds run_mutex for seconds, and
+// the supervisor only learns about it by hanging in fork(), with no log line at
+// all -- which is how "the app takes minutes to come up" gets misread as a slow
+// boot. Logging from the prepare handler would take the stdio lock while a
+// background run may be using it, so the parent logs the measurement after
+// releasing both locks.
+#define FORK_LOCK_WARN_MS 100
+
+static long timespec_diff_ms(const struct timespec* from,
+                             const struct timespec* to) {
+  return (long)((to->tv_sec - from->tv_sec) * 1000L +
+                (to->tv_nsec - from->tv_nsec) / 1000000L);
+}
+
 static void atfork_prepare(void) {
+  struct timespec before;
+  struct timespec after;
+  clock_gettime(CLOCK_MONOTONIC, &before);
   pthread_mutex_lock(&run_mutex);
+  clock_gettime(CLOCK_MONOTONIC, &after);
+  fork_lock_wait_ms = timespec_diff_ms(&before, &after);
   tz_lock();
 }
 
 static void atfork_parent(void) {
   tz_unlock();
   pthread_mutex_unlock(&run_mutex);
+  if(fork_lock_wait_ms >= FORK_LOCK_WARN_MS) {
+    char wait[32];
+    snprintf(wait, sizeof(wait), "%ld", fork_lock_wait_ms);
+    message(yellow("Warning"), "fork delayed", wait,
+            "ms by a background run (a cron tick or a file-watch migration "
+            "holds the lock while its Wren code runs; keep cron jobs short, "
+            "move long network work out of the tick or give its Http calls a "
+            "small timeout)");
+  }
 }
 
 static void atfork_child(void) {
