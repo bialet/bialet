@@ -4,6 +4,19 @@ Releases 1.2.6–1.2.13 were tagged and published on the
 [releases page](https://github.com/bialet/bialet/releases); this file resumes at
 1.2.14.
 
+## Unreleased
+
+### Added
+
+- Releases now also publish to WinGet (`winget install Bialet.Bialet`),
+  Chocolatey (`choco install bialet`) and a Scoop bucket (`scoop bucket add
+  bialet https://github.com/bialet/scoop-bialet`). All three ship the same
+  `windows-x86_64.zip` and the SHA256 published in `SHA256SUMS`, so each
+  installs the binary the release page offers. Every channel is optional: it
+  publishes when its credentials exist and otherwise logs a warning and skips
+  the push, so a release never fails over a package that is not registered yet.
+  The one-time setup for each is in `packaging/README.md`.
+
 ## 1.2.30 — 2026-12-01
 
 ### Added

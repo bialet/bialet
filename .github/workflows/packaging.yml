@@ -1,0 +1,307 @@
+name: Package managers
+
+# Publishes one release to WinGet, Chocolatey and Scoop.
+#
+# All three read the published windows-x86_64.zip, so this runs after the GitHub
+# release exists: a manifest that points at an asset nobody can download is
+# rejected by the registry, or worse, accepted and broken. It is also runnable
+# by hand to republish a tag whose packaging failed, without re-cutting the
+# release.
+#
+# One-time setup per channel (account, repository, secret) is in
+# packaging/README.md. A channel whose credentials are absent renders its
+# manifest, prints it to the job log and skips the push with a warning, so a
+# release never fails over a package that has not been registered yet.
+#
+# Two of the three need a Windows runner: wingetcreate.exe is a Windows binary,
+# and Chocolatey ships on the Windows image. Neither runs on Linux.
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Tag to publish (for example v1.2.30)
+        required: true
+        type: string
+    secrets:
+      WINGET_TOKEN:
+        required: false
+      CHOCOLATEY_API_KEY:
+        required: false
+      SCOOP_BUCKET_TOKEN:
+        required: false
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to publish (for example v1.2.30)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# One publishing run per tag: a manual dispatch and a release call must not both
+# push the same version to the same registry.
+concurrency:
+  group: packaging-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  # ── Render, verify and hand off ────────────────────────────────
+  # Runs once so the three channels agree byte for byte on the digest, and so a
+  # missing or mismatched asset fails here rather than in three registries.
+  prepare:
+    name: Render manifests
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    # Prereleases publish nothing: each registry keeps one version per package,
+    # and an RC must not become what `winget install` serves. Every job here
+    # needs this one, so they skip together.
+    if: ${{ !contains(inputs.tag, '-') }}
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      sha256: ${{ steps.version.outputs.sha256 }}
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          # An explicit tag ref, not the bare name: checkout resolves a branch
+          # before a tag, so a branch called v1.3.0 would win.
+          ref: refs/tags/${{ inputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      # A manual dispatch must not publish an unreviewed commit. The release
+      # workflow already guards its call, but a dispatch bypasses that.
+      - name: Tag must be on main
+        run: |
+          set -euo pipefail
+          TAG_SHA=$(git rev-parse --verify "refs/tags/${TAG}^{commit}")
+          if [ "$(git rev-parse HEAD)" != "${TAG_SHA}" ]; then
+            echo "::error::checked out $(git rev-parse HEAD), but tag ${TAG} is ${TAG_SHA}"
+            exit 1
+          fi
+          git fetch --no-tags origin main:refs/remotes/origin/main
+          if ! git merge-base --is-ancestor "${TAG_SHA}" origin/main; then
+            echo "::error::tag ${TAG} points at a commit that is not on main"
+            exit 1
+          fi
+
+      - name: Derive the version and the zip digest
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Both values end up in $GITHUB_OUTPUT, one assignment per line. A
+          # newline in either would add assignments of its own choosing, so each
+          # must be a single plain token before it is written.
+          if ! [[ "${TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::expected a version tag like v1.2.3 (prereleases have no package)"
+            exit 1
+          fi
+          V="${TAG#v}"
+          grep -q "BIALET_VERSION \"${V}\"" src/bialet.h \
+            || { echo "::error::src/bialet.h is not at ${V}"; exit 1; }
+
+          mkdir -p dist
+          gh release download "${TAG}" --pattern '*-windows-x86_64.zip' \
+            --pattern 'SHA256SUMS' --dir dist
+
+          ZIP="bialet-${TAG}-windows-x86_64.zip"
+          # Verify the asset against the digest the release publishes before any
+          # registry is told a hash. The three channels then carry this one
+          # value, so a corrupted upload cannot be approved in one and rejected
+          # in another.
+          ( cd dist && grep " ${ZIP}\$" SHA256SUMS | sha256sum -c - )
+          SHA=$(cd dist && grep " ${ZIP}\$" SHA256SUMS | cut -d' ' -f1)
+          if ! printf '%s' "${SHA}" | grep -Eq '^[0-9a-f]{64}$'; then
+            echo "::error::SHA256SUMS does not hold a sha256 for ${ZIP}"
+            exit 1
+          fi
+
+          echo "version=${V}" >> "$GITHUB_OUTPUT"
+          echo "sha256=${SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Render the manifests
+        env:
+          # Passed through the environment rather than interpolated into the
+          # script: the same rule as the build jobs, so no value can ever reach
+          # the shell as code.
+          V: ${{ steps.version.outputs.version }}
+          SHA: ${{ steps.version.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          scripts/render-packaging.sh "${V}" "${SHA}" build/packaging
+          # The log is the reviewable record of what each registry receives.
+          for f in $(find build/packaging -type f | sort); do
+            echo "--- ${f}"
+            cat "${f}"
+          done
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: packaging-manifests
+          path: build/packaging
+          if-no-files-found: error
+          retention-days: 1
+
+  # ── WinGet ─────────────────────────────────────────────────────
+  winget:
+    name: WinGet
+    needs: prepare
+    runs-on: windows-2022
+    environment: release
+    defaults:
+      run:
+        shell: bash
+    env:
+      V: ${{ needs.prepare.outputs.version }}
+      # wingetcreate is a Windows binary published per release; pin the version
+      # and verify the download, the same way the build job pins SQLite and
+      # OpenSSL. Bump both together.
+      WINGETCREATE_VERSION: 1.28.1.0
+      WINGETCREATE_SHA256: 63d980ba79e97042395bd6eb5992c2db9e01e9e7a8a22958a95c288f27310413
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: packaging-manifests
+          path: pkg
+
+      - name: Install wingetcreate
+        run: |
+          set -euo pipefail
+          curl -fsSL -o wingetcreate.exe \
+            "https://github.com/microsoft/winget-create/releases/download/v${WINGETCREATE_VERSION}/wingetcreate.exe"
+          echo "${WINGETCREATE_SHA256}  wingetcreate.exe" | sha256sum -c -
+
+      - name: Submit the manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Read by wingetcreate itself. Passing the token on the command line
+          # would put it in the process list and in this log.
+          WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${WINGET_CREATE_GITHUB_TOKEN}" ]; then
+            echo "::warning::WINGET_TOKEN is not set; the WinGet manifest was rendered but not submitted."
+            exit 0
+          fi
+
+          # The layout is manifests/<lowercase first letter>/<Publisher>/<Name>.
+          # Re-running a release must not open a second PR for a version that is
+          # already merged.
+          if gh api "repos/microsoft/winget-pkgs/contents/manifests/b/Bialet/Bialet/${V}" \
+               > /dev/null 2>&1; then
+            echo "::warning::Bialet.Bialet ${V} is already in winget-pkgs; nothing to submit."
+            exit 0
+          fi
+
+          # `submit` takes our rendered manifests as they are; `update` would
+          # rebuild them from the merged ones, which is a worse deal for a zip +
+          # portable package whose nested-installer fields are the whole point.
+          # wingetcreate creates or syncs the fork the token belongs to, and
+          # --no-open keeps it from trying to launch a browser on the runner.
+          ./wingetcreate.exe submit --no-open pkg/winget
+
+  # ── Chocolatey ─────────────────────────────────────────────────
+  chocolatey:
+    name: Chocolatey
+    needs: prepare
+    runs-on: windows-2022
+    environment: release
+    defaults:
+      run:
+        shell: bash
+    env:
+      V: ${{ needs.prepare.outputs.version }}
+      CHOCO_API_KEY: ${{ secrets.CHOCOLATEY_API_KEY }}
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: packaging-manifests
+          path: pkg
+
+      # Packing is also the package's own validation: choco rejects a nuspec
+      # without a license, a source URL or a description long enough to pass
+      # moderation, so a malformed template fails here instead of in the queue.
+      - name: Pack
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          choco pack pkg/chocolatey/bialet.nuspec --output-directory dist
+          ls -l dist
+
+      - name: Push
+        run: |
+          set -euo pipefail
+          if [ -z "${CHOCO_API_KEY}" ]; then
+            echo "::warning::CHOCOLATEY_API_KEY is not set; bialet.${V}.nupkg was built but not pushed."
+            exit 0
+          fi
+          choco push "dist/bialet.${V}.nupkg" \
+            --source https://push.chocolatey.org/ \
+            --api-key "${CHOCO_API_KEY}"
+
+  # ── Scoop ──────────────────────────────────────────────────────
+  scoop:
+    name: Scoop bucket
+    needs: prepare
+    runs-on: ubuntu-22.04
+    environment: release
+    permissions:
+      contents: read
+    env:
+      V: ${{ needs.prepare.outputs.version }}
+      BUCKET_REPO: bialet/scoop-bialet
+      BUCKET_TOKEN: ${{ secrets.SCOOP_BUCKET_TOKEN }}
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: packaging-manifests
+          path: pkg
+
+      - name: Update the bucket
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ -z "${BUCKET_TOKEN}" ]; then
+            echo "::warning::SCOOP_BUCKET_TOKEN is not set; the Scoop manifest was rendered but not pushed."
+            exit 0
+          fi
+          # A bucket that has not been created yet is the same kind of "not set
+          # up" as a missing secret: say so and move on instead of failing the
+          # release with a clone error.
+          if ! gh api "repos/${BUCKET_REPO}" > /dev/null 2>&1; then
+            echo "::warning::${BUCKET_REPO} does not exist; the Scoop manifest was rendered but not pushed."
+            exit 0
+          fi
+
+          # Send the token as an Authorization header instead of embedding it in
+          # the URL: GitHub strips credentials from a URL when it redirects, which
+          # silently turns an authenticated clone into an unauthenticated push.
+          AUTH=$(printf 'x-access-token:%s' "${BUCKET_TOKEN}" | base64 | tr -d '\n')
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
+          export GIT_CONFIG_VALUE_0="Authorization: Basic ${AUTH}"
+          export GIT_TERMINAL_PROMPT=0
+
+          BUCKET_DIR="${RUNNER_TEMP}/scoop-bialet"
+          git clone "https://github.com/${BUCKET_REPO}.git" "${BUCKET_DIR}"
+          cd "${BUCKET_DIR}"
+
+          cp "${GITHUB_WORKSPACE}/pkg/scoop/bucket/bialet.json" bucket/bialet.json
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add bucket/bialet.json
+          if git diff --cached --quiet; then
+            echo "Bucket manifest already points at ${V}; nothing to commit."
+            exit 0
+          fi
+          git commit -m "bialet: update to ${V}"
+          git push origin HEAD:main
+          echo "Bucket updated to ${V}"

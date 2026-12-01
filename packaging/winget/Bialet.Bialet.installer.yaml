@@ -1,0 +1,20 @@
+# WinGet installer manifest for Bialet.
+#
+# The release ships one static bialet.exe in a zip, so the zip is extracted and
+# the executable is exposed through WinGet's portable mechanism: it is linked
+# into %LOCALAPPDATA%\Microsoft\WinGet\Links, which is already on PATH, and
+# `winget uninstall` removes the link and the extracted directory. There is no
+# installer, no registry entry, and no elevation.
+PackageIdentifier: Bialet.Bialet
+PackageVersion: __VERSION__
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/bialet/bialet/releases/download/v__VERSION__/bialet-v__VERSION__-windows-x86_64.zip
+    InstallerSha256: __SHA256__
+    InstallerType: zip
+    NestedInstallerType: portable
+    NestedInstallerFiles:
+      - RelativeFilePath: bialet.exe
+        PortableCommandAlias: bialet
+ManifestType: installer
+ManifestVersion: 1.10.0

@@ -1,0 +1,10 @@
+# WinGet version manifest for Bialet.
+#
+# Rendered by scripts/render-packaging.sh, which substitutes __VERSION__ and
+# __SHA256__. Do not commit a rendered copy: the templates are the source of
+# truth and packaging.yml submits the result of the current release.
+PackageIdentifier: Bialet.Bialet
+PackageVersion: __VERSION__
+DefaultLocale: en-US
+ManifestType: version
+ManifestVersion: 1.10.0

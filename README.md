@@ -115,8 +115,9 @@ sh install.sh
 ```
 
 Other options: [Homebrew, Docker, and release
-archives](https://bialet.dev/installation.html). On Windows, download the
-`.zip` from the [latest
+archives](https://bialet.dev/installation.html). On Windows, install with
+`winget install Bialet.Bialet`, `choco install bialet`, or from the Scoop bucket
+`bialet/scoop-bialet`; otherwise download the `.zip` from the [latest
 release](https://github.com/bialet/bialet/releases/latest).
 
 ## Quickstart

@@ -258,11 +258,17 @@ Every job must be `success`, and these must all appear:
 - `Windows x86_64`
 - `Docker image`
 - `Create GitHub Release`
+- `Package managers / Render manifests`, then `Package managers / WinGet`,
+  `/ Chocolatey`, `/ Scoop bucket`
 - `PPA / upload (<distro>)`, one per supported Ubuntu release
 - `Documentation / build` and `Documentation / deploy`
 
 `PPA / lockfile` reports `skipped` on a tag push by design: it only runs on
-`workflow_dispatch`. For a prerelease tag the PPA upload jobs are skipped too.
+`workflow_dispatch`. For a prerelease tag the PPA upload jobs are skipped too,
+and so is every package-manager job (none of the three registries carries a
+prerelease). A package-manager job whose secret is not configured logs a warning
+and skips its push without failing the run: that is expected until the
+credentials in `packaging/README.md` exist.
 
 Assets:
 
@@ -308,6 +314,23 @@ docker buildx imagetools inspect bialet/bialet:latest | head -3
 ```
 
 The second only for a stable release; a prerelease must not move `latest`.
+
+Package managers (stable releases only; a prerelease skips all three). These
+jobs submit, they do not approve, so `success` means "accepted for review":
+
+```bash
+gh api "repos/microsoft/winget-pkgs/contents/manifests/b/Bialet/Bialet/$VERSION" \
+  --jq .path
+gh api repos/bialet/scoop-bialet/contents/bucket/bialet.json \
+  -H "Accept: application/vnd.github.raw" | grep '"version"'
+```
+
+The WinGet path exists only after its pull request is merged, which for a first
+submission takes a few days; the Scoop bucket updates as soon as the job pushes.
+Chocolatey has no cheap way to query the feed from here: check
+<https://community.chocolatey.org/packages/bialet> and its moderation comments.
+A `409` from `choco push` means that version is already queued or approved,
+which is what a re-run of the job produces.
 
 The `Documentation` jobs link the release assets with `verify_links`, so a
 missing archive fails them instead of publishing a 404. Docs are not deployed
