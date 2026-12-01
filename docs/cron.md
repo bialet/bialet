@@ -58,6 +58,54 @@ week. Days of week: 0 (Sunday) to 6 (Saturday)
 Cron.at(4, 30, 1) { |d| System.log("Runs at 04:30 every Monday") }
 ```
 
+## Where a tick runs
+
+On POSIX, the cron file runs in the **supervisor**, the parent process that
+forks the HTTP process and restarts it if it dies. The whole cron file is
+evaluated once on every start, so `Cron.every(1)` always has a first tick
+during boot.
+
+A tick and a start or restart share one lock: the supervisor holds it for the
+length of a tick and takes it again before `fork()`. A tick that is still
+running therefore delays the server (or the replacement of a crashed HTTP
+process) by its own duration. The process stays up and the port keeps
+listening, so the kernel accepts connections and they are answered only when
+the tick finishes — it looks like a slow boot, not like a crash. When the wait
+exceeds 100 ms the supervisor logs it:
+
+```
+Warning fork delayed 6240ms by a background run (a cron tick or a file-watch
+migration holds the lock while its Wren code runs; ...)
+```
+
+> **Pitfall:** a cron job that does network I/O has a duration you do not
+> control. `Http` calls default to `timeout: 20000` and
+> `connectTimeout: 2000` (see [HTTP Calls](http-calls.md)), so a tick that
+> contacts N unresponsive hosts can keep a fresh server from answering for
+> N × 20 s.
+
+Keep cron jobs short. Do one bounded unit of work per tick, set a small
+`timeout`/`connectTimeout` on every outbound `Http` call, and leave the long
+or unbounded work (backfills, large mail queues) to a route or an external
+worker.
+
+```wren
+// Every minute: verify at most a handful of hosts, and never hang on one.
+Cron.every(1) { |d|
+  for (domain in Domain.pending(5)) {
+    Http.get("https://%(domain.name)/.well-known/ai", {
+      "timeout": 3000,
+      "connectTimeout": 1000
+    })
+    domain.markChecked()
+  }
+}
+```
+
+On Windows there is no `fork()`: cron ticks and requests share one process, so
+a slow tick does not delay startup but does block request handling for its
+duration.
+
 ## Custom Rules
 
 Each job receives a `Date` object of the current time, which can be used for
