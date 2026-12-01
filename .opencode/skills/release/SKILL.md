@@ -99,6 +99,8 @@ Apply the bump:
    `## X.Y.Z — YYYY-MM-DD` (em dash U+2014, ISO date, today).
    Subsections in this order, only the ones with content: `### Added`,
    `### Changed`, `### Fixed`, `### Removed`.
+   If an `## Unreleased` section is already there, rename it to the new version
+   and date instead of adding a second section above it.
 3. `docs/conf.py` needs no edit: it reads the version from `src/bialet.h` and
    the date from the newest `##` heading in `CHANGELOG.md`.
 4. Sweep `docs/` for stale version strings and decide each one:

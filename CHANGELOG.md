@@ -4,6 +4,30 @@ Releases 1.2.6–1.2.13 were tagged and published on the
 [releases page](https://github.com/bialet/bialet/releases); this file resumes at
 1.2.14.
 
+## Unreleased
+
+### Added
+
+- [Cron Tasks](docs/cron.md) now explains where a tick runs: in the supervisor,
+  on the same lock `fork()` takes. Blocking work in a tick — an outbound `Http`
+  call above all — delays a start or a restart by its own duration, so the page
+  asks for short ticks and small per-call timeouts.
+
+### Fixed
+
+- A first cron tick that does network I/O no longer keeps the server from
+  answering. The cron thread used to start before the fork that creates the
+  HTTP process, and a tick holds `run_mutex` for its whole run while the
+  `pthread_atfork` prepare handler waits on that same mutex: the port was
+  listening but nothing replied until the tick ended. The thread now starts in
+  the supervisor once the child reports ready. This is the bug fixed on master
+  by `a4aee44` and shipped in this release; `1.2.29` and earlier are affected
+  (POSIX only, Windows has no `fork()`).
+- A `fork()` that does have to wait for a background run now says so instead of
+  hanging silently: after 100 ms the supervisor logs
+  `fork delayed <N>ms by a background run`, naming the cron tick or the
+  file-watch migration and the `Http` timeout that would shorten it.
+
 ## 1.2.29 — 2026-11-24
 
 ### Added
