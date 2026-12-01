@@ -13,6 +13,11 @@ in a zip, and carry its SHA256 from the release's `SHA256SUMS`. There is no
 installer to build: WinGet and Scoop link the executable into a directory that
 is already on `PATH`, and Chocolatey shims it.
 
+The WinGet manifests declare `ManifestVersion: 1.28.0`, the schema version
+`microsoft/winget-pkgs` currently asks for. Bumping it is a one-line change per
+file; validate the result against the matching
+`https://aka.ms/winget-manifest.<kind>.1.28.0.schema.json` before releasing.
+
 The files in this directory are templates, rendered per release by
 `scripts/render-packaging.sh` (`__VERSION__`, `__SHA256__`). They are not
 published from here: `.github/workflows/packaging.yml` renders them into a
@@ -62,10 +67,15 @@ push itself succeeds.
    and a README explaining the two commands users run. Scoop reads every
    `bucket/*.json` in it. Its default branch must be `main`: the release
    workflow pushes `HEAD:main`.
-2. Create a fine-grained token with **Contents: read and write** on that
-   repository only, and save it as the repository secret `SCOOP_BUCKET_TOKEN`.
-   The existing `HOMEBREW_TAP_TOKEN` works too if it already has access to the
-   organisation's repositories.
+2. Add an SSH deploy key with write access, scoped to that repository only
+   (Settings → Deploy keys, or `gh repo deploy-key add`), and save the private
+   half as the repository secret `SCOOP_BUCKET_SSH_KEY`.
+
+A deploy key is the same choice the Homebrew tap makes: it is scoped to one
+repository, grants write to nothing else, and cannot expire the way a token can.
+`SCOOP_BUCKET_TOKEN` is supported as a fallback for a bucket driven by a
+personal access token instead — set one or the other, and the workflow prefers
+the key.
 
 A bucket of our own is what makes the release automatic: an entry in
 `ScoopInstaller/Extras` is reviewed per version by that repository's

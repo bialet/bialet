@@ -28,6 +28,8 @@ on:
         required: false
       CHOCOLATEY_API_KEY:
         required: false
+      SCOOP_BUCKET_SSH_KEY:
+        required: false
       SCOOP_BUCKET_TOKEN:
         required: false
   workflow_dispatch:
@@ -256,6 +258,10 @@ jobs:
     env:
       V: ${{ needs.prepare.outputs.version }}
       BUCKET_REPO: bialet/scoop-bialet
+      # A deploy key scoped to that one repository, like the Homebrew tap: it
+      # cannot expire and grants write to nothing else. BUCKET_TOKEN is the
+      # fallback for a bucket driven by a personal access token instead.
+      BUCKET_SSH_KEY: ${{ secrets.SCOOP_BUCKET_SSH_KEY }}
       BUCKET_TOKEN: ${{ secrets.SCOOP_BUCKET_TOKEN }}
     steps:
       - uses: actions/download-artifact@v8.0.2
@@ -268,8 +274,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if [ -z "${BUCKET_TOKEN}" ]; then
-            echo "::warning::SCOOP_BUCKET_TOKEN is not set; the Scoop manifest was rendered but not pushed."
+          if [ -z "${BUCKET_SSH_KEY}" ] && [ -z "${BUCKET_TOKEN}" ]; then
+            echo "::warning::Neither SCOOP_BUCKET_SSH_KEY nor SCOOP_BUCKET_TOKEN is set; the Scoop manifest was rendered but not pushed."
             exit 0
           fi
           # A bucket that has not been created yet is the same kind of "not set
@@ -280,17 +286,36 @@ jobs:
             exit 0
           fi
 
-          # Send the token as an Authorization header instead of embedding it in
-          # the URL: GitHub strips credentials from a URL when it redirects, which
-          # silently turns an authenticated clone into an unauthenticated push.
-          AUTH=$(printf 'x-access-token:%s' "${BUCKET_TOKEN}" | base64 | tr -d '\n')
-          export GIT_CONFIG_COUNT=1
-          export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
-          export GIT_CONFIG_VALUE_0="Authorization: Basic ${AUTH}"
-          export GIT_TERMINAL_PROMPT=0
-
           BUCKET_DIR="${RUNNER_TEMP}/scoop-bialet"
-          git clone "https://github.com/${BUCKET_REPO}.git" "${BUCKET_DIR}"
+          if [ -n "${BUCKET_SSH_KEY}" ]; then
+            # Deploy key over SSH. Host keys are pinned: the key must never be
+            # offered to a host we have not verified, and ssh-keyscan would
+            # trust whoever answered first. The key goes to a private file and
+            # is removed on the way out.
+            KEY="${RUNNER_TEMP}/bucket_key"
+            KNOWN_HOSTS="${RUNNER_TEMP}/github_known_hosts"
+            trap 'rm -f "${KEY}"' EXIT
+            printf '%s\n' "${BUCKET_SSH_KEY}" > "${KEY}"
+            chmod 600 "${KEY}"
+            printf '%s\n' \
+              'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' \
+              'github.com ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEmKSENjQEezOmxkZMy7opKgwFB9nkt5YRrYMjNuG5N87uRgg6CLrbo5wAdT/y6v0mKV0U2w0WZ2YB/++Tpockg=' \
+              'github.com ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQCj7ndNxQowgcQnjshcLrqPEiiphnt+VTTvDP6mHBL9j1aNUkY4Ue1gvwnGLVlOhGeYrnZaMgRK6+PKCUXaDbC7qtbW8gIkhL7aGCsOr/C56SJMy/BCZfxd1nWzAOxSDPgVsmerOBYfNqltV9/hWCqBywINIR+5dIg6JTJ72pcEpEjcYgXkE2YEFXV1JHnsKgbLWNlhScqb2UmyRkQyytRLtL+38TGxkxCflmO+5Z8CSSNY7GidjMIZ7Q4zMjA2n1nGrlTDkzwDCsw+wqFPGQA179cnfGWOWRVruj16z6XyvxvjJwbz0wQZ75XK5tKSb7FNyeIEs4TT4jk+S4dhPeAUC5y+bDYirYgM4GC7uEnztnZyaVWQ7B381AK4Qdrwt51ZqExKbQpTUNn+EjqoTwvqNj4kqx5QUCI0ThS/YkOxJCXmPUWZbhjpCg56i+2aB6CmK2JGhn57K5mj0MNdBXA4/WnwH6XoPWJzK5Nyu2zB3nAZp+S5hpQs+p1vN1/wsjk=' \
+              > "${KNOWN_HOSTS}"
+            export GIT_SSH_COMMAND="ssh -i ${KEY} -o IdentitiesOnly=yes -o UserKnownHostsFile=${KNOWN_HOSTS} -o StrictHostKeyChecking=yes"
+            git clone "git@github.com:${BUCKET_REPO}.git" "${BUCKET_DIR}"
+          else
+            # Send the token as an Authorization header instead of embedding it
+            # in the URL: GitHub strips credentials from a URL when it redirects,
+            # which silently turns an authenticated clone into an unauthenticated
+            # push.
+            AUTH=$(printf 'x-access-token:%s' "${BUCKET_TOKEN}" | base64 | tr -d '\n')
+            export GIT_CONFIG_COUNT=1
+            export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
+            export GIT_CONFIG_VALUE_0="Authorization: Basic ${AUTH}"
+            export GIT_TERMINAL_PROMPT=0
+            git clone "https://github.com/${BUCKET_REPO}.git" "${BUCKET_DIR}"
+          fi
           cd "${BUCKET_DIR}"
 
           cp "${GITHUB_WORKSPACE}/pkg/scoop/bucket/bialet.json" bucket/bialet.json
