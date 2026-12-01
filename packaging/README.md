@@ -24,6 +24,11 @@ file; validate the result against the matching
 > before any other check runs. Its schema is `…defaultLocale.1.28.0.schema.json`,
 > not `…locale.…`. Both mistakes pass a naive YAML schema check, which is why
 > `packaging/winget/Bialet.Bialet.locale.en-US.yaml` says so in a comment.
+>
+> Every file keeps its `# yaml-language-server: $schema=…` header. That comment
+> is load-bearing: winget-pkgs rejects a manifest without it
+> (`SchemaHeaderNotFound`) before it reads a single field, so the templates are
+> submitted exactly as rendered, comments and all.
 
 The files in this directory are templates, rendered per release by
 `scripts/render-packaging.sh` (`__VERSION__`, `__SHA256__`). They are not

@@ -1,8 +1,12 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.version.1.28.0.schema.json
 # WinGet version manifest for Bialet.
 #
 # Rendered by scripts/render-packaging.sh, which substitutes __VERSION__ and
 # __SHA256__. Do not commit a rendered copy: the templates are the source of
 # truth and packaging.yml submits the result of the current release.
+#
+# The $schema header above is not decoration: winget-pkgs validation fails a
+# manifest without it (SchemaHeaderNotFound), before it reads a single field.
 PackageIdentifier: Bialet.Bialet
 PackageVersion: __VERSION__
 DefaultLocale: en-US

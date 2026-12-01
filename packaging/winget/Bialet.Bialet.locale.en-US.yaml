@@ -1,4 +1,6 @@
-# WinGet locale manifest for Bialet.
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
+# WinGet locale manifest for Bialet. This is the DefaultLocale file, which is
+# why it points at the defaultLocale schema and not the locale one.
 PackageIdentifier: Bialet.Bialet
 PackageVersion: __VERSION__
 PackageLocale: en-US
