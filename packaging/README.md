@@ -18,6 +18,13 @@ The WinGet manifests declare `ManifestVersion: 1.28.0`, the schema version
 file; validate the result against the matching
 `https://aka.ms/winget-manifest.<kind>.1.28.0.schema.json` before releasing.
 
+> The default-locale manifest declares `ManifestType: defaultLocale`, not
+> `locale`. Winget finds the default locale of a multi-file manifest by that
+> value alone: with `locale` the set counts as incomplete, and validation fails
+> before any other check runs. Its schema is `…defaultLocale.1.28.0.schema.json`,
+> not `…locale.…`. Both mistakes pass a naive YAML schema check, which is why
+> `packaging/winget/Bialet.Bialet.locale.en-US.yaml` says so in a comment.
+
 The files in this directory are templates, rendered per release by
 `scripts/render-packaging.sh` (`__VERSION__`, `__SHA256__`). They are not
 published from here: `.github/workflows/packaging.yml` renders them into a

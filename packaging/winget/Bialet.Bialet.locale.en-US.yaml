@@ -26,5 +26,8 @@ Tags:
   - sqlite
   - wren
 ReleaseNotesUrl: https://github.com/bialet/bialet/blob/main/CHANGELOG.md
-ManifestType: locale
+# Not `locale`: a multi-file manifest must contain exactly one file declaring
+# the DefaultLocale, and winget finds it by this value alone. With `locale` the
+# set is "incomplete" and validation fails before anything else is checked.
+ManifestType: defaultLocale
 ManifestVersion: 1.28.0
