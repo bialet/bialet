@@ -58,8 +58,8 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'pitfalls';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=59bb2ebb"></script>
-    <script defer="defer" src="_static/copy.js?v=98cf20f6"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=73b30de8"></script>
+    <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
@@ -67,7 +67,7 @@
     <link rel="prev" title="Recipes" href="recipes.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.2.29" />
+  <meta name="docsearch:version" content="1.2.30" />
   </head>
   
   
@@ -442,7 +442,7 @@
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tostring-is-a-getter-trim-is-a-method">1. <code class="docutils literal notranslate"><span class="pre">toString</span></code> is a getter; <code class="docutils literal notranslate"><span class="pre">trim</span></code> is a method</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#every-method-that-produces-a-value-needs-an-explicit-return">2. Every method that produces a value needs an explicit <code class="docutils literal notranslate"><span class="pre">return</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#bialet-config-stores-key-val-not-key-value">3. <code class="docutils literal notranslate"><span class="pre">BIALET_CONFIG</span></code> stores <code class="docutils literal notranslate"><span class="pre">(key,</span> <span class="pre">val)</span></code>, not <code class="docutils literal notranslate"><span class="pre">(key,</span> <span class="pre">value)</span></code></a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#query-methods-take-at-most-three-positional-arguments">4. Query methods take at most three positional arguments</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#query-methods-take-at-most-seven-positional-arguments">4. Query methods take at most seven positional arguments</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#every-file-imports-what-it-uses">5. Every file imports what it uses</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tests-init-wren-variables-are-global-to-every-test-file">6. <code class="docutils literal notranslate"><span class="pre">_tests/_init.wren</span></code> variables are global to every test file</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tests-use-a-temporary-database-manual-http-does-not">7. Tests use a temporary database; manual HTTP does not</a></li>
@@ -531,14 +531,15 @@ request.</p>
 <p>Use <code class="docutils literal notranslate"><span class="pre">Config.set/get/bool/num/enable/disable/json</span></code> (see
 <a class="reference internal" href="configuration.html"><span class="std std-doc">Configuration</span></a>); never hand-write the table.</p>
 </section>
-<section id="query-methods-take-at-most-three-positional-arguments">
-<h2>4. Query methods take at most three positional arguments<a class="headerlink" href="#query-methods-take-at-most-three-positional-arguments" title="Link to this heading">#</a></h2>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="sb">`SELECT * FROM x WHERE a=? AND b=? AND c=? AND d=?`</span><span class="o">.</span><span class="n">fetch</span><span class="p">([</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="p">,</span><span class="w"> </span><span class="n">d</span><span class="p">])</span>
-<span class="c1">// .fetch(a, b, c, d) -&gt; Query does not implement 'fetch(_,_,_,_)'</span>
+<section id="query-methods-take-at-most-seven-positional-arguments">
+<h2>4. Query methods take at most seven positional arguments<a class="headerlink" href="#query-methods-take-at-most-seven-positional-arguments" title="Link to this heading">#</a></h2>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="sb">`SELECT * FROM x WHERE a=? AND b=? AND c=? AND d=? AND e=? AND f=? AND g=? AND h=?`</span>
+<span class="w">  </span><span class="o">.</span><span class="n">fetch</span><span class="p">([</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="p">,</span><span class="w"> </span><span class="n">d</span><span class="p">,</span><span class="w"> </span><span class="n">e</span><span class="p">,</span><span class="w"> </span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="n">g</span><span class="p">,</span><span class="w"> </span><span class="n">h</span><span class="p">])</span>
+<span class="c1">// .fetch(a, b, c, d, e, f, g, h) -&gt; Query does not implement 'fetch(_,_,_,_,_,_,_,_)'</span>
 </pre></div>
 </div>
 <p>The same limit applies to <code class="docutils literal notranslate"><span class="pre">.first</span></code>, <code class="docutils literal notranslate"><span class="pre">.val</span></code>, <code class="docutils literal notranslate"><span class="pre">.toNum</span></code>, <code class="docutils literal notranslate"><span class="pre">.toBool</span></code>, <code class="docutils literal notranslate"><span class="pre">.query</span></code> and
-<code class="docutils literal notranslate"><span class="pre">.order</span></code>. Four or more values go in one List.</p>
+<code class="docutils literal notranslate"><span class="pre">.order</span></code>. Eight or more values go in one List.</p>
 </section>
 <section id="every-file-imports-what-it-uses">
 <h2>5. Every file imports what it uses<a class="headerlink" href="#every-file-imports-what-it-uses" title="Link to this heading">#</a></h2>
@@ -828,7 +829,7 @@ stay silent. Keep code on the <code class="docutils literal notranslate"><span c
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tostring-is-a-getter-trim-is-a-method">1. <code class="docutils literal notranslate"><span class="pre">toString</span></code> is a getter; <code class="docutils literal notranslate"><span class="pre">trim</span></code> is a method</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#every-method-that-produces-a-value-needs-an-explicit-return">2. Every method that produces a value needs an explicit <code class="docutils literal notranslate"><span class="pre">return</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#bialet-config-stores-key-val-not-key-value">3. <code class="docutils literal notranslate"><span class="pre">BIALET_CONFIG</span></code> stores <code class="docutils literal notranslate"><span class="pre">(key,</span> <span class="pre">val)</span></code>, not <code class="docutils literal notranslate"><span class="pre">(key,</span> <span class="pre">value)</span></code></a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#query-methods-take-at-most-three-positional-arguments">4. Query methods take at most three positional arguments</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#query-methods-take-at-most-seven-positional-arguments">4. Query methods take at most seven positional arguments</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#every-file-imports-what-it-uses">5. Every file imports what it uses</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tests-init-wren-variables-are-global-to-every-test-file">6. <code class="docutils literal notranslate"><span class="pre">_tests/_init.wren</span></code> variables are global to every test file</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tests-use-a-temporary-database-manual-http-does-not">7. Tests use a temporary database; manual HTTP does not</a></li>

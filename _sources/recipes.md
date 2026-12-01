@@ -6,7 +6,7 @@ money, CSV exports, and a few API helpers. Every snippet here was executed with
 
 Read [Common Pitfalls](pitfalls.md) as well: it covers the API traps these
 recipes work around (`toString` is a getter, a missing `return` returns null,
-iterating null crashes, a literal `%` is `\x25`, a Query takes at most three
+iterating null crashes, a literal `%` is `\x25`, a Query takes at most seven
 arguments).
 
 ## Dates: add days, add months, week start, due dates
@@ -189,19 +189,19 @@ an opt-in flag (a test mode, a feature gate) that is the behavior you want, but
 write `Config.get(key) == "1"` when the default should be obvious at the call
 site. See [Configuration](configuration.md).
 
-## Queries with more than three parameters
+## Queries with more than seven parameters
 
-A Query method takes at most three positional parameters. With four or more it
-raises `Query does not implement 'fetch(_,_,_,_)'` (or `fetch(_,_,_,_,_)` with
-five). Pass one array instead:
+A Query method takes at most seven positional parameters. With eight or more it
+raises `Query does not implement 'fetch(_,_,_,_,_,_,_,_)'`. Pass one array
+instead:
 
 ```wren
-var rows = `SELECT * FROM items WHERE a = ? AND b = ? AND c = ? AND d = ?`
-  .fetch(["1", "2", "3", "4"])
+var rows = `SELECT * FROM items WHERE a = ? AND b = ? AND c = ? AND d = ? AND e = ? AND f = ? AND g = ? AND h = ?`
+  .fetch(["1", "2", "3", "4", "5", "6", "7", "8"])
 ```
 
 The same rule applies to `.first`, `.val`, `.toNum`, `.query`, `.toBool` and
-`.order`: three arguments maximum, then an array. See [Database](database.md).
+`.order`: seven arguments maximum, then an array. See [Database](database.md).
 
 ## Shared POST actions: one route, a hidden `action`
 

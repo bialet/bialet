@@ -58,15 +58,15 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'ai-prompt';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=59bb2ebb"></script>
-    <script defer="defer" src="_static/copy.js?v=98cf20f6"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=73b30de8"></script>
+    <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
     <link rel="prev" title="FAQ" href="faq.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.2.29" />
+  <meta name="docsearch:version" content="1.2.30" />
   </head>
   
   
@@ -415,7 +415,9 @@
 <button class="btn btn-sm pst-navbar-icon search-button search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
     <i class="fa-solid fa-magnifying-glass fa-lg"></i>
 </button>
-
+<label class="sidebar-toggle secondary-toggle btn btn-sm" for="__secondary"title="Toggle secondary sidebar" data-bs-placement="bottom" data-bs-toggle="tooltip">
+    <span class="fa-solid fa-list"></span>
+</label>
 </div></div>
       
     </div>
@@ -431,6 +433,14 @@
     <div id="print-main-content">
         <div id="jb-print-toc">
             
+            <div>
+                <h2> Contents </h2>
+            </div>
+            <nav aria-label="Page">
+                <ul class="visible nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#part-2-when-the-task-needs-it">Part 2 — when the task needs it</a></li>
+</ul>
+            </nav>
         </div>
     </div>
 </div>
@@ -450,10 +460,12 @@ templates, the database API, and project structure — so it writes idiomatic
 <div class="tip admonition">
 <p class="admonition-title">How to use it</p>
 <ol class="arabic simple">
-<li><p>Copy the whole block below.</p></li>
+<li><p>Copy <strong>Part 1</strong> below.</p></li>
 <li><p>Paste it as the first message in a new chat (or as a system/project prompt).</p></li>
 <li><p>Follow it with what you want to build, e.g. “Build a guestbook app with a
 name and message field.”</p></li>
+<li><p>When the task needs auth, cron, uploads, JSON endpoints or tests, paste
+<strong>Part 2</strong> as well — or start with the full prompt.</p></li>
 </ol>
 </div>
 <div class="tip admonition">
@@ -468,11 +480,16 @@ your confirmation, then the database and the logic. Use it <em>or</em> the promp
 below, not both.</p>
 </div>
 <div class="ai-prompt-actions">
-  <button type="button" class="sd-sphinx-override sd-btn sd-text-wrap sd-btn-outline-secondary" data-copy-prompt>
-    <span data-copy-label>Copy Prompt</span>
+  <button type="button" class="sd-sphinx-override sd-btn sd-text-wrap sd-btn-outline-secondary" data-copy-prompt="core">
+    <span data-copy-label>Copy Part 1</span>
+  </button>
+  <button type="button" class="sd-sphinx-override sd-btn sd-text-wrap sd-btn-outline-secondary" data-copy-prompt="full">
+    <span data-copy-label>Copy the full prompt (Part 1 + 2)</span>
   </button>
 </div>
 <div class="copy-status" role="status" aria-live="polite"></div>
+<p>Part 1 is roughly a third shorter than the full prompt: it covers everything a
+normal app needs and leaves the long tail for later.</p>
 <p>Or feed the whole site to your tool:
 <a href="llms.txt">llms.txt</a> (index) and
 <a href="llms-full.txt">llms-full.txt</a> (every page, plain text).</p>
@@ -483,9 +500,17 @@ You are an expert in <span class="gs">**Bialet**</span>, a full-stack web framew
 object-oriented <span class="gs">**Wren**</span> language with an HTTP server and a built-in SQLite
 database in a single binary — no build step, no config files, no ORM.
 
-Use this document as your complete reference for writing Bialet applications.
+Use this document as your reference for writing Bialet applications.
 Everything here reflects the actual framework behavior — don't invent syntax
 or conventions that aren't described below.
+
+This is <span class="gs">**Part 1, the core prompt**</span>: philosophy, Wren, project structure,
+routing, views, database, models, controllers, request/response handling,
+security and styling. It is everything a normal app needs. Part 2 (dates,
+optional filters, shared logic, sessions and auth, cron, uploads, external
+modules, Markdown files, JSON APIs, HTMX, a complete worked example and the
+test suite) is at &lt;https://bialet.dev/ai-prompt.html#part-2&gt; — read it when the
+task needs one of those.
 
 For anything this guide only summarises, the full manual is at
 &lt;https://bialet.dev&gt;. Two pages are worth reading before a large build:
@@ -735,6 +760,25 @@ The explicit <span class="sb">`}`</span> delimiter is what makes chaining read c
 <span class="n">numbers</span><span class="o">.</span><span class="n">map</span><span class="w"> </span><span class="p">{</span><span class="o">|</span><span class="n">n</span><span class="o">|</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">2</span><span class="w"> </span><span class="p">}</span><span class="o">.</span><span class="n">where</span><span class="w"> </span><span class="p">{</span><span class="o">|</span><span class="n">n</span><span class="o">|</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">100</span><span class="w"> </span><span class="p">}</span>
 <span class="sb">```</span>
 
+<span class="k">&gt; </span><span class="ge">**Pitfall:** `return` is a statement and does not belong inside a block</span>
+<span class="k">&gt; </span><span class="ge">callback (`Expected expression` at `return`). Use the block's expression</span>
+<span class="k">&gt; </span><span class="ge">without it:</span>
+<span class="k">&gt; </span><span class="ge">```wren</span>
+<span class="k">&gt; </span><span class="ge">// WRONG</span>
+<span class="k">&gt; </span><span class="ge">list.map { |x| return &lt;div&gt;{{ x }}&lt;/div&gt; }</span>
+<span class="k">&gt; </span><span class="ge">// CORRECT</span>
+<span class="k">&gt; </span><span class="ge">list.map { |x| &lt;div&gt;{{ x }}&lt;/div&gt; }</span>
+<span class="k">&gt; </span><span class="ge">```</span>
+<span class="k">&gt; </span><span class="ge">`return &lt;tag&gt;` on one line is fine at the top level and inside a multi-line</span>
+<span class="k">&gt; </span><span class="ge">method body. A newline ends the statement: `return` alone returns</span>
+<span class="k">&gt; </span><span class="ge">immediately, and a tag on the next line is a separate expression.</span>
+<span class="k">&gt;</span>
+<span class="ge">&gt; The same rule explains the most common template bug: a callback body that</span>
+<span class="k">&gt; </span><span class="ge">starts with **code** (`var`, an expression on its own line) becomes a</span>
+<span class="k">&gt; </span><span class="ge">statement list, its value is discarded, and the callback returns `null`. With</span>
+<span class="k">&gt; </span><span class="ge">`{{ }}` the compiler warns once per file; Cron and migration bodies stay</span>
+<span class="k">&gt; </span><span class="ge">silent.</span>
+
 <span class="gu">### Use `.count`, Not `len`/`length`</span>
 
 Wren has no <span class="sb">`len`</span> or <span class="sb">`length`</span>. Strings and lists expose <span class="sb">`.count`</span>:
@@ -759,18 +803,8 @@ empty sequence are blank. <span class="sb">`false`</span> and <span class="sb">`
 (<span class="sb">`false.isBlank == false`</span>). <span class="sb">`isEmpty`</span> remains the zero-elements check:
 <span class="sb">`"   ".isEmpty`</span> is <span class="sb">`false`</span> while <span class="sb">`"   ".isBlank`</span> is <span class="sb">`true`</span>.
 
-<span class="k">&gt; </span><span class="ge">**Pitfall:** `return` is a statement and does not belong inside a block</span>
-<span class="k">&gt; </span><span class="ge">callback (`Expected expression` at `return`). Use the block's expression</span>
-<span class="k">&gt; </span><span class="ge">without it:</span>
-<span class="k">&gt; </span><span class="ge">```wren</span>
-<span class="k">&gt; </span><span class="ge">// WRONG</span>
-<span class="k">&gt; </span><span class="ge">list.map { |x| return &lt;div&gt;{{ x }}&lt;/div&gt; }</span>
-<span class="k">&gt; </span><span class="ge">// CORRECT</span>
-<span class="k">&gt; </span><span class="ge">list.map { |x| &lt;div&gt;{{ x }}&lt;/div&gt; }</span>
-<span class="k">&gt; </span><span class="ge">```</span>
-<span class="k">&gt; </span><span class="ge">`return &lt;tag&gt;` on one line is fine at the top level and inside a multi-line</span>
-<span class="k">&gt; </span><span class="ge">method body. A newline ends the statement: `return` alone returns</span>
-<span class="k">&gt; </span><span class="ge">immediately, and a tag on the next line is a separate expression.</span>
+<span class="gu">### Inline HTML strings</span>
+
 <span class="gs">**Inline HTML strings**</span> are Wren's template mechanism — no separate template
 language:
 
@@ -893,31 +927,6 @@ that two routes share belongs in <span class="sb">`_app/components/`</span>, not
 <span class="k">&gt; </span><span class="ge">conventions work identically; pick one and stay consistent within a</span>
 <span class="k">&gt; </span><span class="ge">project. This guide uses `_app/` throughout.</span>
 
-<span class="gu">### Structuring Larger Apps</span>
-
-Split by concern, not by size:
-
-<span class="k">-</span><span class="w"> </span><span class="gs">**Route files are controllers.**</span> One <span class="sb">`.wren`</span> file per URL: read input, call
-  the domain, <span class="sb">`return`</span> a component. If a route owns a <span class="sb">`&lt;li&gt;`</span> or a card that
-  another route also needs, that markup is in the wrong place.
-<span class="k">-</span><span class="w"> </span><span class="gs">**Components render.**</span> One class per region of the page — <span class="sb">`Layout`</span> in
-  <span class="sb">`template.wren`</span>, <span class="sb">`Nav`</span>, <span class="sb">`Hud`</span> and <span class="sb">`Cards`</span> in <span class="sb">`_app/components/`</span>, one file
-  each. A component takes its data as parameters and returns an inline HTML
-  block.
-<span class="k">-</span><span class="w"> </span><span class="gs">**Domain classes decide.**</span> Rules and derived values (<span class="sb">`game.fuelLow`</span>,
-  <span class="sb">`Mission.upcoming(limit)`</span>) live in <span class="sb">`_app/domain.wren`</span>. A page's query can run
-  in the route or behind a <span class="sb">`static`</span> domain method; it never runs inside a
-  component.
-<span class="k">-</span><span class="w"> </span><span class="gs">**Shared helpers:**</span> presentation used by two components is a component
-  method; a rule used by two routes is a domain method; a permission check is a
-  small class such as <span class="sb">`Auth`</span> under <span class="sb">`_app/`</span>.
-<span class="k">-</span><span class="w"> </span><span class="gs">**Naming:**</span> the class names the region (<span class="sb">`Cards`</span>), the method names the item
-  (<span class="sb">`Cards.tool`</span>, <span class="sb">`Cards.mission`</span>). Split a growing layout class into <span class="sb">`Cards`</span>,
-  <span class="sb">`Hud`</span>, <span class="sb">`Nav`</span> and <span class="sb">`Layout`</span> instead of adding methods to one god class.
-<span class="k">-</span><span class="w"> </span><span class="gs">**Repeated markup is app debt.**</span> If the same card, status bar or navigation
-  appears in two pages, extract a method and call it from both — the framework
-  will not do it for you.
-
 <span class="gu">### What Bialet Does NOT Have</span>
 
 Bialet is intentionally simple. These concepts <span class="gs">**do not exist**</span>:
@@ -944,6 +953,20 @@ Bialet is intentionally simple. These concepts <span class="gs">**do not exist**
   entirely — never served, protected or not. Safe place for docs and config.
   <span class="sb">`.well-known`</span> resources are served regardless, so JSON metadata
   (<span class="sb">`jwks.json`</span>, <span class="sb">`assetlinks.json`</span>) works there.
+
+<span class="gu">### Imports: prefer a leading `/`</span>
+
+<span class="sb">`import "_app/domain" for User`</span> without a leading slash is relative to the
+directory of the file doing the importing — not to the project root — at every
+level, including files reached transitively. From a root-level page
+(<span class="sb">`index.wren`</span>) it works because the page's own directory <span class="ge">*is*</span> the root; the same
+line inside <span class="sb">`_app/components/cards.wren`</span> would look for <span class="sb">`_app/_app/domain.wren`</span>
+instead. <span class="gs">**Write `import "/_app/domain" for User`**</span> for anything under <span class="sb">`_app/`</span>
+and for cross-directory imports: it always resolves from the project root no
+matter which file imports it. <span class="sb">`./helper`</span> stays relative, which is correct for a
+sibling file.
+
+Community modules (<span class="sb">`gh:owner/repo/path`</span>) are in Part 2.
 
 <span class="gu">### Git Configuration</span>
 
@@ -1219,27 +1242,6 @@ Invalid columns fall back to the first entry in <span class="sb">`allowedColumns
 prevents SQL injection through user-controlled sort parameters. Pass a limit
 as a 4th argument for quick "top N" queries.
 
-<span class="gu">### Optional Filters Without Concatenation</span>
-
-The Query object forbids concatenation/interpolation, so a <span class="sb">`WHERE`</span> clause
-that depends on which filters are present can't be built by appending SQL
-fragments. Write one static query and bypass each filter with <span class="sb">`OR`</span> instead:
-
-<span class="sb">```wren</span>
-<span class="c1">// Empty string bypasses the filter</span>
-<span class="k">var</span><span class="w"> </span><span class="n">search</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Request</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"search"</span><span class="p">,</span><span class="w"> </span><span class="s2">""</span><span class="p">)</span>
-<span class="k">var</span><span class="w"> </span><span class="n">users</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`SELECT * FROM users WHERE (? = '' OR name LIKE '%' || ? || '%')`</span><span class="o">.</span><span class="n">fetch</span><span class="p">(</span><span class="n">search</span><span class="p">,</span><span class="w"> </span><span class="n">search</span><span class="p">)</span>
-
-<span class="c1">// Boolean flag bypasses the filter — tri-state "all/active/completed"</span>
-<span class="k">static</span><span class="w"> </span><span class="n">list</span><span class="p">(</span><span class="n">filter</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="sb">`SELECT * FROM tasks</span>
-<span class="sb">  WHERE session = ? AND (? = 1 OR finished = ?)</span>
-<span class="sb">  ORDER BY createdAt ASC`</span><span class="o">.</span><span class="n">fetch</span><span class="p">(</span><span class="nc">Session</span><span class="o">.</span><span class="n">id</span><span class="p">,</span><span class="w"> </span><span class="n">filter</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s2">"all"</span><span class="p">,</span><span class="w"> </span><span class="n">filter</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s2">"active"</span><span class="p">)</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="nc">Task</span><span class="p">)</span><span class="w"> </span><span class="p">}</span>
-<span class="sb">```</span>
-
-Booleans bind as <span class="sb">`1`</span>/<span class="sb">`0`</span>, so <span class="sb">`? = 1`</span> short-circuits the <span class="sb">`OR`</span> and matches every
-row when the flag is true. Chain multiple filters with <span class="sb">`AND`</span>, each with its
-own bypass, to let callers omit any combination of them.
-
 <span class="gu">### Pagination</span>
 
 Always pass <span class="sb">`LIMIT`</span>/<span class="sb">`OFFSET`</span> as <span class="sb">`?`</span> placeholders:
@@ -1374,30 +1376,11 @@ caution, but never drop or restructure them.
 <span class="sb">`.to(Class)`</span> maps query results (<span class="sb">`.fetch`</span>, <span class="sb">`.first`</span>, or any Map/List of Maps)
 to instances of a class whose <span class="sb">`construct new(data)`</span> accepts a Map.
 
-<span class="gu">## Dates</span>
-
-<span class="sb">```wren</span>
-<span class="k">var</span><span class="w"> </span><span class="n">now</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Date</span><span class="o">.</span><span class="n">new</span><span class="p">()</span><span class="w">                              </span><span class="c1">// current date/time in Date.tz</span>
-<span class="k">var</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Date</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="mf">2024</span><span class="p">,</span><span class="w"> </span><span class="mf">9</span><span class="p">,</span><span class="w"> </span><span class="mf">13</span><span class="p">,</span><span class="w"> </span><span class="mf">15</span><span class="p">,</span><span class="w"> </span><span class="mf">45</span><span class="p">,</span><span class="w"> </span><span class="mf">30</span><span class="p">)</span><span class="w">          </span><span class="c1">// explicit fields</span>
-<span class="k">var</span><span class="w"> </span><span class="n">fromDb</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Date</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"createdAt"</span><span class="p">])</span><span class="w">            </span><span class="c1">// "YYYY-MM-DD[ HH:MM:SS]" string</span>
-<span class="k">var</span><span class="w"> </span><span class="n">instant</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Date</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="mf">1700000000</span><span class="p">,</span><span class="w"> </span><span class="s2">"UTC"</span><span class="p">)</span><span class="w">          </span><span class="c1">// epoch SECONDS + zone (like Date.fromUnix)</span>
-
-<span class="n">d</span><span class="o">.</span><span class="n">year</span><span class="err">;</span><span class="w"> </span><span class="n">d</span><span class="o">.</span><span class="n">month</span><span class="err">;</span><span class="w"> </span><span class="n">d</span><span class="o">.</span><span class="n">day</span><span class="w">                             </span><span class="c1">// singular</span>
-<span class="n">d</span><span class="o">.</span><span class="n">hours</span><span class="err">;</span><span class="w"> </span><span class="n">d</span><span class="o">.</span><span class="n">minutes</span><span class="err">;</span><span class="w"> </span><span class="n">d</span><span class="o">.</span><span class="n">seconds</span><span class="w">                      </span><span class="c1">// PLURAL -- d.hour raises an error</span>
-<span class="n">d</span><span class="o">.</span><span class="n">unix</span><span class="w">                                              </span><span class="c1">// Unix timestamp (seconds)</span>
-<span class="n">d</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="s2">"#Y-#m-#d"</span><span class="p">)</span><span class="w">                                </span><span class="c1">// strftime-style tokens, # not %</span>
-<span class="n">d1</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">d2</span><span class="err">;</span><span class="w"> </span><span class="n">d1</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">d2</span><span class="err">;</span><span class="w"> </span><span class="n">d2</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">d1</span><span class="err">;</span><span class="w"> </span><span class="n">d1</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">d2</span><span class="p">)</span><span class="w">             </span><span class="c1">// comparisons; subtracting dates gives seconds</span>
-<span class="n">d</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">86400</span><span class="w">                                           </span><span class="c1">// shift the instant by 86400 seconds</span>
-<span class="n">d</span><span class="o">.</span><span class="n">addDays</span><span class="p">(</span><span class="mf">30</span><span class="p">)</span><span class="w">                                       </span><span class="c1">// calendar days: keeps the clock and zone</span>
-<span class="sb">```</span>
-
-<span class="k">&gt; </span><span class="ge">**Note:** `Date.new(number)` reads **epoch seconds**, not a year, so</span>
-<span class="k">&gt; </span><span class="ge">`Date.new(d.unix)` round-trips. `+`/`-` with a number shift **seconds**;</span>
-<span class="k">&gt; </span><span class="ge">`d2 - d1` returns seconds (same as `.diff`); `d1 + d2` is refused because</span>
-<span class="k">&gt; </span><span class="ge">adding two instants has no meaning. Use `addDays(n)` for calendar days</span>
-<span class="k">&gt; </span><span class="ge">(leap-day, month-end and DST safe — `09:00` stays `09:00`). There is no</span>
-<span class="k">&gt; </span><span class="ge">`addMonths` in core: clamp the day in a helper (see</span>
-<span class="k">&gt; </span><span class="ge">[Recipes](https://bialet.dev/_sources/recipes.md)).</span>
+<span class="k">&gt; </span><span class="ge">**Dates in one line:** getters are `year`/`month`/`day` (singular) but</span>
+<span class="k">&gt; </span><span class="ge">`hours`/`minutes`/`seconds` (plural), `Date.new(&lt;number&gt;)` reads **epoch</span>
+<span class="k">&gt; </span><span class="ge">seconds** (not a year), `+`/`-` shift seconds and `addDays(n)` shifts calendar</span>
+<span class="k">&gt; </span><span class="ge">days. Format with `#` tokens, not `%`: `d.format("#Y-#m-#d")`. Part 2 has the</span>
+<span class="k">&gt; </span><span class="ge">full section.</span>
 
 <span class="gu">## Controllers: Logic at the Top, View at the Bottom</span>
 
@@ -1442,40 +1425,6 @@ Each <span class="sb">`.wren`</span> page file is a controller: handle the reque
 <span class="k">&gt; </span><span class="ge">`Response.redirect(...)` without `return` still runs the rest of the script,</span>
 <span class="k">&gt; </span><span class="ge">so the 302 carries an unexpected body. There is no error — the redirect just</span>
 <span class="k">&gt; </span><span class="ge">isn't clean.</span>
-
-<span class="gu">## Shared Logic (Instead of Middleware)</span>
-
-There's no middleware in Bialet. Put shared logic — auth checks, rate
-limiting — in a helper class under <span class="sb">`_app/`</span>:
-
-<span class="sb">```wren</span>
-<span class="c1">// _app/auth.wren</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">Auth</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">check</span><span class="p">(</span><span class="n">apiKey</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">apiKey</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="kc">null</span>
-<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="sb">`SELECT * FROM api_keys WHERE key = ? AND active = 1`</span><span class="o">.</span><span class="n">first</span><span class="p">(</span><span class="n">apiKey</span><span class="p">)</span>
-<span class="w">  </span><span class="p">}</span>
-
-<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">require</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="k">var</span><span class="w"> </span><span class="n">account</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Auth</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="nc">Request</span><span class="o">.</span><span class="n">header</span><span class="p">(</span><span class="s2">"X-Api-Key"</span><span class="p">))</span>
-<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">account</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<span class="w">      </span><span class="nc">Response</span><span class="o">.</span><span class="n">status</span><span class="p">(</span><span class="mf">401</span><span class="p">)</span>
-<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="nc">Response</span><span class="o">.</span><span class="n">json</span><span class="p">({</span><span class="s2">"error"</span><span class="o">:</span><span class="w"> </span><span class="s2">"Unauthorized"</span><span class="p">})</span>
-<span class="w">    </span><span class="p">}</span>
-<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">account</span>
-<span class="w">  </span><span class="p">}</span>
-<span class="p">}</span>
-<span class="sb">```</span>
-
-<span class="sb">```wren</span>
-<span class="c1">// send.wren — POST /send</span>
-<span class="k">import</span><span class="w"> </span><span class="s2">"_app/auth"</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nc">Auth</span>
-
-<span class="k">var</span><span class="w"> </span><span class="n">account</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Auth</span><span class="o">.</span><span class="n">require</span><span class="p">()</span>
-<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">account</span><span class="w"> </span><span class="ow">is</span><span class="w"> </span><span class="nc">Map</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="kc">false</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">account</span><span class="w">  </span><span class="c1">// Auth.require() returned an error response</span>
-
-<span class="c1">// ... main logic</span>
-<span class="sb">```</span>
 
 <span class="gu">## Request Handling</span>
 
@@ -1540,6 +1489,12 @@ limiting — in a helper class under <span class="sb">`_app/`</span>:
 <span class="k">&gt; </span><span class="ge">rest of the handler still runs and its output becomes the body of the</span>
 <span class="k">&gt; </span><span class="ge">401 response.</span>
 
+<span class="gs">**Sessions**</span> are the server-side, per-visitor store: `var session =
+Session.new()` gives an instance with <span class="sb">`.get(key)`</span>, <span class="sb">`.set(key, value)`</span> and the
+CSRF pair <span class="sb">`.csrf`</span>/<span class="sb">`.csrfOk`</span>; <span class="sb">`Session.id`</span>, <span class="sb">`Session.destroy()`</span> and
+<span class="sb">`Session.rotate()`</span> are static. <span class="sb">`Session.get`</span> returns <span class="sb">`null`</span> for a missing key,
+like <span class="sb">`Request.post`</span>. The full login/logout/CSRF recipe is in Part 2.
+
 <span class="gu">## Response Handling</span>
 
 <span class="sb">```wren</span>
@@ -1558,6 +1513,238 @@ limiting — in a helper class under <span class="sb">`_app/`</span>:
 <span class="sb">`Response.cors`</span> handles OPTIONS preflight automatically (204 response,
 returns <span class="sb">`true`</span> so you can <span class="sb">`return`</span> early); returns <span class="sb">`false`</span> for other methods
 so processing continues.
+
+<span class="gu">## Security Checklist</span>
+
+<span class="k">1.</span> <span class="gs">**Never concatenate or interpolate values into SQL**</span> — always use <span class="sb">`?`</span>
+   placeholders and pass parameters to the query method.
+<span class="k">2.</span> <span class="gs">**Rely on `{{ }}` auto-escaping**</span> — interpolation escapes plain strings
+   (user input, database, URL) automatically. Mark intentionally-raw markup
+   with <span class="sb">`HtmlNode`</span> or <span class="sb">`.raw`</span>.
+<span class="k">3.</span> <span class="gs">**Always `return` before `Response.redirect(...)`**</span> so the rest of the
+   script doesn't attach a body to the redirect.
+<span class="k">4.</span> <span class="gs">**Validate input**</span> in domain classes (<span class="sb">`isValid`</span>, <span class="sb">`errors`</span>) or inline
+   before saving.
+<span class="k">5.</span> <span class="gs">**Pin external imports**</span> to a tag, not <span class="sb">`main`</span>, for anything beyond local
+   experiments.
+
+<span class="sb">```wren</span>
+<span class="c1">// WRONG — SQL injection</span>
+<span class="sb">`SELECT * FROM users WHERE name = '%(name)'`</span><span class="o">.</span><span class="n">fetch</span>
+
+<span class="c1">// WRONG — XSS</span>
+<span class="x">&lt;p&gt;</span><span class="si">{{</span><span class="w"> </span><span class="n">userInput</span><span class="o">.</span><span class="n">safe</span><span class="w"> </span><span class="si">}}</span><span class="x">&lt;/p&gt;</span><span class="w">  </span><span class="c1">// double-escaped: interpolation already escapes</span>
+
+<span class="c1">// CORRECT</span>
+<span class="sb">`SELECT * FROM users WHERE name = ?`</span><span class="o">.</span><span class="n">fetch</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+<span class="x">&lt;p&gt;</span><span class="si">{{</span><span class="w"> </span><span class="n">userInput</span><span class="w"> </span><span class="si">}}</span><span class="x">&lt;/p&gt;</span>
+<span class="sb">```</span>
+
+<span class="gu">## Semantic HTML &amp; Styling</span>
+
+Use proper elements — <span class="sb">`&lt;header&gt;`</span>, <span class="sb">`&lt;nav&gt;`</span>, <span class="sb">`&lt;main&gt;`</span>, <span class="sb">`&lt;article&gt;`</span>, <span class="sb">`&lt;section&gt;`</span>,
+<span class="sb">`&lt;aside&gt;`</span>, <span class="sb">`&lt;footer&gt;`</span> — so the page reads correctly with no stylesheet at all.
+
+<span class="gs">**No CSS by default.**</span> Do not add a framework, a reset, or a font CDN unless the
+user asks for styling or the page has to look finished. A correct page is
+semantic HTML and nothing else; the tutorial's styled version adds one small
+<span class="sb">`style.css`</span> at the end, and that is the shape to follow.
+
+When the page does need presentation, write a small modern stylesheet yourself:
+a system font stack, CSS variables for color and spacing, a readable column with
+<span class="sb">`max-width`</span> and <span class="sb">`margin-inline: auto`</span>, and <span class="sb">`@media (prefers-color-scheme)`</span> for
+dark mode. Keep it one file and a few dozen lines. Simple <span class="ge">*code*</span> is the goal —
+not a plain-looking UI: the page should still be clean and pleasant to use.
+
+If the user prefers a framework, classless ones fit Bialet best — semantic
+elements come pre-styled with no classes. <span class="gs">**µCSS**</span> (&lt;https://mucss.org/&gt;) is a
+good default: one CSS file, with the theme in the filename (<span class="sb">`mu.fuchsia.css`</span>,
+<span class="sb">`mu.blue.css`</span>, ...). <span class="gs">**Beak CSS**</span> works the same way. <span class="gs">**Bulma**</span>
+(&lt;https://bulma.io/&gt;) is the class-based alternative when they want prebuilt
+components. Tailwind and vanilla CSS also work — Bialet just outputs plain
+HTML, so any CSS approach applies unchanged. Stylesheets go anywhere except
+behind a <span class="sb">`_`</span>/<span class="sb">`.`</span> prefix (those return 403).
+
+<span class="gu">### Do not ship the default look</span>
+
+A Bialet page is plain HTML, so nothing hides a generic template. Ask what the
+thing actually <span class="ge">*is*</span> — a bakery's order sheet and a fuel dashboard do not look
+alike — and then avoid the defaults a model reaches for:
+
+<span class="k">-</span><span class="w"> </span><span class="gs">**Everything centered.**</span> A centered hero, centered cards, centered headings:
+  it reads as a slide deck. Left-align the body; center only what is short and
+  symmetric.
+<span class="k">-</span><span class="w"> </span><span class="gs">**Gradient heroes, glassmorphism, purple–blue palettes.**</span> Pick one accent
+  derived from the subject and use it sparingly.
+<span class="k">-</span><span class="w"> </span><span class="gs">**The same border radius on every element.**</span> One <span class="sb">`border-radius`</span> on cards,
+  buttons and inputs flattens hierarchy. Vary it or leave it square.
+<span class="k">-</span><span class="w"> </span><span class="gs">**Inter/Roboto as the only personality, emoji as icons.**</span> A system font stack
+  is honest; if you load a font, choose one that says something.
+<span class="k">-</span><span class="w"> </span><span class="gs">**Invented content**</span>: lorem ipsum, three feature columns with made-up
+  metrics, fake testimonials, "Empower your workflow". Write the real labels
+  and show the data the app actually has.
+<span class="k">-</span><span class="w"> </span><span class="gs">**Decoration instead of information.**</span> If a box, badge or icon carries no
+  data, drop it.
+
+<span class="gu">## Running the App</span>
+
+<span class="sb">```bash</span>
+bialet<span class="w">              </span><span class="c1"># runs the current directory on 127.0.0.1:7001</span>
+bialet<span class="w"> </span>-p<span class="w"> </span><span class="m">7001</span><span class="w"> </span>.<span class="w">    </span><span class="c1"># explicit port and directory</span>
+bialet<span class="w"> </span>--no-watch<span class="w"> </span>.<span class="w"> </span><span class="c1"># no file watcher: no live reload, no migration-on-save</span>
+bialet<span class="w"> </span>-t<span class="w"> </span>index.wren<span class="w">              </span><span class="c1"># validate syntax and backtick SQL, run nothing</span>
+bialet<span class="w"> </span>-t<span class="w"> </span>app/main.wren<span class="w"> </span>/my/app<span class="w">   </span><span class="c1"># validate with app context (for _app/ imports)</span>
+bialet<span class="w"> </span>-T<span class="w">                         </span><span class="c1"># run the test suite in _tests/</span>
+<span class="sb">```</span>
+
+<span class="gu">## Summary</span>
+
+<span class="k">1.</span> <span class="gs">**Code Style**</span>: 2-space indentation, single-line methods when possible
+<span class="k">2.</span> <span class="gs">**Structure**</span>: <span class="sb">`_app/`</span> folder for the template, components, migrations and
+   domain classes; route files stay thin
+<span class="k">3.</span> <span class="gs">**No extra folders**</span>: no <span class="sb">`routes/`</span>, <span class="sb">`validators/`</span>, <span class="sb">`middleware/`</span>, <span class="sb">`static/`</span>
+<span class="k">4.</span> <span class="gs">**Routing**</span>: query parameters by default (<span class="sb">`Request.get`</span>); <span class="sb">`&lt;folder&gt;.wren`</span> +
+   <span class="sb">`Request.route(n)`</span> only for path-based URLs, as an exception
+<span class="k">5.</span> <span class="gs">**Controllers**</span>: each <span class="sb">`.wren`</span> file IS a route — logic at the top, view at
+   the bottom, always <span class="sb">`return Response.redirect(...)`</span>
+<span class="k">6.</span> <span class="gs">**Models**</span>: domain classes with validation and <span class="sb">`.to(Class)`</span> mapping
+<span class="k">7.</span> <span class="gs">**Database**</span>: backtick SQL, <span class="sb">`?`</span> placeholders, <span class="sb">`_app/migration.wren`</span> for schema
+<span class="k">8.</span> <span class="gs">**Security**</span>: parameterized queries always; <span class="sb">`{{ }}`</span> auto-escapes untrusted strings
+<span class="k">9.</span> <span class="gs">**APIs**</span>: <span class="sb">`Response.json()`</span>, one file per resource, method + query param
+   for the id, rather than per-verb files
+<span class="k">10.</span> <span class="gs">**Git**</span>: always add <span class="sb">`_db.sqlite3*`</span> to <span class="sb">`.gitignore`</span>
+<span class="k">11.</span> <span class="gs">**HTML-first**</span>: reach for <span class="sb">`&lt;details&gt;`</span>, <span class="sb">`popover`</span>, the checkbox/radio CSS
+    hack, and server-side query-param filtering before writing JS
+<span class="k">12.</span> <span class="gs">**Styling**</span>: semantic HTML, no stylesheet by default; add a small modern
+    CSS file (or a classless framework such as µCSS or Beak CSS) only when the
+    page needs presentation
+<span class="k">13.</span> <span class="gs">**Tests**</span>: <span class="sb">`_tests/`</span> with the fluent <span class="sb">`Test.get/post`</span> API, run with
+    <span class="sb">`bialet -T`</span>; each file is its own module with its own database savepoint,
+    and <span class="sb">`Test`</span>, <span class="sb">`Tests`</span> and <span class="sb">`Fixture`</span> come from the runner, so never import
+    them or validate a test file with <span class="sb">`bialet -t`</span>
+<span class="k">14.</span> <span class="gs">**Part 2**</span> (&lt;https://bialet.dev/ai-prompt.html#part-2&gt;): dates, optional
+    filters, shared logic, sessions and auth, cron, uploads, external modules,
+    Markdown, JSON APIs, HTMX, the worked example and the test suite
+</pre></div>
+</div>
+<section id="part-2-when-the-task-needs-it">
+<span id="part-2"></span><h2>Part 2 — when the task needs it<a class="headerlink" href="#part-2-when-the-task-needs-it" title="Link to this heading">#</a></h2>
+<p>Dates, optional filters, shared logic, sessions and auth, cron, uploads,
+external modules, Markdown files, JSON APIs, HTMX, a complete worked example and
+the test suite. Nothing here is needed to build a CRUD page; read it when the
+task calls for it.</p>
+<div class="highlight-markdown notranslate"><div class="highlight"><pre><span></span><span class="gh"># Bialet Project Development Prompt — Part 2: Reference</span>
+
+Part 1 is the core prompt: philosophy, Wren, structure, routing, views,
+database, models, controllers, request/response and security. Everything below
+is needed only when the task calls for it — auth, cron, uploads, JSON
+endpoints, a full worked example, tests. The main chat does not need it up
+front.
+
+<span class="gu">## Structuring Larger Apps</span>
+
+Split by concern, not by size:
+
+<span class="k">-</span><span class="w"> </span><span class="gs">**Route files are controllers.**</span> One <span class="sb">`.wren`</span> file per URL: read input, call
+  the domain, <span class="sb">`return`</span> a component. If a route owns a <span class="sb">`&lt;li&gt;`</span> or a card that
+  another route also needs, that markup is in the wrong place.
+<span class="k">-</span><span class="w"> </span><span class="gs">**Components render.**</span> One class per region of the page — <span class="sb">`Layout`</span> in
+  <span class="sb">`template.wren`</span>, <span class="sb">`Nav`</span>, <span class="sb">`Hud`</span> and <span class="sb">`Cards`</span> in <span class="sb">`_app/components/`</span>, one file
+  each. A component takes its data as parameters and returns an inline HTML
+  block.
+<span class="k">-</span><span class="w"> </span><span class="gs">**Domain classes decide.**</span> Rules and derived values (<span class="sb">`game.fuelLow`</span>,
+  <span class="sb">`Mission.upcoming(limit)`</span>) live in <span class="sb">`_app/domain.wren`</span>. A page's query can run
+  in the route or behind a <span class="sb">`static`</span> domain method; it never runs inside a
+  component.
+<span class="k">-</span><span class="w"> </span><span class="gs">**Shared helpers:**</span> presentation used by two components is a component
+  method; a rule used by two routes is a domain method; a permission check is a
+  small class such as <span class="sb">`Auth`</span> under <span class="sb">`_app/`</span>.
+<span class="k">-</span><span class="w"> </span><span class="gs">**Naming:**</span> the class names the region (<span class="sb">`Cards`</span>), the method names the item
+  (<span class="sb">`Cards.tool`</span>, <span class="sb">`Cards.mission`</span>). Split a growing layout class into <span class="sb">`Cards`</span>,
+  <span class="sb">`Hud`</span>, <span class="sb">`Nav`</span> and <span class="sb">`Layout`</span> instead of adding methods to one god class.
+<span class="k">-</span><span class="w"> </span><span class="gs">**Repeated markup is app debt.**</span> If the same card, status bar or navigation
+  appears in two pages, extract a method and call it from both — the framework
+  will not do it for you.
+
+<span class="gu">## Dates</span>
+
+<span class="sb">```wren</span>
+<span class="k">var</span><span class="w"> </span><span class="n">now</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Date</span><span class="o">.</span><span class="n">new</span><span class="p">()</span><span class="w">                              </span><span class="c1">// current date/time in Date.tz</span>
+<span class="k">var</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Date</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="mf">2024</span><span class="p">,</span><span class="w"> </span><span class="mf">9</span><span class="p">,</span><span class="w"> </span><span class="mf">13</span><span class="p">,</span><span class="w"> </span><span class="mf">15</span><span class="p">,</span><span class="w"> </span><span class="mf">45</span><span class="p">,</span><span class="w"> </span><span class="mf">30</span><span class="p">)</span><span class="w">          </span><span class="c1">// explicit fields</span>
+<span class="k">var</span><span class="w"> </span><span class="n">fromDb</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Date</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"createdAt"</span><span class="p">])</span><span class="w">            </span><span class="c1">// "YYYY-MM-DD[ HH:MM:SS]" string</span>
+<span class="k">var</span><span class="w"> </span><span class="n">instant</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Date</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="mf">1700000000</span><span class="p">,</span><span class="w"> </span><span class="s2">"UTC"</span><span class="p">)</span><span class="w">          </span><span class="c1">// epoch SECONDS + zone (like Date.fromUnix)</span>
+
+<span class="n">d</span><span class="o">.</span><span class="n">year</span><span class="err">;</span><span class="w"> </span><span class="n">d</span><span class="o">.</span><span class="n">month</span><span class="err">;</span><span class="w"> </span><span class="n">d</span><span class="o">.</span><span class="n">day</span><span class="w">                             </span><span class="c1">// singular</span>
+<span class="n">d</span><span class="o">.</span><span class="n">hours</span><span class="err">;</span><span class="w"> </span><span class="n">d</span><span class="o">.</span><span class="n">minutes</span><span class="err">;</span><span class="w"> </span><span class="n">d</span><span class="o">.</span><span class="n">seconds</span><span class="w">                      </span><span class="c1">// PLURAL -- d.hour raises an error</span>
+<span class="n">d</span><span class="o">.</span><span class="n">unix</span><span class="w">                                              </span><span class="c1">// Unix timestamp (seconds)</span>
+<span class="n">d</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="s2">"#Y-#m-#d"</span><span class="p">)</span><span class="w">                                </span><span class="c1">// strftime-style tokens, # not %</span>
+<span class="n">d1</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">d2</span><span class="err">;</span><span class="w"> </span><span class="n">d1</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">d2</span><span class="err">;</span><span class="w"> </span><span class="n">d2</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">d1</span><span class="err">;</span><span class="w"> </span><span class="n">d1</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">d2</span><span class="p">)</span><span class="w">             </span><span class="c1">// comparisons; subtracting dates gives seconds</span>
+<span class="n">d</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">86400</span><span class="w">                                           </span><span class="c1">// shift the instant by 86400 seconds</span>
+<span class="n">d</span><span class="o">.</span><span class="n">addDays</span><span class="p">(</span><span class="mf">30</span><span class="p">)</span><span class="w">                                       </span><span class="c1">// calendar days: keeps the clock and zone</span>
+<span class="sb">```</span>
+
+<span class="k">&gt; </span><span class="ge">**Note:** `Date.new(number)` reads **epoch seconds**, not a year, so</span>
+<span class="k">&gt; </span><span class="ge">`Date.new(d.unix)` round-trips. `+`/`-` with a number shift **seconds**;</span>
+<span class="k">&gt; </span><span class="ge">`d2 - d1` returns seconds (same as `.diff`); `d1 + d2` is refused because</span>
+<span class="k">&gt; </span><span class="ge">adding two instants has no meaning. Use `addDays(n)` for calendar days</span>
+<span class="k">&gt; </span><span class="ge">(leap-day, month-end and DST safe — `09:00` stays `09:00`). There is no</span>
+<span class="k">&gt; </span><span class="ge">`addMonths` in core: clamp the day in a helper (see</span>
+<span class="k">&gt; </span><span class="ge">[Recipes](https://bialet.dev/_sources/recipes.md)).</span>
+
+<span class="gu">## Optional Filters Without Concatenation</span>
+
+The Query object forbids concatenation/interpolation, so a <span class="sb">`WHERE`</span> clause
+that depends on which filters are present can't be built by appending SQL
+fragments. Write one static query and bypass each filter with <span class="sb">`OR`</span> instead:
+
+<span class="sb">```wren</span>
+<span class="c1">// Empty string bypasses the filter</span>
+<span class="k">var</span><span class="w"> </span><span class="n">search</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Request</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"search"</span><span class="p">,</span><span class="w"> </span><span class="s2">""</span><span class="p">)</span>
+<span class="k">var</span><span class="w"> </span><span class="n">users</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`SELECT * FROM users WHERE (? = '' OR name LIKE '%' || ? || '%')`</span><span class="o">.</span><span class="n">fetch</span><span class="p">(</span><span class="n">search</span><span class="p">,</span><span class="w"> </span><span class="n">search</span><span class="p">)</span>
+
+<span class="c1">// Boolean flag bypasses the filter — tri-state "all/active/completed"</span>
+<span class="k">static</span><span class="w"> </span><span class="n">list</span><span class="p">(</span><span class="n">filter</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="sb">`SELECT * FROM tasks</span>
+<span class="sb">  WHERE session = ? AND (? = 1 OR finished = ?)</span>
+<span class="sb">  ORDER BY createdAt ASC`</span><span class="o">.</span><span class="n">fetch</span><span class="p">(</span><span class="nc">Session</span><span class="o">.</span><span class="n">id</span><span class="p">,</span><span class="w"> </span><span class="n">filter</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s2">"all"</span><span class="p">,</span><span class="w"> </span><span class="n">filter</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s2">"active"</span><span class="p">)</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="nc">Task</span><span class="p">)</span><span class="w"> </span><span class="p">}</span>
+<span class="sb">```</span>
+
+Booleans bind as <span class="sb">`1`</span>/<span class="sb">`0`</span>, so <span class="sb">`? = 1`</span> short-circuits the <span class="sb">`OR`</span> and matches every
+row when the flag is true. Chain multiple filters with <span class="sb">`AND`</span>, each with its
+own bypass, to let callers omit any combination of them.
+
+<span class="gu">## Shared Logic (Instead of Middleware)</span>
+
+There's no middleware in Bialet. Put shared logic — auth checks, rate
+limiting — in a helper class under <span class="sb">`_app/`</span>:
+
+<span class="sb">```wren</span>
+<span class="c1">// _app/auth.wren</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Auth</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">check</span><span class="p">(</span><span class="n">apiKey</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">apiKey</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="kc">null</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="sb">`SELECT * FROM api_keys WHERE key = ? AND active = 1`</span><span class="o">.</span><span class="n">first</span><span class="p">(</span><span class="n">apiKey</span><span class="p">)</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">require</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">var</span><span class="w"> </span><span class="n">account</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Auth</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="nc">Request</span><span class="o">.</span><span class="n">header</span><span class="p">(</span><span class="s2">"X-Api-Key"</span><span class="p">))</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">account</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nc">Response</span><span class="o">.</span><span class="n">status</span><span class="p">(</span><span class="mf">401</span><span class="p">)</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="nc">Response</span><span class="o">.</span><span class="n">json</span><span class="p">({</span><span class="s2">"error"</span><span class="o">:</span><span class="w"> </span><span class="s2">"Unauthorized"</span><span class="p">})</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">account</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+<span class="sb">```</span>
+
+<span class="sb">```wren</span>
+<span class="c1">// send.wren — POST /send</span>
+<span class="k">import</span><span class="w"> </span><span class="s2">"_app/auth"</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nc">Auth</span>
+
+<span class="k">var</span><span class="w"> </span><span class="n">account</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Auth</span><span class="o">.</span><span class="n">require</span><span class="p">()</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">account</span><span class="w"> </span><span class="ow">is</span><span class="w"> </span><span class="nc">Map</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="kc">false</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">account</span><span class="w">  </span><span class="c1">// Auth.require() returned an error response</span>
+
+<span class="c1">// ... main logic</span>
+<span class="sb">```</span>
 
 <span class="gu">## Sessions and Authentication</span>
 
@@ -1670,48 +1857,14 @@ The <span class="sb">`.wren`</span> extension is auto-appended for <span class="
 URLs). Modules are downloaded once and cached in <span class="sb">`BIALET_REMOTE_MODULES`</span> —
 they never auto-update, so pin a tag for anything beyond a quick experiment.
 
-<span class="gs">**Local project imports without a leading `/`**</span> (`import "_app/domain" for
-User`, <span class="sb">`import "./helper" for Helper`</span>) are relative to the directory of the
-file doing the importing — not to the project root — and that's true at
-every level, including files reached transitively. Writing `import
-"_app/domain" for User` from a root-level page (<span class="sb">`index.wren`</span>) works because
-the page's own directory <span class="ge">*is*</span> the project root, but the exact same string
-written inside a file that already lives under <span class="sb">`_app/`</span> would look for
-<span class="sb">`_app/_app/domain.wren`</span> instead. <span class="gs">**Prefer a leading `/`**</span> — `import
-"/_app/domain" for User` — for anything in <span class="sb">`_app/`</span>; it always resolves from
-the project root no matter which file imports it or how deep it is.
+Local project imports (<span class="sb">`import "_app/domain"`</span> vs <span class="sb">`import "/_app/domain"`</span>)
+are covered in Part 1, under Imports.
 
 <span class="gu">## Markdown</span>
 
 <span class="sb">```wren</span>
 <span class="nc">Markdown</span><span class="o">.</span><span class="n">html</span><span class="p">(</span><span class="s2">"## Hello **World**!"</span><span class="p">)</span><span class="w">   </span><span class="c1">// renders to HTML</span>
 <span class="nc">Markdown</span><span class="o">.</span><span class="n">file</span><span class="p">(</span><span class="s2">"about.md"</span><span class="p">)</span><span class="w">              </span><span class="c1">// reads and renders a file from the app dir</span>
-<span class="sb">```</span>
-
-<span class="gu">## Security Checklist</span>
-
-<span class="k">1.</span> <span class="gs">**Never concatenate or interpolate values into SQL**</span> — always use <span class="sb">`?`</span>
-   placeholders and pass parameters to the query method.
-<span class="k">2.</span> <span class="gs">**Rely on `{{ }}` auto-escaping**</span> — interpolation escapes plain strings
-   (user input, database, URL) automatically. Mark intentionally-raw markup
-   with <span class="sb">`HtmlNode`</span> or <span class="sb">`.raw`</span>.
-<span class="k">3.</span> <span class="gs">**Always `return` before `Response.redirect(...)`**</span> so the rest of the
-   script doesn't attach a body to the redirect.
-<span class="k">4.</span> <span class="gs">**Validate input**</span> in domain classes (<span class="sb">`isValid`</span>, <span class="sb">`errors`</span>) or inline
-   before saving.
-<span class="k">5.</span> <span class="gs">**Pin external imports**</span> to a tag, not <span class="sb">`main`</span>, for anything beyond local
-   experiments.
-
-<span class="sb">```wren</span>
-<span class="c1">// WRONG — SQL injection</span>
-<span class="sb">`SELECT * FROM users WHERE name = '%(name)'`</span><span class="o">.</span><span class="n">fetch</span>
-
-<span class="c1">// WRONG — XSS</span>
-<span class="x">&lt;p&gt;</span><span class="si">{{</span><span class="w"> </span><span class="n">userInput</span><span class="o">.</span><span class="n">safe</span><span class="w"> </span><span class="si">}}</span><span class="x">&lt;/p&gt;</span><span class="w">  </span><span class="c1">// double-escaped: interpolation already escapes</span>
-
-<span class="c1">// CORRECT</span>
-<span class="sb">`SELECT * FROM users WHERE name = ?`</span><span class="o">.</span><span class="n">fetch</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-<span class="x">&lt;p&gt;</span><span class="si">{{</span><span class="w"> </span><span class="n">userInput</span><span class="w"> </span><span class="si">}}</span><span class="x">&lt;/p&gt;</span>
 <span class="sb">```</span>
 
 <span class="gu">## JSON APIs</span>
@@ -1776,31 +1929,6 @@ improves UX (inline delete, edit-in-place):
 <span class="x">&lt;button hx-delete="/users/{{ user.id }}" hx-confirm="Are you sure?"</span>
 <span class="x">        hx-target="closest tr" hx-swap="outerHTML"&gt;Delete&lt;/button&gt;</span>
 <span class="sb">```</span>
-
-<span class="gu">## Semantic HTML &amp; Styling</span>
-
-Use proper elements — <span class="sb">`&lt;header&gt;`</span>, <span class="sb">`&lt;nav&gt;`</span>, <span class="sb">`&lt;main&gt;`</span>, <span class="sb">`&lt;article&gt;`</span>, <span class="sb">`&lt;section&gt;`</span>,
-<span class="sb">`&lt;aside&gt;`</span>, <span class="sb">`&lt;footer&gt;`</span> — so the page reads correctly with no stylesheet at all.
-
-<span class="gs">**No CSS by default.**</span> Do not add a framework, a reset, or a font CDN unless the
-user asks for styling or the page has to look finished. A correct page is
-semantic HTML and nothing else; the tutorial's styled version adds one small
-<span class="sb">`style.css`</span> at the end, and that is the shape to follow.
-
-When the page does need presentation, write a small modern stylesheet yourself:
-a system font stack, CSS variables for color and spacing, a readable column with
-<span class="sb">`max-width`</span> and <span class="sb">`margin-inline: auto`</span>, and <span class="sb">`@media (prefers-color-scheme)`</span> for
-dark mode. Keep it one file and a few dozen lines. Simple <span class="ge">*code*</span> is the goal —
-not a plain-looking UI: the page should still be clean and pleasant to use.
-
-If the user prefers a framework, classless ones fit Bialet best — semantic
-elements come pre-styled with no classes. <span class="gs">**µCSS**</span> (&lt;https://mucss.org/&gt;) is a
-good default: one CSS file, with the theme in the filename (<span class="sb">`mu.fuchsia.css`</span>,
-<span class="sb">`mu.blue.css`</span>, ...). <span class="gs">**Beak CSS**</span> works the same way. <span class="gs">**Bulma**</span>
-(&lt;https://bulma.io/&gt;) is the class-based alternative when they want prebuilt
-components. Tailwind and vanilla CSS also work — Bialet just outputs plain
-HTML, so any CSS approach applies unchanged. Stylesheets go anywhere except
-behind a <span class="sb">`_`</span>/<span class="sb">`.`</span> prefix (those return 403).
 
 <span class="gu">## Complete Example: Todo List App</span>
 
@@ -1996,50 +2124,16 @@ ends — file order does not matter.
   the same value back. A page that renders is not a flow that works.
 <span class="k">-</span><span class="w"> </span>Add a boundary case (empty table, today against a future date, the first and
   last day of a month) instead of one mid-month date.
-<span class="k">-</span><span class="w"> </span><span class="sb">`Test.headers`</span> does not exist: drop the header and assert the rest, or gate
-  the check on <span class="sb">`Config.get("test_mode")`</span> set in <span class="sb">`_init.wren`</span>.
+<span class="k">-</span><span class="w"> </span><span class="sb">`Test.headers`</span> does not exist: drop the header and assert the rest. For a
+  CSRF-protected form, read the token with <span class="sb">`var token = Test.get("/ruta").csrf()`</span>
+  and send it in the POST (<span class="sb">`"_bialet_csrf": token`</span>); never add a
+  <span class="sb">`Config.get("test_mode")`</span> bypass to production code.
 <span class="k">-</span><span class="w"> </span>Never weaken an assertion to make a red test go green.
 <span class="k">-</span><span class="w"> </span>Keep the suite quiet: no <span class="sb">`System.print`</span> of whole tables and no leftover
   <span class="sb">`debug*.wren`</span> files.
-
-<span class="gu">## Running the App</span>
-
-<span class="sb">```bash</span>
-bialet<span class="w">              </span><span class="c1"># runs the current directory on 127.0.0.1:7001</span>
-bialet<span class="w"> </span>-p<span class="w"> </span><span class="m">7001</span><span class="w"> </span>.<span class="w">    </span><span class="c1"># explicit port and directory</span>
-bialet<span class="w"> </span>--no-watch<span class="w"> </span>.<span class="w"> </span><span class="c1"># no file watcher: no live reload, no migration-on-save</span>
-bialet<span class="w"> </span>-t<span class="w"> </span>index.wren<span class="w">              </span><span class="c1"># validate syntax and backtick SQL, run nothing</span>
-bialet<span class="w"> </span>-t<span class="w"> </span>app/main.wren<span class="w"> </span>/my/app<span class="w">   </span><span class="c1"># validate with app context (for _app/ imports)</span>
-bialet<span class="w"> </span>-T<span class="w">                         </span><span class="c1"># run the test suite in _tests/</span>
-<span class="sb">```</span>
-
-<span class="gu">## Summary</span>
-
-<span class="k">1.</span> <span class="gs">**Code Style**</span>: 2-space indentation, single-line methods when possible
-<span class="k">2.</span> <span class="gs">**Structure**</span>: <span class="sb">`_app/`</span> folder for the template, components, migrations and
-   domain classes; route files stay thin
-<span class="k">3.</span> <span class="gs">**No extra folders**</span>: no <span class="sb">`routes/`</span>, <span class="sb">`validators/`</span>, <span class="sb">`middleware/`</span>, <span class="sb">`static/`</span>
-<span class="k">4.</span> <span class="gs">**Routing**</span>: query parameters by default (<span class="sb">`Request.get`</span>); <span class="sb">`&lt;folder&gt;.wren`</span> +
-   <span class="sb">`Request.route(n)`</span> only for path-based URLs, as an exception
-<span class="k">5.</span> <span class="gs">**Controllers**</span>: each <span class="sb">`.wren`</span> file IS a route — logic at the top, view at
-   the bottom, always <span class="sb">`return Response.redirect(...)`</span>
-<span class="k">6.</span> <span class="gs">**Models**</span>: domain classes with validation and <span class="sb">`.to(Class)`</span> mapping
-<span class="k">7.</span> <span class="gs">**Database**</span>: backtick SQL, <span class="sb">`?`</span> placeholders, <span class="sb">`_app/migration.wren`</span> for schema
-<span class="k">8.</span> <span class="gs">**Security**</span>: parameterized queries always; <span class="sb">`{{ }}`</span> auto-escapes untrusted strings
-<span class="k">9.</span> <span class="gs">**APIs**</span>: <span class="sb">`Response.json()`</span>, one file per resource, method + query param
-   for the id, rather than per-verb files
-<span class="k">10.</span> <span class="gs">**Git**</span>: always add <span class="sb">`_db.sqlite3*`</span> to <span class="sb">`.gitignore`</span>
-<span class="k">11.</span> <span class="gs">**HTML-first**</span>: reach for <span class="sb">`&lt;details&gt;`</span>, <span class="sb">`popover`</span>, the checkbox/radio CSS
-    hack, and server-side query-param filtering before writing JS
-<span class="k">12.</span> <span class="gs">**Styling**</span>: semantic HTML, no stylesheet by default; add a small modern
-    CSS file (or a classless framework such as µCSS or Beak CSS) only when the
-    page needs presentation
-<span class="k">13.</span> <span class="gs">**Tests**</span>: <span class="sb">`_tests/`</span> with the fluent <span class="sb">`Test.get/post`</span> API, run with
-    <span class="sb">`bialet -T`</span>; each file is its own module with its own database savepoint,
-    and <span class="sb">`Test`</span>, <span class="sb">`Tests`</span> and <span class="sb">`Fixture`</span> come from the runner, so never import
-    them or validate a test file with <span class="sb">`bialet -t`</span>
 </pre></div>
 </div>
+</section>
 </section>
 
 
@@ -2068,6 +2162,22 @@ bialet<span class="w"> </span>-T<span class="w">                         </span>
             </div>
             
             
+              
+                <dialog id="pst-secondary-sidebar-modal"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+  <div class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> Contents
+  </div>
+  <nav class="bd-toc-nav page-toc">
+    <ul class="visible nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#part-2-when-the-task-needs-it">Part 2 — when the task needs it</a></li>
+</ul>
+  </nav></div>
+
+</div></div>
               
             
           </div>

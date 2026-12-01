@@ -58,8 +58,8 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'recipes';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=59bb2ebb"></script>
-    <script defer="defer" src="_static/copy.js?v=98cf20f6"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=73b30de8"></script>
+    <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
@@ -67,7 +67,7 @@
     <link rel="prev" title="Reference" href="reference.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.2.29" />
+  <meta name="docsearch:version" content="1.2.30" />
   </head>
   
   
@@ -444,7 +444,7 @@
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#csv-download">CSV download</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#bialet-r-is-not-a-request"><code class="docutils literal notranslate"><span class="pre">bialet</span> <span class="pre">-r</span></code> is not a request</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#util-and-config">Util and Config</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#queries-with-more-than-three-parameters">Queries with more than three parameters</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#queries-with-more-than-seven-parameters">Queries with more than seven parameters</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#shared-post-actions-one-route-a-hidden-action">Shared POST actions: one route, a hidden <code class="docutils literal notranslate"><span class="pre">action</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#multi-step-form-state-in-the-query-string">Multi-step form state in the query string</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tests-clean-state-no-noise">Tests: clean state, no noise</a></li>
@@ -466,7 +466,7 @@ money, CSV exports, and a few API helpers. Every snippet here was executed with
 <code class="docutils literal notranslate"><span class="pre">bialet</span> <span class="pre">-r</span></code>, or validated as an app file with <code class="docutils literal notranslate"><span class="pre">bialet</span> <span class="pre">-t</span></code>.</p>
 <p>Read <a class="reference internal" href="pitfalls.html"><span class="std std-doc">Common Pitfalls</span></a> as well: it covers the API traps these
 recipes work around (<code class="docutils literal notranslate"><span class="pre">toString</span></code> is a getter, a missing <code class="docutils literal notranslate"><span class="pre">return</span></code> returns null,
-iterating null crashes, a literal <code class="docutils literal notranslate"><span class="pre">%</span></code> is <code class="docutils literal notranslate"><span class="pre">\x25</span></code>, a Query takes at most three
+iterating null crashes, a literal <code class="docutils literal notranslate"><span class="pre">%</span></code> is <code class="docutils literal notranslate"><span class="pre">\x25</span></code>, a Query takes at most seven
 arguments).</p>
 <section id="dates-add-days-add-months-week-start-due-dates">
 <h2>Dates: add days, add months, week start, due dates<a class="headerlink" href="#dates-add-days-add-months-week-start-due-dates" title="Link to this heading">#</a></h2>
@@ -660,17 +660,17 @@ an opt-in flag (a test mode, a feature gate) that is the behavior you want, but
 write <code class="docutils literal notranslate"><span class="pre">Config.get(key)</span> <span class="pre">==</span> <span class="pre">&quot;1&quot;</span></code> when the default should be obvious at the call
 site. See <a class="reference internal" href="configuration.html"><span class="std std-doc">Configuration</span></a>.</p>
 </section>
-<section id="queries-with-more-than-three-parameters">
-<h2>Queries with more than three parameters<a class="headerlink" href="#queries-with-more-than-three-parameters" title="Link to this heading">#</a></h2>
-<p>A Query method takes at most three positional parameters. With four or more it
-raises <code class="docutils literal notranslate"><span class="pre">Query</span> <span class="pre">does</span> <span class="pre">not</span> <span class="pre">implement</span> <span class="pre">'fetch(_,_,_,_)'</span></code> (or <code class="docutils literal notranslate"><span class="pre">fetch(_,_,_,_,_)</span></code> with
-five). Pass one array instead:</p>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">var</span><span class="w"> </span><span class="n">rows</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`SELECT * FROM items WHERE a = ? AND b = ? AND c = ? AND d = ?`</span>
-<span class="w">  </span><span class="o">.</span><span class="n">fetch</span><span class="p">([</span><span class="s2">"1"</span><span class="p">,</span><span class="w"> </span><span class="s2">"2"</span><span class="p">,</span><span class="w"> </span><span class="s2">"3"</span><span class="p">,</span><span class="w"> </span><span class="s2">"4"</span><span class="p">])</span>
+<section id="queries-with-more-than-seven-parameters">
+<h2>Queries with more than seven parameters<a class="headerlink" href="#queries-with-more-than-seven-parameters" title="Link to this heading">#</a></h2>
+<p>A Query method takes at most seven positional parameters. With eight or more it
+raises <code class="docutils literal notranslate"><span class="pre">Query</span> <span class="pre">does</span> <span class="pre">not</span> <span class="pre">implement</span> <span class="pre">'fetch(_,_,_,_,_,_,_,_)'</span></code>. Pass one array
+instead:</p>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">var</span><span class="w"> </span><span class="n">rows</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`SELECT * FROM items WHERE a = ? AND b = ? AND c = ? AND d = ? AND e = ? AND f = ? AND g = ? AND h = ?`</span>
+<span class="w">  </span><span class="o">.</span><span class="n">fetch</span><span class="p">([</span><span class="s2">"1"</span><span class="p">,</span><span class="w"> </span><span class="s2">"2"</span><span class="p">,</span><span class="w"> </span><span class="s2">"3"</span><span class="p">,</span><span class="w"> </span><span class="s2">"4"</span><span class="p">,</span><span class="w"> </span><span class="s2">"5"</span><span class="p">,</span><span class="w"> </span><span class="s2">"6"</span><span class="p">,</span><span class="w"> </span><span class="s2">"7"</span><span class="p">,</span><span class="w"> </span><span class="s2">"8"</span><span class="p">])</span>
 </pre></div>
 </div>
 <p>The same rule applies to <code class="docutils literal notranslate"><span class="pre">.first</span></code>, <code class="docutils literal notranslate"><span class="pre">.val</span></code>, <code class="docutils literal notranslate"><span class="pre">.toNum</span></code>, <code class="docutils literal notranslate"><span class="pre">.query</span></code>, <code class="docutils literal notranslate"><span class="pre">.toBool</span></code> and
-<code class="docutils literal notranslate"><span class="pre">.order</span></code>: three arguments maximum, then an array. See <a class="reference internal" href="database.html"><span class="std std-doc">Database</span></a>.</p>
+<code class="docutils literal notranslate"><span class="pre">.order</span></code>: seven arguments maximum, then an array. See <a class="reference internal" href="database.html"><span class="std std-doc">Database</span></a>.</p>
 </section>
 <section id="shared-post-actions-one-route-a-hidden-action">
 <h2>Shared POST actions: one route, a hidden <code class="docutils literal notranslate"><span class="pre">action</span></code><a class="headerlink" href="#shared-post-actions-one-route-a-hidden-action" title="Link to this heading">#</a></h2>
@@ -900,7 +900,7 @@ stable, or read the stored row instead.</p></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#csv-download">CSV download</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#bialet-r-is-not-a-request"><code class="docutils literal notranslate"><span class="pre">bialet</span> <span class="pre">-r</span></code> is not a request</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#util-and-config">Util and Config</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#queries-with-more-than-three-parameters">Queries with more than three parameters</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#queries-with-more-than-seven-parameters">Queries with more than seven parameters</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#shared-post-actions-one-route-a-hidden-action">Shared POST actions: one route, a hidden <code class="docutils literal notranslate"><span class="pre">action</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#multi-step-form-state-in-the-query-string">Multi-step form state in the query string</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tests-clean-state-no-noise">Tests: clean state, no noise</a></li>

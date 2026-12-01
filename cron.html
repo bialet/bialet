@@ -58,8 +58,8 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'cron';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=59bb2ebb"></script>
-    <script defer="defer" src="_static/copy.js?v=98cf20f6"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=73b30de8"></script>
+    <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
@@ -67,7 +67,7 @@
     <link rel="prev" title="Security" href="security.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.2.29" />
+  <meta name="docsearch:version" content="1.2.30" />
   </head>
   
   
@@ -447,6 +447,7 @@
 </li>
 </ul>
 </li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#where-a-tick-runs">Where a tick runs</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#custom-rules">Custom Rules</a></li>
 </ul>
             </nav>
@@ -511,6 +512,50 @@ week. Days of week: 0 (Sunday) to 6 (Saturday)</p>
 </div>
 </section>
 </section>
+</section>
+<section id="where-a-tick-runs">
+<h2>Where a tick runs<a class="headerlink" href="#where-a-tick-runs" title="Link to this heading">#</a></h2>
+<p>On POSIX, the cron file runs in the <strong>supervisor</strong>, the parent process that
+forks the HTTP process and restarts it if it dies. The whole cron file is
+evaluated once on every start, so <code class="docutils literal notranslate"><span class="pre">Cron.every(1)</span></code> always has a first tick
+during boot.</p>
+<p>A tick and a start or restart share one lock: the supervisor holds it for the
+length of a tick and takes it again before <code class="docutils literal notranslate"><span class="pre">fork()</span></code>. A tick that is still
+running therefore delays the server (or the replacement of a crashed HTTP
+process) by its own duration. The process stays up and the port keeps
+listening, so the kernel accepts connections and they are answered only when
+the tick finishes — it looks like a slow boot, not like a crash. When the wait
+exceeds 100 ms the supervisor logs it:</p>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="nc">Warning</span><span class="w"> </span><span class="n">fork</span><span class="w"> </span><span class="n">delayed</span><span class="w"> </span><span class="mf">6240</span><span class="n">ms</span><span class="w"> </span><span class="n">by</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="n">background</span><span class="w"> </span><span class="n">run</span><span class="w"> </span><span class="p">(</span><span class="n">a</span><span class="w"> </span><span class="n">cron</span><span class="w"> </span><span class="n">tick</span><span class="w"> </span><span class="n">or</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="n">file</span><span class="o">-</span><span class="n">watch</span>
+<span class="n">migration</span><span class="w"> </span><span class="n">holds</span><span class="w"> </span><span class="n">the</span><span class="w"> </span><span class="n">lock</span><span class="w"> </span><span class="k">while</span><span class="w"> </span><span class="n">its</span><span class="w"> </span><span class="nc">Wren</span><span class="w"> </span><span class="n">code</span><span class="w"> </span><span class="n">runs</span><span class="err">;</span><span class="w"> </span><span class="o">...</span><span class="p">)</span>
+</pre></div>
+</div>
+<blockquote>
+<div><p><strong>Pitfall:</strong> a cron job that does network I/O has a duration you do not
+control. <code class="docutils literal notranslate"><span class="pre">Http</span></code> calls default to <code class="docutils literal notranslate"><span class="pre">timeout:</span> <span class="pre">20000</span></code> and
+<code class="docutils literal notranslate"><span class="pre">connectTimeout:</span> <span class="pre">2000</span></code> (see <a class="reference internal" href="http-calls.html"><span class="std std-doc">HTTP Calls</span></a>), so a tick that
+contacts N unresponsive hosts can keep a fresh server from answering for
+N × 20 s.</p>
+</div></blockquote>
+<p>Keep cron jobs short. Do one bounded unit of work per tick, set a small
+<code class="docutils literal notranslate"><span class="pre">timeout</span></code>/<code class="docutils literal notranslate"><span class="pre">connectTimeout</span></code> on every outbound <code class="docutils literal notranslate"><span class="pre">Http</span></code> call, and leave the long
+or unbounded work (backfills, large mail queues) to a route or an external
+worker.</p>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Every minute: verify at most a handful of hosts, and never hang on one.</span>
+<span class="nc">Cron</span><span class="o">.</span><span class="n">every</span><span class="p">(</span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">|</span><span class="n">d</span><span class="o">|</span>
+<span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">domain</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="nc">Domain</span><span class="o">.</span><span class="n">pending</span><span class="p">(</span><span class="mf">5</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nc">Http</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"https://</span><span class="si">%(</span><span class="n">domain</span><span class="o">.</span><span class="n">name</span><span class="si">)</span><span class="s2">/.well-known/ai"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="s2">"timeout"</span><span class="o">:</span><span class="w"> </span><span class="mf">3000</span><span class="p">,</span>
+<span class="w">      </span><span class="s2">"connectTimeout"</span><span class="o">:</span><span class="w"> </span><span class="mf">1000</span>
+<span class="w">    </span><span class="p">})</span>
+<span class="w">    </span><span class="n">domain</span><span class="o">.</span><span class="n">markChecked</span><span class="p">()</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<p>On Windows there is no <code class="docutils literal notranslate"><span class="pre">fork()</span></code>: cron ticks and requests share one process, so
+a slow tick does not delay startup but does block request handling for its
+duration.</p>
 </section>
 <section id="custom-rules">
 <h2>Custom Rules<a class="headerlink" href="#custom-rules" title="Link to this heading">#</a></h2>
@@ -580,6 +625,7 @@ custom rules.</p>
 </li>
 </ul>
 </li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#where-a-tick-runs">Where a tick runs</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#custom-rules">Custom Rules</a></li>
 </ul>
   </nav></div>

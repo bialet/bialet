@@ -65,15 +65,16 @@ Config.set("fee_amount", "20000")   // correct
 Use `Config.set/get/bool/num/enable/disable/json` (see
 [Configuration](configuration.md)); never hand-write the table.
 
-## 4. Query methods take at most three positional arguments
+## 4. Query methods take at most seven positional arguments
 
 ```wren
-`SELECT * FROM x WHERE a=? AND b=? AND c=? AND d=?`.fetch([a, b, c, d])
-// .fetch(a, b, c, d) -> Query does not implement 'fetch(_,_,_,_)'
+`SELECT * FROM x WHERE a=? AND b=? AND c=? AND d=? AND e=? AND f=? AND g=? AND h=?`
+  .fetch([a, b, c, d, e, f, g, h])
+// .fetch(a, b, c, d, e, f, g, h) -> Query does not implement 'fetch(_,_,_,_,_,_,_,_)'
 ```
 
 The same limit applies to `.first`, `.val`, `.toNum`, `.toBool`, `.query` and
-`.order`. Four or more values go in one List.
+`.order`. Eight or more values go in one List.
 
 ## 5. Every file imports what it uses
 

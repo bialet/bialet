@@ -9413,6 +9413,54 @@ week. Days of week: 0 (Sunday) to 6 (Saturday)
 Cron.at(4, 30, 1) { |d| System.log("Runs at 04:30 every Monday") }
 ```
 
+## Where a tick runs
+
+On POSIX, the cron file runs in the **supervisor**, the parent process that
+forks the HTTP process and restarts it if it dies. The whole cron file is
+evaluated once on every start, so `Cron.every(1)` always has a first tick
+during boot.
+
+A tick and a start or restart share one lock: the supervisor holds it for the
+length of a tick and takes it again before `fork()`. A tick that is still
+running therefore delays the server (or the replacement of a crashed HTTP
+process) by its own duration. The process stays up and the port keeps
+listening, so the kernel accepts connections and they are answered only when
+the tick finishes — it looks like a slow boot, not like a crash. When the wait
+exceeds 100 ms the supervisor logs it:
+
+```
+Warning fork delayed 6240ms by a background run (a cron tick or a file-watch
+migration holds the lock while its Wren code runs; ...)
+```
+
+> **Pitfall:** a cron job that does network I/O has a duration you do not
+> control. `Http` calls default to `timeout: 20000` and
+> `connectTimeout: 2000` (see [HTTP Calls](http-calls.md)), so a tick that
+> contacts N unresponsive hosts can keep a fresh server from answering for
+> N × 20 s.
+
+Keep cron jobs short. Do one bounded unit of work per tick, set a small
+`timeout`/`connectTimeout` on every outbound `Http` call, and leave the long
+or unbounded work (backfills, large mail queues) to a route or an external
+worker.
+
+```wren
+// Every minute: verify at most a handful of hosts, and never hang on one.
+Cron.every(1) { |d|
+  for (domain in Domain.pending(5)) {
+    Http.get("https://%(domain.name)/.well-known/ai", {
+      "timeout": 3000,
+      "connectTimeout": 1000
+    })
+    domain.markChecked()
+  }
+}
+```
+
+On Windows there is no `fork()`: cron ticks and requests share one process, so
+a slow tick does not delay startup but does block request handling for its
+duration.
+
 ## Custom Rules
 
 Each job receives a `Date` object of the current time, which can be used for
@@ -13615,7 +13663,7 @@ money, CSV exports, and a few API helpers. Every snippet here was executed with
 
 Read [Common Pitfalls](pitfalls.md) as well: it covers the API traps these
 recipes work around (`toString` is a getter, a missing `return` returns null,
-iterating null crashes, a literal `%` is `\x25`, a Query takes at most three
+iterating null crashes, a literal `%` is `\x25`, a Query takes at most seven
 arguments).
 
 ## Dates: add days, add months, week start, due dates
@@ -13798,19 +13846,19 @@ an opt-in flag (a test mode, a feature gate) that is the behavior you want, but
 write `Config.get(key) == "1"` when the default should be obvious at the call
 site. See [Configuration](configuration.md).
 
-## Queries with more than three parameters
+## Queries with more than seven parameters
 
-A Query method takes at most three positional parameters. With four or more it
-raises `Query does not implement 'fetch(_,_,_,_)'` (or `fetch(_,_,_,_,_)` with
-five). Pass one array instead:
+A Query method takes at most seven positional parameters. With eight or more it
+raises `Query does not implement 'fetch(_,_,_,_,_,_,_,_)'`. Pass one array
+instead:
 
 ```wren
-var rows = `SELECT * FROM items WHERE a = ? AND b = ? AND c = ? AND d = ?`
-  .fetch(["1", "2", "3", "4"])
+var rows = `SELECT * FROM items WHERE a = ? AND b = ? AND c = ? AND d = ? AND e = ? AND f = ? AND g = ? AND h = ?`
+  .fetch(["1", "2", "3", "4", "5", "6", "7", "8"])
 ```
 
 The same rule applies to `.first`, `.val`, `.toNum`, `.query`, `.toBool` and
-`.order`: three arguments maximum, then an array. See [Database](database.md).
+`.order`: seven arguments maximum, then an array. See [Database](database.md).
 
 ## Shared POST actions: one route, a hidden `action`
 
@@ -14056,15 +14104,16 @@ Config.set("fee_amount", "20000")   // correct
 Use `Config.set/get/bool/num/enable/disable/json` (see
 [Configuration](configuration.md)); never hand-write the table.
 
-## 4. Query methods take at most three positional arguments
+## 4. Query methods take at most seven positional arguments
 
 ```wren
-`SELECT * FROM x WHERE a=? AND b=? AND c=? AND d=?`.fetch([a, b, c, d])
-// .fetch(a, b, c, d) -> Query does not implement 'fetch(_,_,_,_)'
+`SELECT * FROM x WHERE a=? AND b=? AND c=? AND d=? AND e=? AND f=? AND g=? AND h=?`
+  .fetch([a, b, c, d, e, f, g, h])
+// .fetch(a, b, c, d, e, f, g, h) -> Query does not implement 'fetch(_,_,_,_,_,_,_,_)'
 ```
 
 The same limit applies to `.first`, `.val`, `.toNum`, `.toBool`, `.query` and
-`.order`. Four or more values go in one List.
+`.order`. Eight or more values go in one List.
 
 ## 5. Every file imports what it uses
 
@@ -15105,10 +15154,12 @@ templates, the database API, and project structure — so it writes idiomatic
 ```{admonition} How to use it
 :class: tip
 
-1. Copy the whole block below.
+1. Copy **Part 1** below.
 2. Paste it as the first message in a new chat (or as a system/project prompt).
 3. Follow it with what you want to build, e.g. "Build a guestbook app with a
    name and message field."
+4. When the task needs auth, cron, uploads, JSON endpoints or tests, paste
+   **Part 2** as well — or start with the full prompt.
 ```
 
 ````{admonition} Using a coding agent?
@@ -15127,12 +15178,18 @@ below, not both.
 ````
 
 <div class="ai-prompt-actions">
-  <button type="button" class="sd-sphinx-override sd-btn sd-text-wrap sd-btn-outline-secondary" data-copy-prompt>
-    <span data-copy-label>Copy Prompt</span>
+  <button type="button" class="sd-sphinx-override sd-btn sd-text-wrap sd-btn-outline-secondary" data-copy-prompt="core">
+    <span data-copy-label>Copy Part 1</span>
+  </button>
+  <button type="button" class="sd-sphinx-override sd-btn sd-text-wrap sd-btn-outline-secondary" data-copy-prompt="full">
+    <span data-copy-label>Copy the full prompt (Part 1 + 2)</span>
   </button>
 </div>
 
 <div class="copy-status" role="status" aria-live="polite"></div>
+
+Part 1 is roughly a third shorter than the full prompt: it covers everything a
+normal app needs and leaves the long tail for later.
 
 <p>Or feed the whole site to your tool:
 <a href="llms.txt">llms.txt</a> (index) and
@@ -15141,6 +15198,18 @@ below, not both.
 ---
 
 ```{literalinclude} prompt-guide.md
+:language: markdown
+```
+
+(part-2)=
+## Part 2 — when the task needs it
+
+Dates, optional filters, shared logic, sessions and auth, cron, uploads,
+external modules, Markdown files, JSON APIs, HTMX, a complete worked example and
+the test suite. Nothing here is needed to build a CRUD page; read it when the
+task calls for it.
+
+```{literalinclude} prompt-reference.md
 :language: markdown
 ```
 
