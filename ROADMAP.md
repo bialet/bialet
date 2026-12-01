@@ -77,6 +77,17 @@ See [Editor Support](docs/editor-support.md).
       `HtmlNode`) is skipped, shifting every later column left and silently
       corrupting the row. Stringify non-primitive params (via `toString`) or
       error loudly instead of dropping them.
+- [ ] **Cron ticks hold the run lock across outbound I/O** — `cron_run()`
+      holds `run_mutex` for the whole tick, `Http` calls included, and
+      `atfork_prepare()` waits on that same mutex. A tick in flight when the
+      HTTP worker dies therefore delays the fork that replaces it by the
+      tick's duration — minutes when a job verifies several unresponsive
+      hosts at the default 20 s timeout. 1.2.30 removed the startup stall
+      (the cron thread now starts after the worker reports ready) and logs a
+      wait over 100 ms, but the lock itself is still held across network I/O.
+      Narrowing it to the `bialet_run_discard()` call is not enough, because
+      that is where the user code runs: the real fixes are running ticks in
+      their own process or releasing the lock around `Http`.
 
 ## Security follow-ups
 
