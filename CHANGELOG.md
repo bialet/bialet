@@ -6,6 +6,37 @@ Releases 1.2.6–1.2.13 were tagged and published on the
 
 ## Unreleased
 
+### Changed
+
+- A dynamic request no longer pays for building and tearing down the framework
+  VM. After each response the worker frees the spent VM and pre-boots one
+  fresh, request-free VM for the next request, so ~0.75 ms of framework boot
+  and ~0.3 ms of teardown happen while the client is not waiting. With a few
+  milliseconds between requests, median latency drops from ~2.5 ms to ~0.6 ms
+  on the benchmark machine; throughput and RSS are unchanged. The measured
+  breakdown is in [Performance](docs/performance.md#where-a-dynamic-request-spends-its-time).
+- `Util.sha256` uses OpenSSL's hardware-accelerated `SHA256()` when the build
+  has it (~8x faster on bulk input: 5.0 ms → 0.63 ms for 1 MB on an Apple M3).
+  The portable FIPS 180-4 loop stays as the fallback for builds without
+  OpenSSL, and the digests are identical.
+
+### Fixed
+
+- `Util.hash(null)` no longer hashes the four characters `"null"`: an empty
+  form field silently became a credential, and `Util.verify(null, hash)` then
+  matched it. `hash` aborts on null; `verify` returns `false`, so a missing
+  request field is a failed login instead of a match or a crash.
+- [Security](docs/security.md#password-storage) described password hashes as a
+  single-round salted SHA-256 and told users to bring their own KDF. Hashes
+  have been `pbkdf2$600000$<salt>$<hash>` for several releases; the page now
+  states the format and the ~100 ms cost, and adds a SQLite-backed login
+  throttle so the per-attempt cost cannot be turned into a CPU-exhaustion
+  vector.
+- The reverse-proxy examples are production-shaped for nginx, Apache and Caddy:
+  `X-Forwarded-For` is overwritten instead of appended (per-IP login throttling
+  reads the first entry), body caps, upstream timeouts, buffering, TLS 1.2+,
+  HSTS and login rate limits where the proxy supports them.
+
 ### Added
 
 - Releases now also publish to WinGet (`winget install Bialet.Bialet`),

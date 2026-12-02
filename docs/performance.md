@@ -88,6 +88,57 @@ The Linux build links OpenSSL and libcurl dynamically and its C library keeps
 more per-process state, which is most of the difference. Both are small enough
 that memory is not the constraint; the single worker is.
 
+## Where a dynamic request spends its time
+
+A `.wren` request runs in a VM that did not exist a millisecond earlier. That
+isolation is the design, and it is also where the time goes. Measured on the M3
+build above, per request, server CPU only (no socket I/O):
+
+| Phase                                             | Time   |
+| ------------------------------------------------- | ------ |
+| Replay the core bytecode blob (`wren_core.wren`)  | 0.10 ms |
+| Run the core module (classes and primitives)      | 0.08 ms |
+| Replay the framework blob (`bialet.wren`)         | 0.11 ms |
+| Run the framework module                          | 0.11 ms |
+| Bind the native primitives                        | 0.04 ms |
+| Compile and run the route file and handler        | 0.05 ms |
+| Free the VM (about 2,600 objects)                 | 0.30 ms |
+| **Total**                                         | **0.79 ms** |
+
+Two things follow:
+
+- **Nothing in that list is your app.** The handler itself is ~0.05 ms; the
+  other 0.74 ms is recreating the framework in a fresh VM and destroying it.
+  The bytecode is replayed from a blob (the sources are compiled once per
+  process), so the cost is object allocation and teardown, not parsing.
+- **Teardown costs as much as boot.** Freeing 2,627 objects takes ~0.3 ms;
+  `malloc`/`free` is roughly half of the request's CPU.
+
+The worker therefore pays both costs **between** requests. After a response is
+written it frees the spent VM and pre-boots one fresh, request-free VM for the
+next request (`bialet_vm_after_response()`); the request that follows starts
+with the framework already loaded. The CPU per request is unchanged, and
+throughput is unchanged — what changes is what the client waits for:
+
+| 5 ms between requests | median | p95    |
+| --------------------- | ------ | ------ |
+| without pre-booting   | 2.51 ms | 3.25 ms |
+| with pre-booting      | 0.58 ms | 0.80 ms |
+
+The gap is wider than the 0.79 ms above because a VM booted right after a
+response runs against memory the previous VM just warmed; a boot that happens
+after a few idle milliseconds has to fault those pages back in. Back-to-back
+requests (the throughput table's 4-client shape) improve only marginally,
+0.77 ms → 0.64 ms, because then the boot lands in the gap between two
+requests and the client is already waiting. RSS is unchanged (~7.8 MB).
+
+The remaining 0.45 ms of boot cannot be removed without changing the isolation
+model: the framework has to exist in the VM before the handler runs. Reusing a
+VM across requests is not possible as-is (`Response.init` runs once per VM, and
+the handler's module keeps its globals), and forking a pre-booted VM per request
+measured ~0.35 ms of `fork()` on macOS — more than the boot it would save. Both
+are roadmap items, not free wins.
+
 ## Hashing
 
 These are the costs that show up in login and registration rather than in the
@@ -126,9 +177,11 @@ worker for most of a second.
 
 ## How to read these numbers
 
-- **A dynamic page costs 3–7 ms.** Most of that is not your SQL: every request
-  creates a fresh Wren VM and compiles the handler script. That is the price of
-  request isolation, and it is why an opcode cache is on the roadmap.
+- **A dynamic page costs 3–7 ms, and almost none of it is your SQL.** The
+  handler is ~0.05 ms; the rest of the engine time is the framework VM being
+  built and torn down (see above). The handler's own bytecode is cached with
+  `-x`/`--cache`; the VM boot is pre-booted between requests, so what remains
+  is the framework instantiation, not parsing.
 - **Throughput is roughly `1000 / median`** once the queue is saturated, and
   it scales with workers. Four workers on a four-core box serve about four
   times the requests per second, sharing one SQLite file.
