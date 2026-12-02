@@ -67,7 +67,7 @@
     <link rel="prev" title="Configuration" href="configuration.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.2.30" />
+  <meta name="docsearch:version" content="1.3.1" />
   </head>
   
   
@@ -452,6 +452,7 @@
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#run-code-from-the-command-line">Run Code from the Command Line</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#running-tests">Running Tests</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#validate-syntax-of-a-wren-file-or-tree">Validate Syntax of a Wren File or Tree</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#scaffold-a-new-app">Scaffold a new app</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#check-a-whole-app-tree">Check a whole app tree</a></li>
 </ul>
 </li>
@@ -681,7 +682,7 @@ of multipart framing. With defaults that is about <strong>120 KB</strong>, not 4
 <h3>Version<a class="headerlink" href="#version" title="Link to this heading">#</a></h3>
 <p>Print the installed version and exit:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>bialet<span class="w"> </span>-v
-<span class="c1"># bialet 1.2.30</span>
+<span class="c1"># bialet 1.3.1</span>
 </pre></div>
 </div>
 </section>
@@ -770,6 +771,19 @@ bialet<span class="w"> </span>-t<span class="w"> </span>/path/to/app/index.wren<
 </div>
 <p>The root path is required when your file imports from <code class="docutils literal notranslate"><span class="pre">_app/</span></code> or uses relative
 imports. If you omit it for such files, the validator will exit with an error.</p>
+<section id="scaffold-a-new-app">
+<h3>Scaffold a new app<a class="headerlink" href="#scaffold-a-new-app" title="Link to this heading">#</a></h3>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>bialet<span class="w"> </span>init<span class="w"> </span>poll<span class="w">          </span><span class="c1"># creates poll/index.wren and poll/_tests/index.wren</span>
+<span class="nb">cd</span><span class="w"> </span>poll<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>bialet<span class="w"> </span>dev
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">init</span></code> writes the smallest app that the other commands accept: a page and one
+test that passes <code class="docutils literal notranslate"><span class="pre">bialet</span> <span class="pre">-T</span></code>, so <code class="docutils literal notranslate"><span class="pre">check</span></code> and the test runner have something to
+run from the first minute. It creates the directory chain if needed and never
+overwrites: a directory that already has <code class="docutils literal notranslate"><span class="pre">index.wren</span></code> or <code class="docutils literal notranslate"><span class="pre">_tests/index.wren</span></code> is
+refused and left untouched. It does not create <code class="docutils literal notranslate"><span class="pre">_db.sqlite3</span></code>; the first run that
+touches the database does.</p>
+</section>
 <section id="check-a-whole-app-tree">
 <h3>Check a whole app tree<a class="headerlink" href="#check-a-whole-app-tree" title="Link to this heading">#</a></h3>
 <p>Pass a directory instead of a file to validate every <code class="docutils literal notranslate"><span class="pre">.wren</span></code> file below it:</p>
@@ -840,7 +854,7 @@ compilation errors. Useful for CI/CD pipelines and pre-commit hooks.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>curl<span class="w"> </span>-s<span class="w"> </span>http://127.0.0.1:7001/_health
 </pre></div>
 </div>
-<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="nt">"status"</span><span class="p">:</span><span class="s2">"ok"</span><span class="p">,</span><span class="nt">"version"</span><span class="p">:</span><span class="s2">"1.2.30"</span><span class="p">,</span><span class="nt">"uptime_seconds"</span><span class="p">:</span><span class="mi">42</span><span class="p">,</span><span class="nt">"database"</span><span class="p">:</span><span class="s2">"ok"</span><span class="p">}</span>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="nt">"status"</span><span class="p">:</span><span class="s2">"ok"</span><span class="p">,</span><span class="nt">"version"</span><span class="p">:</span><span class="s2">"1.3.1"</span><span class="p">,</span><span class="nt">"uptime_seconds"</span><span class="p">:</span><span class="mi">42</span><span class="p">,</span><span class="nt">"database"</span><span class="p">:</span><span class="s2">"ok"</span><span class="p">}</span>
 </pre></div>
 </div>
 <p>The response is <code class="docutils literal notranslate"><span class="pre">200</span></code> when a trivial database query succeeds and <code class="docutils literal notranslate"><span class="pre">503</span></code> with
@@ -957,6 +971,7 @@ the server.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#run-code-from-the-command-line">Run Code from the Command Line</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#running-tests">Running Tests</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#validate-syntax-of-a-wren-file-or-tree">Validate Syntax of a Wren File or Tree</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#scaffold-a-new-app">Scaffold a new app</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#check-a-whole-app-tree">Check a whole app tree</a></li>
 </ul>
 </li>

@@ -67,7 +67,7 @@
     <link rel="prev" title="Live Reload" href="live-reload.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.2.30" />
+  <meta name="docsearch:version" content="1.3.1" />
   </head>
   
   
@@ -451,7 +451,11 @@
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#regenerate-the-session-id-on-login">Regenerate the session id on login</a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#password-storage">Password Storage</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#password-storage">Password Storage</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#what-600-000-iterations-cost">What 600,000 iterations cost</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#login-throttling">Login Throttling</a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#secure-configuration-deployment">Secure Configuration &amp; Deployment</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#encrypted-values-at-rest">Encrypted Values at Rest</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#tls">TLS</a></li>
@@ -515,15 +519,15 @@ default. Mark intentionally-raw HTML with <code class="docutils literal notransl
 </tr>
 <tr class="row-even"><td><p>Private file blocking</p></td>
 <td><p>Server</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">_</span></code> and <code class="docutils literal notranslate"><span class="pre">.</span></code> prefixed files return 403</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">_</span></code> and <code class="docutils literal notranslate"><span class="pre">.</span></code> prefixed files return 403 (the public <code class="docutils literal notranslate"><span class="pre">.well-known/</span></code> subtree is the one exception)</p></td>
 </tr>
 <tr class="row-odd"><td><p>Loopback-only health</p></td>
 <td><p>Server</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">/_health</span></code> answers only to a <code class="docutils literal notranslate"><span class="pre">127.0.0.0/8</span></code> peer with a loopback <code class="docutils literal notranslate"><span class="pre">Host</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p>Salted password hashes</p></td>
+<tr class="row-even"><td><p>PBKDF2 password hashes</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Util.hash</span></code> / <code class="docutils literal notranslate"><span class="pre">Util.verify</span></code></p></td>
-<td><p>Never store plaintext</p></td>
+<td><p>600,000 iterations, per-password salt; never store plaintext</p></td>
 </tr>
 <tr class="row-odd"><td><p>Constant-time compare</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Util.secureEquals</span></code></p></td>
@@ -767,17 +771,125 @@ or a null check:</p>
 <section id="password-storage">
 <h2>Password Storage<a class="headerlink" href="#password-storage" title="Link to this heading">#</a></h2>
 <p>Use <code class="docutils literal notranslate"><span class="pre">Util.hash</span></code> and <code class="docutils literal notranslate"><span class="pre">Util.verify</span></code> instead of rolling your own:</p>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">var</span><span class="w"> </span><span class="n">stored</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Util</span><span class="o">.</span><span class="n">hash</span><span class="p">(</span><span class="n">password</span><span class="p">)</span><span class="w">          </span><span class="c1">// store this in the database</span>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">var</span><span class="w"> </span><span class="n">stored</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Util</span><span class="o">.</span><span class="n">hash</span><span class="p">(</span><span class="n">password</span><span class="p">)</span><span class="w">           </span><span class="c1">// store this in the database</span>
 <span class="k">var</span><span class="w"> </span><span class="n">ok</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="nc">Util</span><span class="o">.</span><span class="n">verify</span><span class="p">(</span><span class="n">password</span><span class="p">,</span><span class="w"> </span><span class="n">stored</span><span class="p">)</span><span class="w"> </span><span class="c1">// true if the password matches</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">hash</span></code> produces a salted SHA-256 digest in <code class="docutils literal notranslate"><span class="pre">hash$salt</span></code> format. The salt is
-random per password, so identical passwords produce different stored values,
-and the stored format is all you need to keep — <code class="docutils literal notranslate"><span class="pre">verify</span></code> parses it back out.</p>
-<p>Be honest about the limits: this is salted SHA-256, a fast hash. It is fine
-for internal tools and low-stakes apps. For user-facing accounts that face
-real attackers, consider a deliberately slow KDF (bcrypt, scrypt, argon2)
-implemented at the app or proxy layer.</p>
+<p><code class="docutils literal notranslate"><span class="pre">hash</span></code> returns a self-describing string:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>pbkdf2$600000$&lt;32 hex salt&gt;$&lt;64 hex hash&gt;
+</pre></div>
+</div>
+<p>That is PBKDF2-HMAC-SHA256 with 600,000 iterations and a fresh 16-byte random
+salt per password, the OWASP 2023 floor for that construction. The salt makes
+identical passwords store different values, and the iteration count travels
+inside the value, so it can be raised later without invalidating rows already
+written. <code class="docutils literal notranslate"><span class="pre">verify</span></code> parses the three fields back out; store the whole string and
+nothing else.</p>
+<section id="what-600-000-iterations-cost">
+<h3>What 600,000 iterations cost<a class="headerlink" href="#what-600-000-iterations-cost" title="Link to this heading">#</a></h3>
+<p>Measured with <code class="docutils literal notranslate"><span class="pre">make</span></code> (clang, <code class="docutils literal notranslate"><span class="pre">-O2</span></code>) on an Apple M3: <strong>about 100 ms per <code class="docutils literal notranslate"><span class="pre">hash</span></code>
+and per <code class="docutils literal notranslate"><span class="pre">verify</span></code></strong>. That is the point. An attacker who steals <code class="docutils literal notranslate"><span class="pre">_db.sqlite3</span></code> pays
+the same ~100 ms per guess, so an offline dictionary attack against a decent
+password stops being cheap. <code class="docutils literal notranslate"><span class="pre">verify</span></code> reads the iteration count from the stored
+value, so raising or lowering it needs no migration.</p>
+<p>Two consequences you have to design around:</p>
+<ul class="simple">
+<li><p><strong>Only login and registration pay it.</strong> A worker serves one request at a time,
+so those 100 ms are 100 ms in which nobody else is served. Hashing 50 users in
+a loop is a 5-second stall, not a 5-second startup; seed users once, not on
+every request.</p></li>
+<li><p><strong>An unthrottled login endpoint is a CPU-exhaustion vector.</strong> Every POST burns
+~100 ms whether or not the account exists. Throttle it (<a class="reference internal" href="#login-throttling">below</a>).</p></li>
+</ul>
+<blockquote>
+<div><p>⚠️ Pitfall: do not lower the iteration count because login <em>feels</em> slow. Fewer
+attempts is the fix; a cheaper hash is not. A hash that takes an attacker a
+second to crack is not protecting anything.</p>
+</div></blockquote>
+<p><code class="docutils literal notranslate"><span class="pre">Util.hash(null)</span></code> aborts — an absent form field must not silently become the
+four-character password <code class="docutils literal notranslate"><span class="pre">&quot;null&quot;</span></code>. <code class="docutils literal notranslate"><span class="pre">Util.verify(null,</span> <span class="pre">anyHash)</span></code> returns <code class="docutils literal notranslate"><span class="pre">false</span></code>
+instead of aborting, because <code class="docutils literal notranslate"><span class="pre">Request.post</span></code> returns <code class="docutils literal notranslate"><span class="pre">null</span></code> for a missing field
+and a failed login is a 401, not a 500.</p>
+<p>A build without OpenSSL cannot do PBKDF2: <code class="docutils literal notranslate"><span class="pre">hash</span></code> falls back to the legacy salted
+DJB2 format, and <code class="docutils literal notranslate"><span class="pre">verify</span></code> still accepts the older <code class="docutils literal notranslate"><span class="pre">hash$salt</span></code> and
+<code class="docutils literal notranslate"><span class="pre">&lt;sha256&gt;/&lt;salt&gt;</span></code> shapes so a database can move between builds. Do not run a
+build without OpenSSL for anything a stranger can log into.</p>
+</section>
+<section id="login-throttling">
+<h3>Login Throttling<a class="headerlink" href="#login-throttling" title="Link to this heading">#</a></h3>
+<p>The ~100 ms per attempt is unavoidable, so cap the number of attempts. Count
+them in the database, not in a module variable: several workers share one SQLite
+file, and an in-memory counter gives an attacker one budget per worker and forgets
+everything on reload.</p>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// _migration.wren</span>
+<span class="nc">Db</span><span class="o">.</span><span class="n">migrate</span><span class="p">(</span><span class="s2">"login attempts"</span><span class="p">,</span><span class="w"> </span><span class="sb">`</span>
+<span class="sb">  CREATE TABLE IF NOT EXISTS login_attempts (</span>
+<span class="sb">    key TEXT NOT NULL,</span>
+<span class="sb">    at  INTEGER NOT NULL</span>
+<span class="sb">  );</span>
+<span class="sb">  CREATE INDEX IF NOT EXISTS login_attempts_at ON login_attempts (at)</span>
+<span class="sb">`</span><span class="p">)</span>
+</pre></div>
+</div>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">LoginAttempts</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">window_</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="mf">15</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">60</span><span class="w"> </span><span class="p">}</span><span class="w">  </span><span class="c1">// seconds a failure is remembered</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">max_</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="mf">5</span><span class="w"> </span><span class="p">}</span><span class="w">           </span><span class="c1">// failures allowed per key and window</span>
+
+<span class="w">  </span><span class="c1">// Key on the account *and* the client: one noisy client cannot lock out</span>
+<span class="w">  </span><span class="c1">// everybody, and one account cannot be hammered from many clients. Behind a</span>
+<span class="w">  </span><span class="c1">// proxy, X-Forwarded-For is only trustworthy if the proxy overwrites it.</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">key</span><span class="p">(</span><span class="n">email</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">var</span><span class="w"> </span><span class="n">ip</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Request</span><span class="o">.</span><span class="n">header</span><span class="p">(</span><span class="s2">"x-forwarded-for"</span><span class="p">,</span><span class="w"> </span><span class="s2">"unknown"</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">","</span><span class="p">)[</span><span class="mf">0</span><span class="p">]</span><span class="o">.</span><span class="n">trim</span><span class="p">()</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="s2">"</span><span class="si">%(</span><span class="n">email</span><span class="o">.</span><span class="n">lower</span><span class="si">)</span><span class="s2">|</span><span class="si">%(</span><span class="n">ip</span><span class="si">)</span><span class="s2">"</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">allowed</span><span class="p">(</span><span class="n">key</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">var</span><span class="w"> </span><span class="n">row</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`SELECT COUNT(*) AS n FROM login_attempts</span>
+<span class="sb">               WHERE key = ? AND at &gt; ?`</span><span class="o">.</span><span class="n">first</span><span class="p">(</span><span class="n">key</span><span class="p">,</span><span class="w"> </span><span class="nc">Date</span><span class="o">.</span><span class="n">now</span><span class="o">.</span><span class="n">unix</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">window_</span><span class="p">)</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nc">Util</span><span class="o">.</span><span class="n">toNum</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"n"</span><span class="p">])</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">max_</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">fail</span><span class="p">(</span><span class="n">key</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="sb">`INSERT INTO login_attempts (key, at) VALUES (?, ?)`</span><span class="o">.</span><span class="n">query</span><span class="p">([</span><span class="n">key</span><span class="p">,</span><span class="w"> </span><span class="nc">Date</span><span class="o">.</span><span class="n">now</span><span class="o">.</span><span class="n">unix</span><span class="p">])</span>
+<span class="w">    </span><span class="sb">`DELETE FROM login_attempts WHERE at &lt; ?`</span><span class="o">.</span><span class="n">query</span><span class="p">([</span><span class="nc">Date</span><span class="o">.</span><span class="n">now</span><span class="o">.</span><span class="n">unix</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">86400</span><span class="p">])</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">clear</span><span class="p">(</span><span class="n">key</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="sb">`DELETE FROM login_attempts WHERE key = ?`</span><span class="o">.</span><span class="n">query</span><span class="p">([</span><span class="n">key</span><span class="p">])</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<p>Check the budget <strong>before</strong> the expensive <code class="docutils literal notranslate"><span class="pre">Util.verify</span></code>, and clear it on success:</p>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nc">Request</span><span class="o">.</span><span class="n">isPost</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">var</span><span class="w"> </span><span class="n">email</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nc">Request</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="s2">"email"</span><span class="p">)</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span>
+<span class="w">  </span><span class="k">var</span><span class="w"> </span><span class="n">key</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">LoginAttempts</span><span class="o">.</span><span class="n">key</span><span class="p">(</span><span class="n">email</span><span class="p">)</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nc">LoginAttempts</span><span class="o">.</span><span class="n">allowed</span><span class="p">(</span><span class="n">key</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nc">Response</span><span class="o">.</span><span class="n">end</span><span class="p">(</span><span class="mf">429</span><span class="p">,</span><span class="w"> </span><span class="s2">"Too many attempts"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Try again in a few minutes."</span><span class="p">)</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="k">var</span><span class="w"> </span><span class="n">password</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Request</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="s2">"password"</span><span class="p">)</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="s2">""</span>
+<span class="w">  </span><span class="k">var</span><span class="w"> </span><span class="n">user</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`SELECT * FROM users WHERE email = ?`</span><span class="o">.</span><span class="n">first</span><span class="p">(</span><span class="n">email</span><span class="p">)</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">user</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nc">Util</span><span class="o">.</span><span class="n">verify</span><span class="p">(</span><span class="n">password</span><span class="p">,</span><span class="w"> </span><span class="n">user</span><span class="p">[</span><span class="s2">"password"</span><span class="p">]))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nc">LoginAttempts</span><span class="o">.</span><span class="n">clear</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+<span class="w">    </span><span class="nc">Session</span><span class="o">.</span><span class="n">rotate</span><span class="p">()</span>
+<span class="w">    </span><span class="c1">// ... authenticated work</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nc">Response</span><span class="o">.</span><span class="n">redirect</span><span class="p">(</span><span class="s2">"/dashboard"</span><span class="p">)</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="nc">LoginAttempts</span><span class="o">.</span><span class="n">fail</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+<span class="w">  </span><span class="n">error</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Invalid email or password."</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p>The over-budget path answers <code class="docutils literal notranslate"><span class="pre">429</span></code> without touching the KDF, so a flood costs
+one indexed <code class="docutils literal notranslate"><span class="pre">SELECT</span></code> per request instead of 100 ms.</p></li>
+<li><p>Because the key includes the client, exhausting the budget locks that client
+out, not the account globally. Users behind one NAT share a budget; raise
+<code class="docutils literal notranslate"><span class="pre">max_</span></code> if that matters more than the tighter bound.</p></li>
+<li><p>The expired-row <code class="docutils literal notranslate"><span class="pre">DELETE</span></code> runs on each failure — rare by construction — and
+uses the <code class="docutils literal notranslate"><span class="pre">at</span></code> index, so the table stays small without a cron job.</p></li>
+</ul>
+</section>
 </section>
 <section id="secure-configuration-deployment">
 <h2>Secure Configuration &amp; Deployment<a class="headerlink" href="#secure-configuration-deployment" title="Link to this heading">#</a></h2>
@@ -1046,7 +1158,8 @@ parameters.</p></li>
 <li><p>Put <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">session.csrf</span> <span class="pre">}}</span></code> in every state-changing form and check
 <code class="docutils literal notranslate"><span class="pre">session.csrfOk</span></code> on POST.</p></li>
 <li><p>Guard <code class="docutils literal notranslate"><span class="pre">Request.post(...)</span></code> with <code class="docutils literal notranslate"><span class="pre">||</span> <span class="pre">&quot;&quot;</span></code> before string operations.</p></li>
-<li><p>Store passwords with <code class="docutils literal notranslate"><span class="pre">Util.hash</span></code> / <code class="docutils literal notranslate"><span class="pre">Util.verify</span></code>, never plaintext.</p></li>
+<li><p>Store passwords with <code class="docutils literal notranslate"><span class="pre">Util.hash</span></code> / <code class="docutils literal notranslate"><span class="pre">Util.verify</span></code>, never plaintext, and
+throttle login attempts so each one cannot burn ~100 ms of CPU freely.</p></li>
 <li><p>Run behind a reverse proxy with TLS; bind Bialet to <code class="docutils literal notranslate"><span class="pre">127.0.0.1</span></code>.</p></li>
 <li><p>Cap the request body and set a total read deadline at the proxy; buffer
 the full body before forwarding.</p></li>
@@ -1115,7 +1228,11 @@ the full body before forwarding.</p></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#regenerate-the-session-id-on-login">Regenerate the session id on login</a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#password-storage">Password Storage</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#password-storage">Password Storage</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#what-600-000-iterations-cost">What 600,000 iterations cost</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#login-throttling">Login Throttling</a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#secure-configuration-deployment">Secure Configuration &amp; Deployment</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#encrypted-values-at-rest">Encrypted Values at Rest</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#tls">TLS</a></li>

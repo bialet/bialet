@@ -252,6 +252,20 @@ bialet -t /path/to/app/index.wren /path/to/app # compiles the file
 The root path is required when your file imports from `_app/` or uses relative
 imports. If you omit it for such files, the validator will exit with an error.
 
+### Scaffold a new app
+
+```bash
+bialet init poll          # creates poll/index.wren and poll/_tests/index.wren
+cd poll && bialet dev
+```
+
+`init` writes the smallest app that the other commands accept: a page and one
+test that passes `bialet -T`, so `check` and the test runner have something to
+run from the first minute. It creates the directory chain if needed and never
+overwrites: a directory that already has `index.wren` or `_tests/index.wren` is
+refused and left untouched. It does not create `_db.sqlite3`; the first run that
+touches the database does.
+
 ### Check a whole app tree
 
 Pass a directory instead of a file to validate every `.wren` file below it:

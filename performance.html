@@ -67,7 +67,7 @@
     <link rel="prev" title="Hosted Deployment" href="hosted-deployment.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.2.30" />
+  <meta name="docsearch:version" content="1.3.1" />
   </head>
   
   
@@ -444,6 +444,8 @@
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#results-macos-arm64">Results: macOS arm64</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#results-linux-arm64-ubuntu-24-04-container">Results: Linux arm64 (Ubuntu 24.04 container)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#startup-and-memory">Startup and memory</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#where-a-dynamic-request-spends-its-time">Where a dynamic request spends its time</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#hashing">Hashing</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#how-to-read-these-numbers">How to read these numbers</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#reproduce-it">Reproduce it</a></li>
 </ul>
@@ -697,12 +699,220 @@ in the same range.</p>
 more per-process state, which is most of the difference. Both are small enough
 that memory is not the constraint; the single worker is.</p>
 </section>
+<section id="where-a-dynamic-request-spends-its-time">
+<h2>Where a dynamic request spends its time<a class="headerlink" href="#where-a-dynamic-request-spends-its-time" title="Link to this heading">#</a></h2>
+<p>A <code class="docutils literal notranslate"><span class="pre">.wren</span></code> request runs in a VM that did not exist a millisecond earlier. That
+isolation is the design, and it is also where the time goes. Measured on the M3
+build above, per request, server CPU only (no socket I/O):</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Phase</p></th>
+<th class="head"><p>Time</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Replay the core bytecode blob (<code class="docutils literal notranslate"><span class="pre">wren_core.wren</span></code>)</p></td>
+<td><p>0.10 ms</p></td>
+</tr>
+<tr class="row-odd"><td><p>Run the core module (classes and primitives)</p></td>
+<td><p>0.08 ms</p></td>
+</tr>
+<tr class="row-even"><td><p>Replay the framework blob (<code class="docutils literal notranslate"><span class="pre">bialet.wren</span></code>)</p></td>
+<td><p>0.11 ms</p></td>
+</tr>
+<tr class="row-odd"><td><p>Run the framework module</p></td>
+<td><p>0.11 ms</p></td>
+</tr>
+<tr class="row-even"><td><p>Bind the native primitives</p></td>
+<td><p>0.04 ms</p></td>
+</tr>
+<tr class="row-odd"><td><p>Compile and run the route file and handler</p></td>
+<td><p>0.05 ms</p></td>
+</tr>
+<tr class="row-even"><td><p>Free the VM (about 2,600 objects)</p></td>
+<td><p>0.30 ms</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Total</strong></p></td>
+<td><p><strong>0.79 ms</strong></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Two things follow:</p>
+<ul class="simple">
+<li><p><strong>Nothing in that list is your app.</strong> The handler itself is ~0.05 ms; the
+other 0.74 ms is recreating the framework in a fresh VM and destroying it.
+The bytecode is replayed from a blob (the sources are compiled once per
+process), so the cost is object allocation and teardown, not parsing.</p></li>
+<li><p><strong>Teardown costs as much as boot.</strong> Freeing 2,627 objects takes ~0.3 ms;
+<code class="docutils literal notranslate"><span class="pre">malloc</span></code>/<code class="docutils literal notranslate"><span class="pre">free</span></code> is roughly half of the request’s CPU.</p></li>
+</ul>
+<p>The worker therefore pays both costs <strong>between</strong> requests. After a response is
+written it frees the spent VM and pre-boots one fresh, request-free VM for the
+next request (<code class="docutils literal notranslate"><span class="pre">bialet_vm_after_response()</span></code>); the request that follows starts
+with the framework already loaded. The CPU per request is unchanged, and
+throughput is unchanged — what changes is what the client waits for. Measured
+on both platforms, <code class="docutils literal notranslate"><span class="pre">hello</span></code> endpoint, warm client:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Platform</p></th>
+<th class="head"><p>5 ms between requests</p></th>
+<th class="head"><p>Back-to-back</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Linux (Ubuntu 24.04, 4 vCPU) before</p></td>
+<td><p>1.9 ms</p></td>
+<td><p>0.55 ms</p></td>
+</tr>
+<tr class="row-odd"><td><p>Linux (Ubuntu 24.04, 4 vCPU) after</p></td>
+<td><p>0.27 ms</p></td>
+<td><p>0.39 ms</p></td>
+</tr>
+<tr class="row-even"><td><p>macOS arm64 before</p></td>
+<td><p>2.51 ms</p></td>
+<td><p>0.77 ms</p></td>
+</tr>
+<tr class="row-odd"><td><p>macOS arm64 after</p></td>
+<td><p>0.58 ms</p></td>
+<td><p>0.64 ms</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The gap is wider than the 0.79 ms above because a VM booted right after a
+response runs against memory the previous VM just warmed; a boot that happens
+after a few idle milliseconds has to fault those pages back in. Linux returns
+the freed pages too, so the effect is there and even larger in relative terms;
+macOS simply costs more per page.</p>
+<p>The rest of the endpoint table moves with the same ~0.17–0.2 ms that leaves the
+critical path. <code class="docutils literal notranslate"><span class="pre">perf_bench.py</span></code>, sequential client, Linux 4 vCPU:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Endpoint</p></th>
+<th class="head"><p>before</p></th>
+<th class="head"><p>after</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">hello</span></code></p></td>
+<td><p>0.70 ms</p></td>
+<td><p>0.53 ms</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">markdown</span></code></p></td>
+<td><p>0.78 ms</p></td>
+<td><p>0.63 ms</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">escape</span></code></p></td>
+<td><p>0.80 ms</p></td>
+<td><p>0.64 ms</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">post</span></code></p></td>
+<td><p>0.74 ms</p></td>
+<td><p>0.60 ms</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">upload</span></code></p></td>
+<td><p>0.74 ms</p></td>
+<td><p>0.59 ms</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">json</span></code></p></td>
+<td><p>1.27 ms</p></td>
+<td><p>1.13 ms</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">rows</span></code></p></td>
+<td><p>2.48 ms</p></td>
+<td><p>2.32 ms</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">render</span></code></p></td>
+<td><p>1.68 ms</p></td>
+<td><p>1.65 ms</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">static</span></code></p></td>
+<td><p>0.11 ms</p></td>
+<td><p>0.11 ms</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Throughput under four concurrent clients is unchanged within noise (for example
+<code class="docutils literal notranslate"><span class="pre">hello</span></code> 1.83k → 1.87k req/s, <code class="docutils literal notranslate"><span class="pre">json</span></code> 805 → 843 req/s), which is the honest
+expectation: the work moved, it did not shrink. RSS is unchanged (~7.8 MB on
+macOS).</p>
+<p>The remaining 0.45 ms of boot cannot be removed without changing the isolation
+model: the framework has to exist in the VM before the handler runs. Reusing a
+VM across requests is not possible as-is (<code class="docutils literal notranslate"><span class="pre">Response.init</span></code> runs once per VM, and
+the handler’s module keeps its globals), and forking a pre-booted VM per request
+measured ~0.35 ms of <code class="docutils literal notranslate"><span class="pre">fork()</span></code> on macOS — more than the boot it would save. Both
+are roadmap items, not free wins.</p>
+</section>
+<section id="hashing">
+<h2>Hashing<a class="headerlink" href="#hashing" title="Link to this heading">#</a></h2>
+<p>These are the costs that show up in login and registration rather than in the
+endpoint table above. Measured on the same M3 with the same <code class="docutils literal notranslate"><span class="pre">make</span></code> build. The
+<code class="docutils literal notranslate"><span class="pre">Util.*</span></code> rows are a Wren loop calling the function, so they include the per-call
+overhead a handler actually pays; <code class="docutils literal notranslate"><span class="pre">perf_bench.py</span></code> does not cover any of this.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Operation</p></th>
+<th class="head"><p>Time</p></th>
+<th class="head"><p>Throughput</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Util.sha256</span></code>, short string</p></td>
+<td><p>1.2 µs</p></td>
+<td><p>—</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Util.sha256</span></code>, 1 MB</p></td>
+<td><p>0.71 ms</p></td>
+<td><p>~1.5 GB/s</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Util.sha256</span></code>, 1 MB without SSL</p></td>
+<td><p>5.1 ms</p></td>
+<td><p>~200 MB/s</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Util.hash</span></code> / <code class="docutils literal notranslate"><span class="pre">Util.verify</span></code></p></td>
+<td><p>~100 ms</p></td>
+<td><p>—</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Util.encrypt</span></code>, 64-hex raw key</p></td>
+<td><p>~0.1 ms</p></td>
+<td><p>—</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Util.encrypt</span></code>, passphrase</p></td>
+<td><p>~100 ms</p></td>
+<td><p>—</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Of the 1.2 µs for a short <code class="docutils literal notranslate"><span class="pre">Util.sha256</span></code>, only ~0.3 µs is the digest: the rest is
+the Wren call, string allocation and the 64-character hex result. Bulk input is
+where the implementation matters, and that is the 7x between the two 1 MB rows.</p>
+<p><code class="docutils literal notranslate"><span class="pre">Util.hash</span></code> and <code class="docutils literal notranslate"><span class="pre">Util.verify</span></code> are PBKDF2-HMAC-SHA256 with 600,000 iterations
+(<a class="reference internal" href="security.html#password-storage"><span class="std std-ref">Security</span></a>). They are slow on purpose; the number
+is the security parameter. Two things follow for capacity planning:</p>
+<ul class="simple">
+<li><p>A login does not cost 4 ms like a CRUD page, it costs ~100 ms of one worker.
+Four workers behind a proxy serve roughly 40 logins/s at saturation, and each
+in-flight login delays every other request on that worker.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">Util.encrypt</span></code> with a passphrase pays the same 600,000 iterations per call, so
+encrypting in a loop is measured in seconds. Pass a 64-hex raw key
+(<code class="docutils literal notranslate"><span class="pre">openssl</span> <span class="pre">rand</span> <span class="pre">-hex</span> <span class="pre">32</span></code>) instead: it skips the KDF entirely and costs ~0.1 ms
+regardless of payload size.</p></li>
+</ul>
+<p>Hash large payloads with a purpose-built streaming tool outside the request path
+if you do it per upload; SHA-256 at 1.5 GB/s still means a 1 GB body holds the
+worker for most of a second.</p>
+</section>
 <section id="how-to-read-these-numbers">
 <h2>How to read these numbers<a class="headerlink" href="#how-to-read-these-numbers" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><strong>A dynamic page costs 3–7 ms.</strong> Most of that is not your SQL: every request
-creates a fresh Wren VM and compiles the handler script. That is the price of
-request isolation, and it is why an opcode cache is on the roadmap.</p></li>
+<li><p><strong>A dynamic page costs 3–7 ms, and almost none of it is your SQL.</strong> The
+handler is ~0.05 ms; the rest of the engine time is the framework VM being
+built and torn down (see above). The handler’s own bytecode is cached with
+<code class="docutils literal notranslate"><span class="pre">-x</span></code>/<code class="docutils literal notranslate"><span class="pre">--cache</span></code>; the VM boot is pre-booted between requests, so what remains
+is the framework instantiation, not parsing.</p></li>
 <li><p><strong>Throughput is roughly <code class="docutils literal notranslate"><span class="pre">1000</span> <span class="pre">/</span> <span class="pre">median</span></code></strong> once the queue is saturated, and
 it scales with workers. Four workers on a four-core box serve about four
 times the requests per second, sharing one SQLite file.</p></li>
@@ -780,6 +990,8 @@ path). The machine will not match this one; the ratios will.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#results-macos-arm64">Results: macOS arm64</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#results-linux-arm64-ubuntu-24-04-container">Results: Linux arm64 (Ubuntu 24.04 container)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#startup-and-memory">Startup and memory</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#where-a-dynamic-request-spends-its-time">Where a dynamic request spends its time</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#hashing">Hashing</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#how-to-read-these-numbers">How to read these numbers</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#reproduce-it">Reproduce it</a></li>
 </ul>

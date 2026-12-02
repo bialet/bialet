@@ -338,62 +338,135 @@ compresses text types by default and needs no list.
 
 ### nginx
 
+A complete, production-shaped pair of server blocks. The comments explain the
+choices that are specific to Bialet; the rest is ordinary TLS termination.
+
 ```nginx
+# http context: rate limits for the routes that cost the worker real CPU.
+# One worker serves one request at a time, and each login attempt spends
+# ~100 ms in PBKDF2 (see Security § Login Throttling).
+limit_req_zone  $binary_remote_addr zone=bialet_login:10m rate=10r/m;
+limit_conn_zone $binary_remote_addr zone=bialet_conn:10m;
+
+upstream bialet_app {
+    server 127.0.0.1:7001;
+    # No `keepalive`: Bialet answers every response with `Connection: close`,
+    # so there is no connection for nginx to reuse. A keepalive pool here is
+    # dead weight, not a speedup.
+}
+
 server {
     listen 80;
     listen [::]:80;
     server_name example.com;
 
-    # Every request goes to Bialet, static files included: it runs .wren files
-    # and refuses private ones. No `root` pointing at the app directory.
-    location / {
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        # Bialet decides the cookie Secure flag from these two headers.
-        # Set the first, drop whatever the client sent in the second.
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_set_header Forwarded "";
-        proxy_pass http://127.0.0.1:7001;
-    }
+    return 301 https://$host$request_uri;
 }
-```
 
-For Let's Encrypt TLS, wrap with:
-
-```nginx
 server {
     listen 443 ssl;
     listen [::]:443 ssl;
+    # nginx >= 1.25.1. On older versions use `listen 443 ssl http2;`.
+    http2 on;
     server_name example.com;
 
     ssl_certificate     /etc/letsencrypt/live/example.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/example.com/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache   shared:bialet_ssl:10m;
+    ssl_session_timeout 1d;
+    ssl_session_tickets off;
 
-    # ... same location blocks as above ...
-}
+    server_tokens off;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
 
-server {
-    listen 80;
-    listen [::]:80;
-    server_name example.com;
-    return 301 https://$host$request_uri;
+    # Keep this at or below Bialet's own -b cap (default 128 KB is too small
+    # for uploads; raise both together). See "Hardening the Proxy".
+    client_max_body_size 1m;
+    client_header_timeout 10s;
+    client_body_timeout 10s;
+    limit_conn bialet_conn 30;
+
+    # Only the expensive route is throttled; everything else is cheap.
+    location = /login {
+        limit_req zone=bialet_login burst=3 nodelay;
+        limit_req_status 429;
+        proxy_pass http://bialet_app;
+        include /etc/nginx/bialet-proxy.conf;
+    }
+
+    # Every request goes to Bialet, static files included: it runs .wren files
+    # and refuses private ones. No `root` pointing at the app directory.
+    location / {
+        proxy_pass http://bialet_app;
+        include /etc/nginx/bialet-proxy.conf;
+    }
 }
 ```
+
+with the shared proxy settings in `/etc/nginx/bialet-proxy.conf` (or copied
+into both locations):
+
+```nginx
+proxy_http_version 1.1;
+proxy_set_header Host              $host;
+proxy_set_header X-Real-IP         $remote_addr;
+# Overwrite, never append: Bialet reads the first entry as the client IP (it is
+# what per-IP login throttling keys on), and `$proxy_add_x_forwarded_for` would
+# let a client inject its own address in front of the real one.
+proxy_set_header X-Forwarded-For   $remote_addr;
+# Bialet decides the cookie Secure flag from these two headers.
+# Set the first, drop whatever the client sent in the second.
+proxy_set_header X-Forwarded-Proto $scheme;
+proxy_set_header Forwarded         "";
+
+proxy_connect_timeout 5s;
+proxy_send_timeout    60s;
+proxy_read_timeout    60s;
+
+# Buffer at the proxy. The worker writes its response and immediately moves on
+# to the next client; buffering means a slow client cannot hold it.
+proxy_buffering         on;
+proxy_request_buffering on;
+```
+
+`proxy_read_timeout` must exceed the slowest handler you accept: it is the time
+from sending the request upstream to receiving the first response byte.
+
+For Let's Encrypt TLS, the two blocks above are already the complete setup
+(`certbot --nginx` produces something close); the only Bialet-specific part is
+the `location` blocks.
 
 ### Apache
 
-Enable the required modules:
+Enable the modules:
 
 ```bash
-sudo a2enmod proxy proxy_http rewrite headers
+sudo a2enmod proxy proxy_http rewrite headers deflate reqtimeout ssl http2
 ```
 
-Virtual host configuration:
-
 ```apache
-<VirtualHost *:80>
+<VirtualHost *:443>
     ServerName example.com
+    Protocols h2 http/1.1
+
+    SSLEngine on
+    SSLCertificateFile      /etc/letsencrypt/live/example.com/fullchain.pem
+    SSLCertificateKeyFile   /etc/letsencrypt/live/example.com/privkey.pem
+    SSLProtocol             -all +TLSv1.2 +TLSv1.3
+    SSLHonorCipherOrder     off
+    SSLSessionTickets       off
+
+    Header always set Strict-Transport-Security "max-age=31536000"
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+
+    # Keep this at or below Bialet's own -b cap. See "Hardening the Proxy".
+    LimitRequestBody 1048576
+    RequestReadTimeout header=10-20,MinRate=500 body=20,MinRate=500
 
     # Gzip text types. Fonts, images and video are compressed already.
     <IfModule mod_deflate.c>
@@ -403,36 +476,95 @@ Virtual host configuration:
         AddOutputFilterByType DEFLATE application/wasm image/svg+xml
     </IfModule>
 
+    # Proxy, never forward: this vhost is not an open proxy.
+    ProxyRequests Off
+    ProxyPreserveHost On
+    ProxyTimeout 60
+    # Bialet answers with `Connection: close`, so a backend connection pool has
+    # nothing to reuse. Say so explicitly instead of leaving it to chance.
+    SetEnv proxy-nokeepalive 1
 
     # Every request goes to Bialet, static files included: it runs .wren files
     # and refuses private ones. No DocumentRoot pointing at the app directory.
-    ProxyPreserveHost On
-    # Bialet decides the cookie Secure flag from these two headers.
-    # Set the first, drop whatever the client sent in the second.
-    RequestHeader set X-Forwarded-Proto expr=%{REQUEST_SCHEME}
-    RequestHeader unset Forwarded
-    ProxyPass / http://127.0.0.1:7001/
+    ProxyPass        / http://127.0.0.1:7001/ connectiontimeout=5 retry=0
     ProxyPassReverse / http://127.0.0.1:7001/
+
+    # Overwrite, never append: Bialet reads the first entry as the client IP,
+    # which is what per-IP login throttling keys on.
+    RequestHeader set X-Real-IP       "%{REMOTE_ADDR}s"
+    RequestHeader set X-Forwarded-For "%{REMOTE_ADDR}s"
+    RequestHeader set X-Forwarded-Proto "https"
+    RequestHeader unset Forwarded
 </VirtualHost>
 ```
 
+Notes that differ from the nginx section:
+
+- **`%{REMOTE_ADDR}` is the real client only when Apache is the edge.** If a CDN
+  sits in front, enable `mod_remoteip` (`RemoteIPHeader X-Forwarded-For` plus
+  `RemoteIPTrustedProxy <cdn ranges>`) so `REMOTE_ADDR` becomes the client and
+  the overwrite above stays correct.
+- **There is no built-in request-rate limiter.** `mod_ratelimit` caps bandwidth,
+  not requests; per-route rate limiting needs `mod_qos`, `mod_security`, or the
+  app-level limiter in [Security](security.md#login-throttling). `RequestReadTimeout`
+  above only bounds a slow client.
+- **`ProxyTimeout` is the upstream read timeout**, the equivalent of nginx's
+  `proxy_read_timeout`. Raise it if a handler legitimately runs longer.
+
+`RequestReadTimeout` is provided by `mod_reqtimeout`. The `MinRate` clause stops
+a slow-drip client that would otherwise never trip the absolute timeout.
+
 ### Caddy
 
-Caddy is the simplest option — it handles TLS automatically:
+Caddy is the simplest option — it handles TLS, HTTP/2 and compression
+automatically:
 
 ```
 example.com {
-    encode gzip zstd
+    encode zstd gzip
 
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        X-Content-Type-Options    "nosniff"
+        Referrer-Policy           "strict-origin-when-cross-origin"
+    }
 
-    # Caddy sets X-Forwarded-Proto itself; drop a client-sent Forwarded.
+    # Keep this at or below Bialet's own -b cap.
+    request_body {
+        max_size 1MB
+    }
+
     reverse_proxy 127.0.0.1:7001 {
+        # Caddy *appends* to X-Forwarded-For by default. Bialet reads the first
+        # entry as the client IP, so overwrite it with the address Caddy saw.
+        # (Behind a CDN, use `trusted_proxies` instead of trusting the header.)
+        header_up X-Forwarded-For {remote_host}
         header_up -Forwarded
+
+        # Bialet closes every response, so there is no upstream connection to
+        # keep alive; do not reach for `transport http { keepalive ... }`.
+        transport http {
+            dial_timeout            5s
+            response_header_timeout 60s
+            read_timeout            60s
+            write_timeout           60s
+        }
+
+        # A worker restarts on deploy and on a file change in dev. Retry for a
+        # few seconds so those restarts are not 502s.
+        lb_try_duration 5s
     }
 }
 ```
 
-That's it. Caddy obtains and renews certificates automatically.
+Caddy buffers responses by default, which is what the single-threaded worker
+wants. Do **not** add `flush_interval -1`: that streams every write straight to
+the client, so a slow client holds the backend connection open — the setting
+exists for Server-Sent Events, not for a request/response backend.
+
+Stock Caddy has no request-rate limiter either; per-route limits come from the
+`caddy-ratelimit` module, or from the app-level limiter in
+[Security](security.md#login-throttling).
 
 ### Public URLs behind a proxy
 
@@ -445,7 +577,17 @@ therefore:
   do both);
 - forward the public `Host`, not the upstream address: nginx's
   `proxy_set_header Host $host`, Apache's `ProxyPreserveHost On`, or Caddy's
-  default behaviour.
+  default behaviour;
+- **overwrite `X-Forwarded-For` with the address it saw, and nothing else.**
+  Bialet reads the first entry as the client IP, which is what per-IP login
+  throttling keys on. nginx's `$proxy_add_x_forwarded_for`, Apache's
+  `%{HTTP:X-Forwarded-For}, %{REMOTE_ADDR}` and Caddy's default all *append*,
+  so a client that sends its own `X-Forwarded-For` would choose the IP the
+  limiter counts against. With one proxy in front, use
+  `$remote_addr` / `%{REMOTE_ADDR}s` / `{remote_host}` as the samples do. With
+  a CDN in front, trust only the CDN's ranges (nginx `set_real_ip_from` +
+  `real_ip_header`, Apache `mod_remoteip` with `RemoteIPTrustedProxy`, Caddy
+  `trusted_proxies`) and let the proxy derive the address.
 
 Bialet deliberately never reads `X-Forwarded-Host`: it is just a request header
 and any client can send one. Using it would let an attacker choose the hostname
@@ -514,7 +656,8 @@ server {
     proxy_request_buffering on;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    # Overwrite: see "Public URLs behind a proxy".
+    proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_set_header Forwarded "";
 
@@ -569,6 +712,8 @@ block — but prefer renaming those files.
     # Every request goes to Bialet. No DocumentRoot pointing at the app directory.
     ProxyPreserveHost On
     RequestHeader set X-Forwarded-Proto expr=%{REQUEST_SCHEME}
+    # Overwrite: see "Public URLs behind a proxy".
+    RequestHeader set X-Forwarded-For "%{REMOTE_ADDR}s"
     RequestHeader unset Forwarded
     ProxyPass / http://127.0.0.1:7001/
     ProxyPassReverse / http://127.0.0.1:7001/
@@ -596,7 +741,8 @@ example.com {
     respond @private 403
 
     reverse_proxy 127.0.0.1:7001 {
-        flush_interval -1
+        # Overwrite: see "Public URLs behind a proxy".
+        header_up X-Forwarded-For {remote_host}
         header_up -Forwarded
     }
 }

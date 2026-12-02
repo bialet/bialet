@@ -171,6 +171,13 @@ Key points:
 > `Util.verify(password, storedHash)`. See the full [Security](security.md)
 > guide for details on passwords, CSRF, and session defaults.
 
+> ⚠️ Pitfall: a login that is not throttled is a CPU-exhaustion vector. Each
+> `Util.hash`/`Util.verify` is ~100 ms of PBKDF2 by design, so a loop of POSTs
+> costs the server seconds. Cap attempts per account and client before calling
+> `verify`; [Login Throttling](security.md#login-throttling) has a working
+> SQLite-backed limiter. `Util.verify` returns `false` for a `null` password, so
+> a missing field is a failed login, not a 500.
+
 ## File Uploads
 
 Set `enctype="multipart/form-data"` on the form. Read the file with

@@ -22,6 +22,13 @@ Make a new directory for your poll app:
 mkdir poll && cd poll
 ```
 
+Or let Bialet write the starting files for you (`index.wren` and a passing
+`_tests/index.wren`); overwrite `index.wren` with the poll app as you go:
+
+```bash
+bialet init poll && cd poll
+```
+
 Copy the `vote.html` and `results.html` files you downloaded in the
 [introduction](1-introduction) into this directory.
 

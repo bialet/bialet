@@ -81,6 +81,38 @@ brew install bialet/bialet/bialet
 
 ## Windows
 
+### WinGet
+
+```powershell
+winget install Bialet.Bialet
+```
+
+### Chocolatey
+
+```powershell
+choco install bialet
+```
+
+### Scoop
+
+```powershell
+scoop bucket add bialet https://github.com/bialet/scoop-bialet
+scoop install bialet
+```
+
+WinGet and Scoop install per user, need no Administrator, and put `bialet` on
+`PATH`; Chocolatey installs system-wide and expects an elevated shell. Each
+upgrades with its manager's own command (`winget upgrade`, `choco upgrade
+bialet`, `scoop update`). All three install the same executable as the zip
+below.
+
+> WinGet and Chocolatey review a new version before it goes live, so a release
+> can take a day or two to appear there, and the version they offer may lag
+> behind the latest release. The zip is current as soon as the release is
+> published.
+
+### The zip
+
 Download the latest `bialet.exe` (inside the zip) directly:
 
 - **[bialet-{{release_tag}}-windows-x86_64.zip]({{release_windows_url}})**

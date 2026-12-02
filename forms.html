@@ -67,7 +67,7 @@
     <link rel="prev" title="JSX to Bialet Migration" href="jsx-migration.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.2.30" />
+  <meta name="docsearch:version" content="1.3.1" />
   </head>
   
   
@@ -629,6 +629,14 @@ authenticated write; then <code class="docutils literal notranslate"><span class
 create the hash, store that in the database, and verify with
 <code class="docutils literal notranslate"><span class="pre">Util.verify(password,</span> <span class="pre">storedHash)</span></code>. See the full <a class="reference internal" href="security.html"><span class="std std-doc">Security</span></a>
 guide for details on passwords, CSRF, and session defaults.</p>
+</div></blockquote>
+<blockquote>
+<div><p>⚠️ Pitfall: a login that is not throttled is a CPU-exhaustion vector. Each
+<code class="docutils literal notranslate"><span class="pre">Util.hash</span></code>/<code class="docutils literal notranslate"><span class="pre">Util.verify</span></code> is ~100 ms of PBKDF2 by design, so a loop of POSTs
+costs the server seconds. Cap attempts per account and client before calling
+<code class="docutils literal notranslate"><span class="pre">verify</span></code>; <a class="reference internal" href="security.html#login-throttling"><span class="std std-ref">Login Throttling</span></a> has a working
+SQLite-backed limiter. <code class="docutils literal notranslate"><span class="pre">Util.verify</span></code> returns <code class="docutils literal notranslate"><span class="pre">false</span></code> for a <code class="docutils literal notranslate"><span class="pre">null</span></code> password, so
+a missing field is a failed login, not a 500.</p>
 </div></blockquote>
 </section>
 <section id="file-uploads">

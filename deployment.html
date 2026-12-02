@@ -67,7 +67,7 @@
     <link rel="prev" title="Testing in Bialet" href="tests.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.2.30" />
+  <meta name="docsearch:version" content="1.3.1" />
   </head>
   
   
@@ -634,7 +634,7 @@ migrations before serving the next request. No manual steps, no downtime.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>curl<span class="w"> </span>-fsS<span class="w"> </span>http://127.0.0.1:7001/_health
 </pre></div>
 </div>
-<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="nt">"status"</span><span class="p">:</span><span class="s2">"ok"</span><span class="p">,</span><span class="nt">"version"</span><span class="p">:</span><span class="s2">"1.2.30"</span><span class="p">,</span><span class="nt">"uptime_seconds"</span><span class="p">:</span><span class="mi">42</span><span class="p">,</span><span class="nt">"database"</span><span class="p">:</span><span class="s2">"ok"</span><span class="p">}</span>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="nt">"status"</span><span class="p">:</span><span class="s2">"ok"</span><span class="p">,</span><span class="nt">"version"</span><span class="p">:</span><span class="s2">"1.3.1"</span><span class="p">,</span><span class="nt">"uptime_seconds"</span><span class="p">:</span><span class="mi">42</span><span class="p">,</span><span class="nt">"database"</span><span class="p">:</span><span class="s2">"ok"</span><span class="p">}</span>
 </pre></div>
 </div>
 <p>It returns <code class="docutils literal notranslate"><span class="pre">200</span></code> when a <code class="docutils literal notranslate"><span class="pre">SELECT</span> <span class="pre">1</span></code> succeeds, or <code class="docutils literal notranslate"><span class="pre">503</span></code> with
@@ -807,56 +807,127 @@ compresses text types by default and needs no list.</p>
 <h2>Reverse Proxy Setups<a class="headerlink" href="#reverse-proxy-setups" title="Link to this heading">#</a></h2>
 <section id="nginx">
 <h3>nginx<a class="headerlink" href="#nginx" title="Link to this heading">#</a></h3>
-<div class="highlight-nginx notranslate"><div class="highlight"><pre><span></span><span class="k">server</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="kn">listen</span><span class="w"> </span><span class="mi">80</span><span class="p">;</span>
-<span class="w">    </span><span class="kn">listen</span><span class="w"> </span><span class="s">[::]:80</span><span class="p">;</span>
-<span class="w">    </span><span class="kn">server_name</span><span class="w"> </span><span class="s">example.com</span><span class="p">;</span>
+<p>A complete, production-shaped pair of server blocks. The comments explain the
+choices that are specific to Bialet; the rest is ordinary TLS termination.</p>
+<div class="highlight-nginx notranslate"><div class="highlight"><pre><span></span><span class="c1"># http context: rate limits for the routes that cost the worker real CPU.</span>
+<span class="c1"># One worker serves one request at a time, and each login attempt spends</span>
+<span class="c1"># ~100 ms in PBKDF2 (see Security § Login Throttling).</span>
+<span class="k">limit_req_zone</span><span class="w">  </span><span class="nv">$binary_remote_addr</span><span class="w"> </span><span class="s">zone=bialet_login:10m</span><span class="w"> </span><span class="s">rate=10r/m</span><span class="p">;</span>
+<span class="k">limit_conn_zone</span><span class="w"> </span><span class="nv">$binary_remote_addr</span><span class="w"> </span><span class="s">zone=bialet_conn:10m</span><span class="p">;</span>
 
-<span class="w">    </span><span class="c1"># Every request goes to Bialet, static files included: it runs .wren files</span>
-<span class="w">    </span><span class="c1"># and refuses private ones. No `root` pointing at the app directory.</span>
-<span class="w">    </span><span class="kn">location</span><span class="w"> </span><span class="s">/</span><span class="w"> </span><span class="p">{</span>
-<span class="w">        </span><span class="kn">proxy_set_header</span><span class="w"> </span><span class="s">Host</span><span class="w"> </span><span class="nv">$host</span><span class="p">;</span>
-<span class="w">        </span><span class="kn">proxy_set_header</span><span class="w"> </span><span class="s">X-Real-IP</span><span class="w"> </span><span class="nv">$remote_addr</span><span class="p">;</span>
-<span class="w">        </span><span class="kn">proxy_set_header</span><span class="w"> </span><span class="s">X-Forwarded-For</span><span class="w"> </span><span class="nv">$proxy_add_x_forwarded_for</span><span class="p">;</span>
-<span class="w">        </span><span class="c1"># Bialet decides the cookie Secure flag from these two headers.</span>
-<span class="w">        </span><span class="c1"># Set the first, drop whatever the client sent in the second.</span>
-<span class="w">        </span><span class="kn">proxy_set_header</span><span class="w"> </span><span class="s">X-Forwarded-Proto</span><span class="w"> </span><span class="nv">$scheme</span><span class="p">;</span>
-<span class="w">        </span><span class="kn">proxy_set_header</span><span class="w"> </span><span class="s">Forwarded</span><span class="w"> </span><span class="s">""</span><span class="p">;</span>
-<span class="w">        </span><span class="kn">proxy_pass</span><span class="w"> </span><span class="s">http://127.0.0.1:7001</span><span class="p">;</span>
-<span class="w">    </span><span class="p">}</span>
-<span class="p">}</span>
-</pre></div>
-</div>
-<p>For Let’s Encrypt TLS, wrap with:</p>
-<div class="highlight-nginx notranslate"><div class="highlight"><pre><span></span><span class="k">server</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="kn">listen</span><span class="w"> </span><span class="mi">443</span><span class="w"> </span><span class="s">ssl</span><span class="p">;</span>
-<span class="w">    </span><span class="kn">listen</span><span class="w"> </span><span class="s">[::]:443</span><span class="w"> </span><span class="s">ssl</span><span class="p">;</span>
-<span class="w">    </span><span class="kn">server_name</span><span class="w"> </span><span class="s">example.com</span><span class="p">;</span>
-
-<span class="w">    </span><span class="kn">ssl_certificate</span><span class="w">     </span><span class="s">/etc/letsencrypt/live/example.com/fullchain.pem</span><span class="p">;</span>
-<span class="w">    </span><span class="kn">ssl_certificate_key</span><span class="w"> </span><span class="s">/etc/letsencrypt/live/example.com/privkey.pem</span><span class="p">;</span>
-
-<span class="w">    </span><span class="c1"># ... same location blocks as above ...</span>
+<span class="k">upstream</span><span class="w"> </span><span class="s">bialet_app</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kn">server</span><span class="w"> </span><span class="n">127.0.0.1</span><span class="p">:</span><span class="mi">7001</span><span class="p">;</span>
+<span class="w">    </span><span class="c1"># No `keepalive`: Bialet answers every response with `Connection: close`,</span>
+<span class="w">    </span><span class="c1"># so there is no connection for nginx to reuse. A keepalive pool here is</span>
+<span class="w">    </span><span class="c1"># dead weight, not a speedup.</span>
 <span class="p">}</span>
 
 <span class="k">server</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="kn">listen</span><span class="w"> </span><span class="mi">80</span><span class="p">;</span>
 <span class="w">    </span><span class="kn">listen</span><span class="w"> </span><span class="s">[::]:80</span><span class="p">;</span>
 <span class="w">    </span><span class="kn">server_name</span><span class="w"> </span><span class="s">example.com</span><span class="p">;</span>
+
 <span class="w">    </span><span class="kn">return</span><span class="w"> </span><span class="mi">301</span><span class="w"> </span><span class="s">https://</span><span class="nv">$host$request_uri</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="k">server</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kn">listen</span><span class="w"> </span><span class="mi">443</span><span class="w"> </span><span class="s">ssl</span><span class="p">;</span>
+<span class="w">    </span><span class="kn">listen</span><span class="w"> </span><span class="s">[::]:443</span><span class="w"> </span><span class="s">ssl</span><span class="p">;</span>
+<span class="w">    </span><span class="c1"># nginx &gt;= 1.25.1. On older versions use `listen 443 ssl http2;`.</span>
+<span class="w">    </span><span class="kn">http2</span><span class="w"> </span><span class="no">on</span><span class="p">;</span>
+<span class="w">    </span><span class="kn">server_name</span><span class="w"> </span><span class="s">example.com</span><span class="p">;</span>
+
+<span class="w">    </span><span class="kn">ssl_certificate</span><span class="w">     </span><span class="s">/etc/letsencrypt/live/example.com/fullchain.pem</span><span class="p">;</span>
+<span class="w">    </span><span class="kn">ssl_certificate_key</span><span class="w"> </span><span class="s">/etc/letsencrypt/live/example.com/privkey.pem</span><span class="p">;</span>
+<span class="w">    </span><span class="kn">ssl_protocols</span><span class="w">       </span><span class="s">TLSv1.2</span><span class="w"> </span><span class="s">TLSv1.3</span><span class="p">;</span>
+<span class="w">    </span><span class="kn">ssl_prefer_server_ciphers</span><span class="w"> </span><span class="no">off</span><span class="p">;</span>
+<span class="w">    </span><span class="kn">ssl_session_cache</span><span class="w">   </span><span class="s">shared:bialet_ssl:10m</span><span class="p">;</span>
+<span class="w">    </span><span class="kn">ssl_session_timeout</span><span class="w"> </span><span class="s">1d</span><span class="p">;</span>
+<span class="w">    </span><span class="kn">ssl_session_tickets</span><span class="w"> </span><span class="no">off</span><span class="p">;</span>
+
+<span class="w">    </span><span class="kn">server_tokens</span><span class="w"> </span><span class="no">off</span><span class="p">;</span>
+<span class="w">    </span><span class="kn">add_header</span><span class="w"> </span><span class="s">Strict-Transport-Security</span><span class="w"> </span><span class="s">"max-age=31536000"</span><span class="w"> </span><span class="s">always</span><span class="p">;</span>
+<span class="w">    </span><span class="kn">add_header</span><span class="w"> </span><span class="s">X-Content-Type-Options</span><span class="w"> </span><span class="s">"nosniff"</span><span class="w"> </span><span class="s">always</span><span class="p">;</span>
+<span class="w">    </span><span class="kn">add_header</span><span class="w"> </span><span class="s">Referrer-Policy</span><span class="w"> </span><span class="s">"strict-origin-when-cross-origin"</span><span class="w"> </span><span class="s">always</span><span class="p">;</span>
+
+<span class="w">    </span><span class="c1"># Keep this at or below Bialet's own -b cap (default 128 KB is too small</span>
+<span class="w">    </span><span class="c1"># for uploads; raise both together). See "Hardening the Proxy".</span>
+<span class="w">    </span><span class="kn">client_max_body_size</span><span class="w"> </span><span class="mi">1m</span><span class="p">;</span>
+<span class="w">    </span><span class="kn">client_header_timeout</span><span class="w"> </span><span class="s">10s</span><span class="p">;</span>
+<span class="w">    </span><span class="kn">client_body_timeout</span><span class="w"> </span><span class="s">10s</span><span class="p">;</span>
+<span class="w">    </span><span class="kn">limit_conn</span><span class="w"> </span><span class="s">bialet_conn</span><span class="w"> </span><span class="mi">30</span><span class="p">;</span>
+
+<span class="w">    </span><span class="c1"># Only the expensive route is throttled; everything else is cheap.</span>
+<span class="w">    </span><span class="kn">location</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s">/login</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kn">limit_req</span><span class="w"> </span><span class="s">zone=bialet_login</span><span class="w"> </span><span class="s">burst=3</span><span class="w"> </span><span class="s">nodelay</span><span class="p">;</span>
+<span class="w">        </span><span class="kn">limit_req_status</span><span class="w"> </span><span class="mi">429</span><span class="p">;</span>
+<span class="w">        </span><span class="kn">proxy_pass</span><span class="w"> </span><span class="s">http://bialet_app</span><span class="p">;</span>
+<span class="w">        </span><span class="kn">include</span><span class="w"> </span><span class="s">/etc/nginx/bialet-proxy.conf</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="c1"># Every request goes to Bialet, static files included: it runs .wren files</span>
+<span class="w">    </span><span class="c1"># and refuses private ones. No `root` pointing at the app directory.</span>
+<span class="w">    </span><span class="kn">location</span><span class="w"> </span><span class="s">/</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kn">proxy_pass</span><span class="w"> </span><span class="s">http://bialet_app</span><span class="p">;</span>
+<span class="w">        </span><span class="kn">include</span><span class="w"> </span><span class="s">/etc/nginx/bialet-proxy.conf</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
 <span class="p">}</span>
 </pre></div>
 </div>
+<p>with the shared proxy settings in <code class="docutils literal notranslate"><span class="pre">/etc/nginx/bialet-proxy.conf</span></code> (or copied
+into both locations):</p>
+<div class="highlight-nginx notranslate"><div class="highlight"><pre><span></span><span class="k">proxy_http_version</span><span class="w"> </span><span class="mi">1</span><span class="s">.1</span><span class="p">;</span>
+<span class="k">proxy_set_header</span><span class="w"> </span><span class="s">Host</span><span class="w">              </span><span class="nv">$host</span><span class="p">;</span>
+<span class="k">proxy_set_header</span><span class="w"> </span><span class="s">X-Real-IP</span><span class="w">         </span><span class="nv">$remote_addr</span><span class="p">;</span>
+<span class="c1"># Overwrite, never append: Bialet reads the first entry as the client IP (it is</span>
+<span class="c1"># what per-IP login throttling keys on), and `$proxy_add_x_forwarded_for` would</span>
+<span class="c1"># let a client inject its own address in front of the real one.</span>
+<span class="k">proxy_set_header</span><span class="w"> </span><span class="s">X-Forwarded-For</span><span class="w">   </span><span class="nv">$remote_addr</span><span class="p">;</span>
+<span class="c1"># Bialet decides the cookie Secure flag from these two headers.</span>
+<span class="c1"># Set the first, drop whatever the client sent in the second.</span>
+<span class="k">proxy_set_header</span><span class="w"> </span><span class="s">X-Forwarded-Proto</span><span class="w"> </span><span class="nv">$scheme</span><span class="p">;</span>
+<span class="k">proxy_set_header</span><span class="w"> </span><span class="s">Forwarded</span><span class="w">         </span><span class="s">""</span><span class="p">;</span>
+
+<span class="k">proxy_connect_timeout</span><span class="w"> </span><span class="s">5s</span><span class="p">;</span>
+<span class="k">proxy_send_timeout</span><span class="w">    </span><span class="s">60s</span><span class="p">;</span>
+<span class="k">proxy_read_timeout</span><span class="w">    </span><span class="s">60s</span><span class="p">;</span>
+
+<span class="c1"># Buffer at the proxy. The worker writes its response and immediately moves on</span>
+<span class="c1"># to the next client; buffering means a slow client cannot hold it.</span>
+<span class="k">proxy_buffering</span><span class="w">         </span><span class="no">on</span><span class="p">;</span>
+<span class="k">proxy_request_buffering</span><span class="w"> </span><span class="no">on</span><span class="p">;</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">proxy_read_timeout</span></code> must exceed the slowest handler you accept: it is the time
+from sending the request upstream to receiving the first response byte.</p>
+<p>For Let’s Encrypt TLS, the two blocks above are already the complete setup
+(<code class="docutils literal notranslate"><span class="pre">certbot</span> <span class="pre">--nginx</span></code> produces something close); the only Bialet-specific part is
+the <code class="docutils literal notranslate"><span class="pre">location</span></code> blocks.</p>
 </section>
 <section id="apache">
 <h3>Apache<a class="headerlink" href="#apache" title="Link to this heading">#</a></h3>
-<p>Enable the required modules:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sudo<span class="w"> </span>a2enmod<span class="w"> </span>proxy<span class="w"> </span>proxy_http<span class="w"> </span>rewrite<span class="w"> </span>headers
+<p>Enable the modules:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sudo<span class="w"> </span>a2enmod<span class="w"> </span>proxy<span class="w"> </span>proxy_http<span class="w"> </span>rewrite<span class="w"> </span>headers<span class="w"> </span>deflate<span class="w"> </span>reqtimeout<span class="w"> </span>ssl<span class="w"> </span>http2
 </pre></div>
 </div>
-<p>Virtual host configuration:</p>
-<div class="highlight-apache notranslate"><div class="highlight"><pre><span></span><span class="nt">&lt;VirtualHost</span><span class="w"> </span><span class="s">*:80</span><span class="nt">&gt;</span>
+<div class="highlight-apache notranslate"><div class="highlight"><pre><span></span><span class="nt">&lt;VirtualHost</span><span class="w"> </span><span class="s">*:443</span><span class="nt">&gt;</span>
 <span class="w">    </span><span class="nb">ServerName</span><span class="w"> </span>example.com
+<span class="w">    </span><span class="nb">Protocols</span><span class="w"> </span>h2<span class="w"> </span>http/1.1
+
+<span class="w">    </span><span class="nb">SSLEngine</span><span class="w"> </span><span class="k">on</span>
+<span class="w">    </span><span class="nb">SSLCertificateFile</span><span class="w">      </span><span class="sx">/etc/letsencrypt/live/example.com/fullchain.pem</span>
+<span class="w">    </span><span class="nb">SSLCertificateKeyFile</span><span class="w">   </span><span class="sx">/etc/letsencrypt/live/example.com/privkey.pem</span>
+<span class="w">    </span><span class="nb">SSLProtocol</span><span class="w">             </span>-all<span class="w"> </span>+TLSv1.2<span class="w"> </span>+TLSv1.3
+<span class="w">    </span><span class="nb">SSLHonorCipherOrder</span><span class="w">     </span><span class="k">off</span>
+<span class="w">    </span><span class="nb">SSLSessionTickets</span><span class="w">       </span><span class="k">off</span>
+
+<span class="w">    </span><span class="nb">Header</span><span class="w"> </span>always<span class="w"> </span>set<span class="w"> </span>Strict-Transport-Security<span class="w"> </span><span class="s2">"max-age=31536000"</span>
+<span class="w">    </span><span class="nb">Header</span><span class="w"> </span>always<span class="w"> </span>set<span class="w"> </span>X-Content-Type-Options<span class="w"> </span><span class="s2">"nosniff"</span>
+<span class="w">    </span><span class="nb">Header</span><span class="w"> </span>always<span class="w"> </span>set<span class="w"> </span>Referrer-Policy<span class="w"> </span><span class="s2">"strict-origin-when-cross-origin"</span>
+
+<span class="w">    </span><span class="c"># Keep this at or below Bialet's own -b cap. See "Hardening the Proxy".</span>
+<span class="w">    </span><span class="nb">LimitRequestBody</span><span class="w"> </span><span class="m">1048576</span>
+<span class="w">    </span><span class="nb">RequestReadTimeout</span><span class="w"> </span>header=10-20,MinRate=500<span class="w"> </span>body=20,MinRate=500
 
 <span class="w">    </span><span class="c"># Gzip text types. Fonts, images and video are compressed already.</span>
 <span class="w">    </span><span class="nt">&lt;IfModule</span><span class="w"> </span><span class="s">mod_deflate.c</span><span class="nt">&gt;</span>
@@ -866,35 +937,92 @@ compresses text types by default and needs no list.</p>
 <span class="w">        </span><span class="nb">AddOutputFilterByType</span><span class="w"> </span>DEFLATE<span class="w"> </span>application/wasm<span class="w"> </span>image/svg+xml
 <span class="w">    </span><span class="nt">&lt;/IfModule&gt;</span>
 
+<span class="w">    </span><span class="c"># Proxy, never forward: this vhost is not an open proxy.</span>
+<span class="w">    </span><span class="nb">ProxyRequests</span><span class="w"> </span><span class="k">Off</span>
+<span class="w">    </span><span class="nb">ProxyPreserveHost</span><span class="w"> </span><span class="k">On</span>
+<span class="w">    </span><span class="nb">ProxyTimeout</span><span class="w"> </span><span class="m">60</span>
+<span class="w">    </span><span class="c"># Bialet answers with `Connection: close`, so a backend connection pool has</span>
+<span class="w">    </span><span class="c"># nothing to reuse. Say so explicitly instead of leaving it to chance.</span>
+<span class="w">    </span><span class="nb">SetEnv</span><span class="w"> </span>proxy-nokeepalive<span class="w"> </span><span class="m">1</span>
 
 <span class="w">    </span><span class="c"># Every request goes to Bialet, static files included: it runs .wren files</span>
 <span class="w">    </span><span class="c"># and refuses private ones. No DocumentRoot pointing at the app directory.</span>
-<span class="w">    </span><span class="nb">ProxyPreserveHost</span><span class="w"> </span><span class="k">On</span>
-<span class="w">    </span><span class="c"># Bialet decides the cookie Secure flag from these two headers.</span>
-<span class="w">    </span><span class="c"># Set the first, drop whatever the client sent in the second.</span>
-<span class="w">    </span><span class="nb">RequestHeader</span><span class="w"> </span>set<span class="w"> </span>X-Forwarded-Proto<span class="w"> </span>expr=%{REQUEST_SCHEME}
-<span class="w">    </span><span class="nb">RequestHeader</span><span class="w"> </span>unset<span class="w"> </span>Forwarded
-<span class="w">    </span><span class="nb">ProxyPass</span><span class="w"> </span>/<span class="w"> </span>http://127.0.0.1:7001/
+<span class="w">    </span><span class="nb">ProxyPass</span><span class="w">        </span>/<span class="w"> </span>http://127.0.0.1:7001/<span class="w"> </span>connectiontimeout=5<span class="w"> </span>retry=0
 <span class="w">    </span><span class="nb">ProxyPassReverse</span><span class="w"> </span>/<span class="w"> </span>http://127.0.0.1:7001/
+
+<span class="w">    </span><span class="c"># Overwrite, never append: Bialet reads the first entry as the client IP,</span>
+<span class="w">    </span><span class="c"># which is what per-IP login throttling keys on.</span>
+<span class="w">    </span><span class="nb">RequestHeader</span><span class="w"> </span>set<span class="w"> </span>X-Real-IP<span class="w">       </span><span class="s2">"%{REMOTE_ADDR}s"</span>
+<span class="w">    </span><span class="nb">RequestHeader</span><span class="w"> </span>set<span class="w"> </span>X-Forwarded-For<span class="w"> </span><span class="s2">"%{REMOTE_ADDR}s"</span>
+<span class="w">    </span><span class="nb">RequestHeader</span><span class="w"> </span>set<span class="w"> </span>X-Forwarded-Proto<span class="w"> </span><span class="s2">"https"</span>
+<span class="w">    </span><span class="nb">RequestHeader</span><span class="w"> </span>unset<span class="w"> </span>Forwarded
 <span class="nt">&lt;/VirtualHost&gt;</span>
 </pre></div>
 </div>
+<p>Notes that differ from the nginx section:</p>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">%{REMOTE_ADDR}</span></code> is the real client only when Apache is the edge.</strong> If a CDN
+sits in front, enable <code class="docutils literal notranslate"><span class="pre">mod_remoteip</span></code> (<code class="docutils literal notranslate"><span class="pre">RemoteIPHeader</span> <span class="pre">X-Forwarded-For</span></code> plus
+<code class="docutils literal notranslate"><span class="pre">RemoteIPTrustedProxy</span> <span class="pre">&lt;cdn</span> <span class="pre">ranges&gt;</span></code>) so <code class="docutils literal notranslate"><span class="pre">REMOTE_ADDR</span></code> becomes the client and
+the overwrite above stays correct.</p></li>
+<li><p><strong>There is no built-in request-rate limiter.</strong> <code class="docutils literal notranslate"><span class="pre">mod_ratelimit</span></code> caps bandwidth,
+not requests; per-route rate limiting needs <code class="docutils literal notranslate"><span class="pre">mod_qos</span></code>, <code class="docutils literal notranslate"><span class="pre">mod_security</span></code>, or the
+app-level limiter in <a class="reference internal" href="security.html#login-throttling"><span class="std std-ref">Security</span></a>. <code class="docutils literal notranslate"><span class="pre">RequestReadTimeout</span></code>
+above only bounds a slow client.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">ProxyTimeout</span></code> is the upstream read timeout</strong>, the equivalent of nginx’s
+<code class="docutils literal notranslate"><span class="pre">proxy_read_timeout</span></code>. Raise it if a handler legitimately runs longer.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">RequestReadTimeout</span></code> is provided by <code class="docutils literal notranslate"><span class="pre">mod_reqtimeout</span></code>. The <code class="docutils literal notranslate"><span class="pre">MinRate</span></code> clause stops
+a slow-drip client that would otherwise never trip the absolute timeout.</p>
 </section>
 <section id="caddy">
 <h3>Caddy<a class="headerlink" href="#caddy" title="Link to this heading">#</a></h3>
-<p>Caddy is the simplest option — it handles TLS automatically:</p>
+<p>Caddy is the simplest option — it handles TLS, HTTP/2 and compression
+automatically:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="n">example</span><span class="o">.</span><span class="n">com</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="n">encode</span><span class="w"> </span><span class="n">gzip</span><span class="w"> </span><span class="n">zstd</span>
+<span class="w">    </span><span class="n">encode</span><span class="w"> </span><span class="n">zstd</span><span class="w"> </span><span class="n">gzip</span>
 
+<span class="w">    </span><span class="n">header</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nc">Strict</span><span class="o">-</span><span class="nc">Transport</span><span class="o">-</span><span class="nc">Security</span><span class="w"> </span><span class="s2">"max-age=31536000"</span>
+<span class="w">        </span><span class="nc">X</span><span class="o">-</span><span class="nc">Content</span><span class="o">-</span><span class="nc">Type</span><span class="o">-</span><span class="nc">Options</span><span class="w">    </span><span class="s2">"nosniff"</span>
+<span class="w">        </span><span class="nc">Referrer</span><span class="o">-</span><span class="nc">Policy</span><span class="w">           </span><span class="s2">"strict-origin-when-cross-origin"</span>
+<span class="w">    </span><span class="p">}</span>
 
-<span class="w">    </span><span class="cs"># Caddy sets X-Forwarded-Proto itself; drop a client-sent Forwarded.</span>
+<span class="w">    </span><span class="cs"># Keep this at or below Bialet's own -b cap.</span>
+<span class="w">    </span><span class="n">request_body</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">max_size</span><span class="w"> </span><span class="mf">1</span><span class="nc">MB</span>
+<span class="w">    </span><span class="p">}</span>
+
 <span class="w">    </span><span class="n">reverse_proxy</span><span class="w"> </span><span class="mf">127.0</span><span class="o">.</span><span class="mf">0.1</span><span class="o">:</span><span class="mf">7001</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="cs"># Caddy *appends* to X-Forwarded-For by default. Bialet reads the first</span>
+<span class="w">        </span><span class="cs"># entry as the client IP, so overwrite it with the address Caddy saw.</span>
+<span class="w">        </span><span class="cs"># (Behind a CDN, use `trusted_proxies` instead of trusting the header.)</span>
+<span class="w">        </span><span class="n">header_up</span><span class="w"> </span><span class="nc">X</span><span class="o">-</span><span class="nc">Forwarded</span><span class="o">-</span><span class="nc">For</span><span class="w"> </span><span class="p">{</span><span class="n">remote_host</span><span class="p">}</span>
 <span class="w">        </span><span class="n">header_up</span><span class="w"> </span><span class="o">-</span><span class="nc">Forwarded</span>
+
+<span class="w">        </span><span class="cs"># Bialet closes every response, so there is no upstream connection to</span>
+<span class="w">        </span><span class="cs"># keep alive; do not reach for `transport http { keepalive ... }`.</span>
+<span class="w">        </span><span class="n">transport</span><span class="w"> </span><span class="n">http</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="n">dial_timeout</span><span class="w">            </span><span class="mf">5</span><span class="n">s</span>
+<span class="w">            </span><span class="n">response_header_timeout</span><span class="w"> </span><span class="mf">60</span><span class="n">s</span>
+<span class="w">            </span><span class="n">read_timeout</span><span class="w">            </span><span class="mf">60</span><span class="n">s</span>
+<span class="w">            </span><span class="n">write_timeout</span><span class="w">           </span><span class="mf">60</span><span class="n">s</span>
+<span class="w">        </span><span class="p">}</span>
+
+<span class="w">        </span><span class="cs"># A worker restarts on deploy and on a file change in dev. Retry for a</span>
+<span class="w">        </span><span class="cs"># few seconds so those restarts are not 502s.</span>
+<span class="w">        </span><span class="n">lb_try_duration</span><span class="w"> </span><span class="mf">5</span><span class="n">s</span>
 <span class="w">    </span><span class="p">}</span>
 <span class="p">}</span>
 </pre></div>
 </div>
-<p>That’s it. Caddy obtains and renews certificates automatically.</p>
+<p>Caddy buffers responses by default, which is what the single-threaded worker
+wants. Do <strong>not</strong> add <code class="docutils literal notranslate"><span class="pre">flush_interval</span> <span class="pre">-1</span></code>: that streams every write straight to
+the client, so a slow client holds the backend connection open — the setting
+exists for Server-Sent Events, not for a request/response backend.</p>
+<p>Stock Caddy has no request-rate limiter either; per-route limits come from the
+<code class="docutils literal notranslate"><span class="pre">caddy-ratelimit</span></code> module, or from the app-level limiter in
+<a class="reference internal" href="security.html#login-throttling"><span class="std std-ref">Security</span></a>.</p>
 </section>
 <section id="public-urls-behind-a-proxy">
 <h3>Public URLs behind a proxy<a class="headerlink" href="#public-urls-behind-a-proxy" title="Link to this heading">#</a></h3>
@@ -907,7 +1035,17 @@ client-supplied <code class="docutils literal notranslate"><span class="pre">For
 do both);</p></li>
 <li><p>forward the public <code class="docutils literal notranslate"><span class="pre">Host</span></code>, not the upstream address: nginx’s
 <code class="docutils literal notranslate"><span class="pre">proxy_set_header</span> <span class="pre">Host</span> <span class="pre">$host</span></code>, Apache’s <code class="docutils literal notranslate"><span class="pre">ProxyPreserveHost</span> <span class="pre">On</span></code>, or Caddy’s
-default behaviour.</p></li>
+default behaviour;</p></li>
+<li><p><strong>overwrite <code class="docutils literal notranslate"><span class="pre">X-Forwarded-For</span></code> with the address it saw, and nothing else.</strong>
+Bialet reads the first entry as the client IP, which is what per-IP login
+throttling keys on. nginx’s <code class="docutils literal notranslate"><span class="pre">$proxy_add_x_forwarded_for</span></code>, Apache’s
+<code class="docutils literal notranslate"><span class="pre">%{HTTP:X-Forwarded-For},</span> <span class="pre">%{REMOTE_ADDR}</span></code> and Caddy’s default all <em>append</em>,
+so a client that sends its own <code class="docutils literal notranslate"><span class="pre">X-Forwarded-For</span></code> would choose the IP the
+limiter counts against. With one proxy in front, use
+<code class="docutils literal notranslate"><span class="pre">$remote_addr</span></code> / <code class="docutils literal notranslate"><span class="pre">%{REMOTE_ADDR}s</span></code> / <code class="docutils literal notranslate"><span class="pre">{remote_host}</span></code> as the samples do. With
+a CDN in front, trust only the CDN’s ranges (nginx <code class="docutils literal notranslate"><span class="pre">set_real_ip_from</span></code> +
+<code class="docutils literal notranslate"><span class="pre">real_ip_header</span></code>, Apache <code class="docutils literal notranslate"><span class="pre">mod_remoteip</span></code> with <code class="docutils literal notranslate"><span class="pre">RemoteIPTrustedProxy</span></code>, Caddy
+<code class="docutils literal notranslate"><span class="pre">trusted_proxies</span></code>) and let the proxy derive the address.</p></li>
 </ul>
 <p>Bialet deliberately never reads <code class="docutils literal notranslate"><span class="pre">X-Forwarded-Host</span></code>: it is just a request header
 and any client can send one. Using it would let an attacker choose the hostname
@@ -974,7 +1112,8 @@ the database and private files (see the pitfall under Static Files).</p></li>
 <span class="w">    </span><span class="kn">proxy_request_buffering</span><span class="w"> </span><span class="no">on</span><span class="p">;</span>
 <span class="w">    </span><span class="kn">proxy_set_header</span><span class="w"> </span><span class="s">Host</span><span class="w"> </span><span class="nv">$host</span><span class="p">;</span>
 <span class="w">    </span><span class="kn">proxy_set_header</span><span class="w"> </span><span class="s">X-Real-IP</span><span class="w"> </span><span class="nv">$remote_addr</span><span class="p">;</span>
-<span class="w">    </span><span class="kn">proxy_set_header</span><span class="w"> </span><span class="s">X-Forwarded-For</span><span class="w"> </span><span class="nv">$proxy_add_x_forwarded_for</span><span class="p">;</span>
+<span class="w">    </span><span class="c1"># Overwrite: see "Public URLs behind a proxy".</span>
+<span class="w">    </span><span class="kn">proxy_set_header</span><span class="w"> </span><span class="s">X-Forwarded-For</span><span class="w"> </span><span class="nv">$remote_addr</span><span class="p">;</span>
 <span class="w">    </span><span class="kn">proxy_set_header</span><span class="w"> </span><span class="s">X-Forwarded-Proto</span><span class="w"> </span><span class="nv">$scheme</span><span class="p">;</span>
 <span class="w">    </span><span class="kn">proxy_set_header</span><span class="w"> </span><span class="s">Forwarded</span><span class="w"> </span><span class="s">""</span><span class="p">;</span>
 
@@ -1028,6 +1167,8 @@ block — but prefer renaming those files.</p>
 <span class="w">    </span><span class="c"># Every request goes to Bialet. No DocumentRoot pointing at the app directory.</span>
 <span class="w">    </span><span class="nb">ProxyPreserveHost</span><span class="w"> </span><span class="k">On</span>
 <span class="w">    </span><span class="nb">RequestHeader</span><span class="w"> </span>set<span class="w"> </span>X-Forwarded-Proto<span class="w"> </span>expr=%{REQUEST_SCHEME}
+<span class="w">    </span><span class="c"># Overwrite: see "Public URLs behind a proxy".</span>
+<span class="w">    </span><span class="nb">RequestHeader</span><span class="w"> </span>set<span class="w"> </span>X-Forwarded-For<span class="w"> </span><span class="s2">"%{REMOTE_ADDR}s"</span>
 <span class="w">    </span><span class="nb">RequestHeader</span><span class="w"> </span>unset<span class="w"> </span>Forwarded
 <span class="w">    </span><span class="nb">ProxyPass</span><span class="w"> </span>/<span class="w"> </span>http://127.0.0.1:7001/
 <span class="w">    </span><span class="nb">ProxyPassReverse</span><span class="w"> </span>/<span class="w"> </span>http://127.0.0.1:7001/
@@ -1053,7 +1194,8 @@ request bodies with a request matcher:</p>
 <span class="cm">    respond @private 403</span>
 
 <span class="cm">    reverse_proxy 127.0.0.1:7001 {</span>
-<span class="cm">        flush_interval -1</span>
+<span class="cm">        # Overwrite: see "Public URLs behind a proxy".</span>
+<span class="cm">        header_up X-Forwarded-For {remote_host}</span>
 <span class="cm">        header_up -Forwarded</span>
 <span class="cm">    }</span>
 <span class="cm">}</span>

@@ -786,6 +786,38 @@ brew install bialet/bialet/bialet
 
 ## Windows
 
+### WinGet
+
+```powershell
+winget install Bialet.Bialet
+```
+
+### Chocolatey
+
+```powershell
+choco install bialet
+```
+
+### Scoop
+
+```powershell
+scoop bucket add bialet https://github.com/bialet/scoop-bialet
+scoop install bialet
+```
+
+WinGet and Scoop install per user, need no Administrator, and put `bialet` on
+`PATH`; Chocolatey installs system-wide and expects an elevated shell. Each
+upgrades with its manager's own command (`winget upgrade`, `choco upgrade
+bialet`, `scoop update`). All three install the same executable as the zip
+below.
+
+> WinGet and Chocolatey review a new version before it goes live, so a release
+> can take a day or two to appear there, and the version they offer may lag
+> behind the latest release. The zip is current as soon as the release is
+> published.
+
+### The zip
+
 Download the latest `bialet.exe` (inside the zip) directly:
 
 - **[bialet-{{release_tag}}-windows-x86_64.zip]({{release_windows_url}})**
@@ -2106,6 +2138,13 @@ Make a new directory for your poll app:
 
 ```bash
 mkdir poll && cd poll
+```
+
+Or let Bialet write the starting files for you (`index.wren` and a passing
+`_tests/index.wren`); overwrite `index.wren` with the poll app as you go:
+
+```bash
+bialet init poll && cd poll
 ```
 
 Copy the `vote.html` and `results.html` files you downloaded in the
@@ -5708,6 +5747,13 @@ Key points:
 > `Util.verify(password, storedHash)`. See the full [Security](security.md)
 > guide for details on passwords, CSRF, and session defaults.
 
+> ⚠️ Pitfall: a login that is not throttled is a CPU-exhaustion vector. Each
+> `Util.hash`/`Util.verify` is ~100 ms of PBKDF2 by design, so a loop of POSTs
+> costs the server seconds. Cap attempts per account and client before calling
+> `verify`; [Login Throttling](security.md#login-throttling) has a working
+> SQLite-backed limiter. `Util.verify` returns `false` for a `null` password, so
+> a missing field is a failed login, not a 500.
+
 ## File Uploads
 
 Set `enctype="multipart/form-data"` on the form. Read the file with
@@ -8554,6 +8600,20 @@ bialet -t /path/to/app/index.wren /path/to/app # compiles the file
 The root path is required when your file imports from `_app/` or uses relative
 imports. If you omit it for such files, the validator will exit with an error.
 
+### Scaffold a new app
+
+```bash
+bialet init poll          # creates poll/index.wren and poll/_tests/index.wren
+cd poll && bialet dev
+```
+
+`init` writes the smallest app that the other commands accept: a page and one
+test that passes `bialet -T`, so `check` and the test runner have something to
+run from the first minute. It creates the directory chain if needed and never
+overwrites: a directory that already has `index.wren` or `_tests/index.wren` is
+refused and left untouched. It does not create `_db.sqlite3`; the first run that
+touches the database does.
+
 ### Check a whole app tree
 
 Pass a directory instead of a file to validate every `.wren` file below it:
@@ -8829,9 +8889,9 @@ Three rules cover most real-world damage:
 | HTML escaping | `{{ }}` interpolation | Automatic; HTML literals and `HtmlNode` stay raw |
 | CSRF tokens | `Session.csrf` / `Session.csrfOk` | Constant-time comparison |
 | HttpOnly + SameSite cookies | `Cookie.set` defaults | `Secure` added automatically behind TLS |
-| Private file blocking | Server | `_` and `.` prefixed files return 403 |
+| Private file blocking | Server | `_` and `.` prefixed files return 403 (the public `.well-known/` subtree is the one exception) |
 | Loopback-only health | Server | `/_health` answers only to a `127.0.0.0/8` peer with a loopback `Host` |
-| Salted password hashes | `Util.hash` / `Util.verify` | Never store plaintext |
+| PBKDF2 password hashes | `Util.hash` / `Util.verify` | 600,000 iterations, per-password salt; never store plaintext |
 | Constant-time compare | `Util.secureEquals` | Used by `csrfOk`, available to you |
 
 ## Cross-Site Scripting (XSS)
@@ -9063,18 +9123,131 @@ Cookie names and values are validated (`Util.cookieToken`,
 Use `Util.hash` and `Util.verify` instead of rolling your own:
 
 ```wren
-var stored = Util.hash(password)          // store this in the database
+var stored = Util.hash(password)           // store this in the database
 var ok     = Util.verify(password, stored) // true if the password matches
 ```
 
-`hash` produces a salted SHA-256 digest in `hash$salt` format. The salt is
-random per password, so identical passwords produce different stored values,
-and the stored format is all you need to keep — `verify` parses it back out.
+`hash` returns a self-describing string:
 
-Be honest about the limits: this is salted SHA-256, a fast hash. It is fine
-for internal tools and low-stakes apps. For user-facing accounts that face
-real attackers, consider a deliberately slow KDF (bcrypt, scrypt, argon2)
-implemented at the app or proxy layer.
+```text
+pbkdf2$600000$<32 hex salt>$<64 hex hash>
+```
+
+That is PBKDF2-HMAC-SHA256 with 600,000 iterations and a fresh 16-byte random
+salt per password, the OWASP 2023 floor for that construction. The salt makes
+identical passwords store different values, and the iteration count travels
+inside the value, so it can be raised later without invalidating rows already
+written. `verify` parses the three fields back out; store the whole string and
+nothing else.
+
+### What 600,000 iterations cost
+
+Measured with `make` (clang, `-O2`) on an Apple M3: **about 100 ms per `hash`
+and per `verify`**. That is the point. An attacker who steals `_db.sqlite3` pays
+the same ~100 ms per guess, so an offline dictionary attack against a decent
+password stops being cheap. `verify` reads the iteration count from the stored
+value, so raising or lowering it needs no migration.
+
+Two consequences you have to design around:
+
+- **Only login and registration pay it.** A worker serves one request at a time,
+  so those 100 ms are 100 ms in which nobody else is served. Hashing 50 users in
+  a loop is a 5-second stall, not a 5-second startup; seed users once, not on
+  every request.
+- **An unthrottled login endpoint is a CPU-exhaustion vector.** Every POST burns
+  ~100 ms whether or not the account exists. Throttle it ([below](#login-throttling)).
+
+> ⚠️ Pitfall: do not lower the iteration count because login *feels* slow. Fewer
+> attempts is the fix; a cheaper hash is not. A hash that takes an attacker a
+> second to crack is not protecting anything.
+
+`Util.hash(null)` aborts — an absent form field must not silently become the
+four-character password `"null"`. `Util.verify(null, anyHash)` returns `false`
+instead of aborting, because `Request.post` returns `null` for a missing field
+and a failed login is a 401, not a 500.
+
+A build without OpenSSL cannot do PBKDF2: `hash` falls back to the legacy salted
+DJB2 format, and `verify` still accepts the older `hash$salt` and
+`<sha256>/<salt>` shapes so a database can move between builds. Do not run a
+build without OpenSSL for anything a stranger can log into.
+
+### Login Throttling
+
+The ~100 ms per attempt is unavoidable, so cap the number of attempts. Count
+them in the database, not in a module variable: several workers share one SQLite
+file, and an in-memory counter gives an attacker one budget per worker and forgets
+everything on reload.
+
+```wren
+// _migration.wren
+Db.migrate("login attempts", `
+  CREATE TABLE IF NOT EXISTS login_attempts (
+    key TEXT NOT NULL,
+    at  INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS login_attempts_at ON login_attempts (at)
+`)
+```
+
+```wren
+class LoginAttempts {
+  static window_ { 15 * 60 }  // seconds a failure is remembered
+  static max_ { 5 }           // failures allowed per key and window
+
+  // Key on the account *and* the client: one noisy client cannot lock out
+  // everybody, and one account cannot be hammered from many clients. Behind a
+  // proxy, X-Forwarded-For is only trustworthy if the proxy overwrites it.
+  static key(email) {
+    var ip = Request.header("x-forwarded-for", "unknown").split(",")[0].trim()
+    return "%(email.lower)|%(ip)"
+  }
+
+  static allowed(key) {
+    var row = `SELECT COUNT(*) AS n FROM login_attempts
+               WHERE key = ? AND at > ?`.first(key, Date.now.unix - window_)
+    return Util.toNum(row["n"]) < max_
+  }
+
+  static fail(key) {
+    `INSERT INTO login_attempts (key, at) VALUES (?, ?)`.query([key, Date.now.unix])
+    `DELETE FROM login_attempts WHERE at < ?`.query([Date.now.unix - 86400])
+  }
+
+  static clear(key) {
+    `DELETE FROM login_attempts WHERE key = ?`.query([key])
+  }
+}
+```
+
+Check the budget **before** the expensive `Util.verify`, and clear it on success:
+
+```wren
+if (Request.isPost) {
+  var email = (Request.post("email") || "").lower
+  var key = LoginAttempts.key(email)
+  if (!LoginAttempts.allowed(key)) {
+    return Response.end(429, "Too many attempts", "Try again in a few minutes.")
+  }
+  var password = Request.post("password") || ""
+  var user = `SELECT * FROM users WHERE email = ?`.first(email)
+  if (user && Util.verify(password, user["password"])) {
+    LoginAttempts.clear(key)
+    Session.rotate()
+    // ... authenticated work
+    return Response.redirect("/dashboard")
+  }
+  LoginAttempts.fail(key)
+  error = "Invalid email or password."
+}
+```
+
+- The over-budget path answers `429` without touching the KDF, so a flood costs
+  one indexed `SELECT` per request instead of 100 ms.
+- Because the key includes the client, exhausting the budget locks that client
+  out, not the account globally. Users behind one NAT share a budget; raise
+  `max_` if that matters more than the tighter bound.
+- The expired-row `DELETE` runs on each failure — rare by construction — and
+  uses the `at` index, so the table stays small without a cron job.
 
 ## Secure Configuration & Deployment
 
@@ -9344,7 +9517,8 @@ See the resource limits table in [Deployment](deployment.md) for defaults.
 4. Put `{{ session.csrf }}` in every state-changing form and check
    `session.csrfOk` on POST.
 5. Guard `Request.post(...)` with `|| ""` before string operations.
-6. Store passwords with `Util.hash` / `Util.verify`, never plaintext.
+6. Store passwords with `Util.hash` / `Util.verify`, never plaintext, and
+   throttle login attempts so each one cannot burn ~100 ms of CPU freely.
 7. Run behind a reverse proxy with TLS; bind Bialet to `127.0.0.1`.
 8. Cap the request body and set a total read deadline at the proxy; buffer
    the full body before forwarding.
@@ -10766,62 +10940,135 @@ compresses text types by default and needs no list.
 
 ### nginx
 
+A complete, production-shaped pair of server blocks. The comments explain the
+choices that are specific to Bialet; the rest is ordinary TLS termination.
+
 ```nginx
+# http context: rate limits for the routes that cost the worker real CPU.
+# One worker serves one request at a time, and each login attempt spends
+# ~100 ms in PBKDF2 (see Security § Login Throttling).
+limit_req_zone  $binary_remote_addr zone=bialet_login:10m rate=10r/m;
+limit_conn_zone $binary_remote_addr zone=bialet_conn:10m;
+
+upstream bialet_app {
+    server 127.0.0.1:7001;
+    # No `keepalive`: Bialet answers every response with `Connection: close`,
+    # so there is no connection for nginx to reuse. A keepalive pool here is
+    # dead weight, not a speedup.
+}
+
 server {
     listen 80;
     listen [::]:80;
     server_name example.com;
 
-    # Every request goes to Bialet, static files included: it runs .wren files
-    # and refuses private ones. No `root` pointing at the app directory.
-    location / {
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        # Bialet decides the cookie Secure flag from these two headers.
-        # Set the first, drop whatever the client sent in the second.
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_set_header Forwarded "";
-        proxy_pass http://127.0.0.1:7001;
-    }
+    return 301 https://$host$request_uri;
 }
-```
 
-For Let's Encrypt TLS, wrap with:
-
-```nginx
 server {
     listen 443 ssl;
     listen [::]:443 ssl;
+    # nginx >= 1.25.1. On older versions use `listen 443 ssl http2;`.
+    http2 on;
     server_name example.com;
 
     ssl_certificate     /etc/letsencrypt/live/example.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/example.com/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache   shared:bialet_ssl:10m;
+    ssl_session_timeout 1d;
+    ssl_session_tickets off;
 
-    # ... same location blocks as above ...
-}
+    server_tokens off;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
 
-server {
-    listen 80;
-    listen [::]:80;
-    server_name example.com;
-    return 301 https://$host$request_uri;
+    # Keep this at or below Bialet's own -b cap (default 128 KB is too small
+    # for uploads; raise both together). See "Hardening the Proxy".
+    client_max_body_size 1m;
+    client_header_timeout 10s;
+    client_body_timeout 10s;
+    limit_conn bialet_conn 30;
+
+    # Only the expensive route is throttled; everything else is cheap.
+    location = /login {
+        limit_req zone=bialet_login burst=3 nodelay;
+        limit_req_status 429;
+        proxy_pass http://bialet_app;
+        include /etc/nginx/bialet-proxy.conf;
+    }
+
+    # Every request goes to Bialet, static files included: it runs .wren files
+    # and refuses private ones. No `root` pointing at the app directory.
+    location / {
+        proxy_pass http://bialet_app;
+        include /etc/nginx/bialet-proxy.conf;
+    }
 }
 ```
+
+with the shared proxy settings in `/etc/nginx/bialet-proxy.conf` (or copied
+into both locations):
+
+```nginx
+proxy_http_version 1.1;
+proxy_set_header Host              $host;
+proxy_set_header X-Real-IP         $remote_addr;
+# Overwrite, never append: Bialet reads the first entry as the client IP (it is
+# what per-IP login throttling keys on), and `$proxy_add_x_forwarded_for` would
+# let a client inject its own address in front of the real one.
+proxy_set_header X-Forwarded-For   $remote_addr;
+# Bialet decides the cookie Secure flag from these two headers.
+# Set the first, drop whatever the client sent in the second.
+proxy_set_header X-Forwarded-Proto $scheme;
+proxy_set_header Forwarded         "";
+
+proxy_connect_timeout 5s;
+proxy_send_timeout    60s;
+proxy_read_timeout    60s;
+
+# Buffer at the proxy. The worker writes its response and immediately moves on
+# to the next client; buffering means a slow client cannot hold it.
+proxy_buffering         on;
+proxy_request_buffering on;
+```
+
+`proxy_read_timeout` must exceed the slowest handler you accept: it is the time
+from sending the request upstream to receiving the first response byte.
+
+For Let's Encrypt TLS, the two blocks above are already the complete setup
+(`certbot --nginx` produces something close); the only Bialet-specific part is
+the `location` blocks.
 
 ### Apache
 
-Enable the required modules:
+Enable the modules:
 
 ```bash
-sudo a2enmod proxy proxy_http rewrite headers
+sudo a2enmod proxy proxy_http rewrite headers deflate reqtimeout ssl http2
 ```
 
-Virtual host configuration:
-
 ```apache
-<VirtualHost *:80>
+<VirtualHost *:443>
     ServerName example.com
+    Protocols h2 http/1.1
+
+    SSLEngine on
+    SSLCertificateFile      /etc/letsencrypt/live/example.com/fullchain.pem
+    SSLCertificateKeyFile   /etc/letsencrypt/live/example.com/privkey.pem
+    SSLProtocol             -all +TLSv1.2 +TLSv1.3
+    SSLHonorCipherOrder     off
+    SSLSessionTickets       off
+
+    Header always set Strict-Transport-Security "max-age=31536000"
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+
+    # Keep this at or below Bialet's own -b cap. See "Hardening the Proxy".
+    LimitRequestBody 1048576
+    RequestReadTimeout header=10-20,MinRate=500 body=20,MinRate=500
 
     # Gzip text types. Fonts, images and video are compressed already.
     <IfModule mod_deflate.c>
@@ -10831,34 +11078,95 @@ Virtual host configuration:
         AddOutputFilterByType DEFLATE application/wasm image/svg+xml
     </IfModule>
 
+    # Proxy, never forward: this vhost is not an open proxy.
+    ProxyRequests Off
+    ProxyPreserveHost On
+    ProxyTimeout 60
+    # Bialet answers with `Connection: close`, so a backend connection pool has
+    # nothing to reuse. Say so explicitly instead of leaving it to chance.
+    SetEnv proxy-nokeepalive 1
+
     # Every request goes to Bialet, static files included: it runs .wren files
     # and refuses private ones. No DocumentRoot pointing at the app directory.
-    ProxyPreserveHost On
-    # Bialet decides the cookie Secure flag from these two headers.
-    # Set the first, drop whatever the client sent in the second.
-    RequestHeader set X-Forwarded-Proto expr=%{REQUEST_SCHEME}
-    RequestHeader unset Forwarded
-    ProxyPass / http://127.0.0.1:7001/
+    ProxyPass        / http://127.0.0.1:7001/ connectiontimeout=5 retry=0
     ProxyPassReverse / http://127.0.0.1:7001/
+
+    # Overwrite, never append: Bialet reads the first entry as the client IP,
+    # which is what per-IP login throttling keys on.
+    RequestHeader set X-Real-IP       "%{REMOTE_ADDR}s"
+    RequestHeader set X-Forwarded-For "%{REMOTE_ADDR}s"
+    RequestHeader set X-Forwarded-Proto "https"
+    RequestHeader unset Forwarded
 </VirtualHost>
 ```
 
+Notes that differ from the nginx section:
+
+- **`%{REMOTE_ADDR}` is the real client only when Apache is the edge.** If a CDN
+  sits in front, enable `mod_remoteip` (`RemoteIPHeader X-Forwarded-For` plus
+  `RemoteIPTrustedProxy <cdn ranges>`) so `REMOTE_ADDR` becomes the client and
+  the overwrite above stays correct.
+- **There is no built-in request-rate limiter.** `mod_ratelimit` caps bandwidth,
+  not requests; per-route rate limiting needs `mod_qos`, `mod_security`, or the
+  app-level limiter in [Security](security.md#login-throttling). `RequestReadTimeout`
+  above only bounds a slow client.
+- **`ProxyTimeout` is the upstream read timeout**, the equivalent of nginx's
+  `proxy_read_timeout`. Raise it if a handler legitimately runs longer.
+
+`RequestReadTimeout` is provided by `mod_reqtimeout`. The `MinRate` clause stops
+a slow-drip client that would otherwise never trip the absolute timeout.
+
 ### Caddy
 
-Caddy is the simplest option — it handles TLS automatically:
+Caddy is the simplest option — it handles TLS, HTTP/2 and compression
+automatically:
 
 ```
 example.com {
-    encode gzip zstd
+    encode zstd gzip
 
-    # Caddy sets X-Forwarded-Proto itself; drop a client-sent Forwarded.
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        X-Content-Type-Options    "nosniff"
+        Referrer-Policy           "strict-origin-when-cross-origin"
+    }
+
+    # Keep this at or below Bialet's own -b cap.
+    request_body {
+        max_size 1MB
+    }
+
     reverse_proxy 127.0.0.1:7001 {
+        # Caddy *appends* to X-Forwarded-For by default. Bialet reads the first
+        # entry as the client IP, so overwrite it with the address Caddy saw.
+        # (Behind a CDN, use `trusted_proxies` instead of trusting the header.)
+        header_up X-Forwarded-For {remote_host}
         header_up -Forwarded
+
+        # Bialet closes every response, so there is no upstream connection to
+        # keep alive; do not reach for `transport http { keepalive ... }`.
+        transport http {
+            dial_timeout            5s
+            response_header_timeout 60s
+            read_timeout            60s
+            write_timeout           60s
+        }
+
+        # A worker restarts on deploy and on a file change in dev. Retry for a
+        # few seconds so those restarts are not 502s.
+        lb_try_duration 5s
     }
 }
 ```
 
-That's it. Caddy obtains and renews certificates automatically.
+Caddy buffers responses by default, which is what the single-threaded worker
+wants. Do **not** add `flush_interval -1`: that streams every write straight to
+the client, so a slow client holds the backend connection open — the setting
+exists for Server-Sent Events, not for a request/response backend.
+
+Stock Caddy has no request-rate limiter either; per-route limits come from the
+`caddy-ratelimit` module, or from the app-level limiter in
+[Security](security.md#login-throttling).
 
 ### Public URLs behind a proxy
 
@@ -10871,7 +11179,17 @@ therefore:
   do both);
 - forward the public `Host`, not the upstream address: nginx's
   `proxy_set_header Host $host`, Apache's `ProxyPreserveHost On`, or Caddy's
-  default behaviour.
+  default behaviour;
+- **overwrite `X-Forwarded-For` with the address it saw, and nothing else.**
+  Bialet reads the first entry as the client IP, which is what per-IP login
+  throttling keys on. nginx's `$proxy_add_x_forwarded_for`, Apache's
+  `%{HTTP:X-Forwarded-For}, %{REMOTE_ADDR}` and Caddy's default all *append*,
+  so a client that sends its own `X-Forwarded-For` would choose the IP the
+  limiter counts against. With one proxy in front, use
+  `$remote_addr` / `%{REMOTE_ADDR}s` / `{remote_host}` as the samples do. With
+  a CDN in front, trust only the CDN's ranges (nginx `set_real_ip_from` +
+  `real_ip_header`, Apache `mod_remoteip` with `RemoteIPTrustedProxy`, Caddy
+  `trusted_proxies`) and let the proxy derive the address.
 
 Bialet deliberately never reads `X-Forwarded-Host`: it is just a request header
 and any client can send one. Using it would let an attacker choose the hostname
@@ -10940,7 +11258,8 @@ server {
     proxy_request_buffering on;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    # Overwrite: see "Public URLs behind a proxy".
+    proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_set_header Forwarded "";
 
@@ -10994,6 +11313,8 @@ block — but prefer renaming those files.
     # Every request goes to Bialet. No DocumentRoot pointing at the app directory.
     ProxyPreserveHost On
     RequestHeader set X-Forwarded-Proto expr=%{REQUEST_SCHEME}
+    # Overwrite: see "Public URLs behind a proxy".
+    RequestHeader set X-Forwarded-For "%{REMOTE_ADDR}s"
     RequestHeader unset Forwarded
     ProxyPass / http://127.0.0.1:7001/
     ProxyPassReverse / http://127.0.0.1:7001/
@@ -11020,7 +11341,8 @@ example.com {
     respond @private 403
 
     reverse_proxy 127.0.0.1:7001 {
-        flush_interval -1
+        # Overwrite: see "Public URLs behind a proxy".
+        header_up X-Forwarded-For {remote_host}
         header_up -Forwarded
     }
 }
@@ -11835,11 +12157,122 @@ The Linux build links OpenSSL and libcurl dynamically and its C library keeps
 more per-process state, which is most of the difference. Both are small enough
 that memory is not the constraint; the single worker is.
 
+## Where a dynamic request spends its time
+
+A `.wren` request runs in a VM that did not exist a millisecond earlier. That
+isolation is the design, and it is also where the time goes. Measured on the M3
+build above, per request, server CPU only (no socket I/O):
+
+| Phase                                             | Time   |
+| ------------------------------------------------- | ------ |
+| Replay the core bytecode blob (`wren_core.wren`)  | 0.10 ms |
+| Run the core module (classes and primitives)      | 0.08 ms |
+| Replay the framework blob (`bialet.wren`)         | 0.11 ms |
+| Run the framework module                          | 0.11 ms |
+| Bind the native primitives                        | 0.04 ms |
+| Compile and run the route file and handler        | 0.05 ms |
+| Free the VM (about 2,600 objects)                 | 0.30 ms |
+| **Total**                                         | **0.79 ms** |
+
+Two things follow:
+
+- **Nothing in that list is your app.** The handler itself is ~0.05 ms; the
+  other 0.74 ms is recreating the framework in a fresh VM and destroying it.
+  The bytecode is replayed from a blob (the sources are compiled once per
+  process), so the cost is object allocation and teardown, not parsing.
+- **Teardown costs as much as boot.** Freeing 2,627 objects takes ~0.3 ms;
+  `malloc`/`free` is roughly half of the request's CPU.
+
+The worker therefore pays both costs **between** requests. After a response is
+written it frees the spent VM and pre-boots one fresh, request-free VM for the
+next request (`bialet_vm_after_response()`); the request that follows starts
+with the framework already loaded. The CPU per request is unchanged, and
+throughput is unchanged — what changes is what the client waits for. Measured
+on both platforms, `hello` endpoint, warm client:
+
+| Platform                            | 5 ms between requests | Back-to-back |
+| ----------------------------------- | --------------------- | ------------ |
+| Linux (Ubuntu 24.04, 4 vCPU) before | 1.9 ms                | 0.55 ms      |
+| Linux (Ubuntu 24.04, 4 vCPU) after  | 0.27 ms               | 0.39 ms      |
+| macOS arm64 before                  | 2.51 ms               | 0.77 ms      |
+| macOS arm64 after                   | 0.58 ms               | 0.64 ms      |
+
+The gap is wider than the 0.79 ms above because a VM booted right after a
+response runs against memory the previous VM just warmed; a boot that happens
+after a few idle milliseconds has to fault those pages back in. Linux returns
+the freed pages too, so the effect is there and even larger in relative terms;
+macOS simply costs more per page.
+
+The rest of the endpoint table moves with the same ~0.17–0.2 ms that leaves the
+critical path. `perf_bench.py`, sequential client, Linux 4 vCPU:
+
+| Endpoint   | before  | after   |
+| ---------- | ------- | ------- |
+| `hello`    | 0.70 ms | 0.53 ms |
+| `markdown` | 0.78 ms | 0.63 ms |
+| `escape`   | 0.80 ms | 0.64 ms |
+| `post`     | 0.74 ms | 0.60 ms |
+| `upload`   | 0.74 ms | 0.59 ms |
+| `json`     | 1.27 ms | 1.13 ms |
+| `rows`     | 2.48 ms | 2.32 ms |
+| `render`   | 1.68 ms | 1.65 ms |
+| `static`   | 0.11 ms | 0.11 ms |
+
+Throughput under four concurrent clients is unchanged within noise (for example
+`hello` 1.83k → 1.87k req/s, `json` 805 → 843 req/s), which is the honest
+expectation: the work moved, it did not shrink. RSS is unchanged (~7.8 MB on
+macOS).
+
+The remaining 0.45 ms of boot cannot be removed without changing the isolation
+model: the framework has to exist in the VM before the handler runs. Reusing a
+VM across requests is not possible as-is (`Response.init` runs once per VM, and
+the handler's module keeps its globals), and forking a pre-booted VM per request
+measured ~0.35 ms of `fork()` on macOS — more than the boot it would save. Both
+are roadmap items, not free wins.
+
+## Hashing
+
+These are the costs that show up in login and registration rather than in the
+endpoint table above. Measured on the same M3 with the same `make` build. The
+`Util.*` rows are a Wren loop calling the function, so they include the per-call
+overhead a handler actually pays; `perf_bench.py` does not cover any of this.
+
+| Operation                        | Time     | Throughput        |
+| -------------------------------- | -------- | ----------------- |
+| `Util.sha256`, short string      | 1.2 µs   | —                 |
+| `Util.sha256`, 1 MB              | 0.71 ms  | ~1.5 GB/s         |
+| `Util.sha256`, 1 MB without SSL  | 5.1 ms   | ~200 MB/s         |
+| `Util.hash` / `Util.verify`      | ~100 ms  | —                 |
+| `Util.encrypt`, 64-hex raw key   | ~0.1 ms  | —                 |
+| `Util.encrypt`, passphrase       | ~100 ms  | —                 |
+
+Of the 1.2 µs for a short `Util.sha256`, only ~0.3 µs is the digest: the rest is
+the Wren call, string allocation and the 64-character hex result. Bulk input is
+where the implementation matters, and that is the 7x between the two 1 MB rows.
+
+`Util.hash` and `Util.verify` are PBKDF2-HMAC-SHA256 with 600,000 iterations
+([Security](security.md#password-storage)). They are slow on purpose; the number
+is the security parameter. Two things follow for capacity planning:
+
+- A login does not cost 4 ms like a CRUD page, it costs ~100 ms of one worker.
+  Four workers behind a proxy serve roughly 40 logins/s at saturation, and each
+  in-flight login delays every other request on that worker.
+- `Util.encrypt` with a passphrase pays the same 600,000 iterations per call, so
+  encrypting in a loop is measured in seconds. Pass a 64-hex raw key
+  (`openssl rand -hex 32`) instead: it skips the KDF entirely and costs ~0.1 ms
+  regardless of payload size.
+
+Hash large payloads with a purpose-built streaming tool outside the request path
+if you do it per upload; SHA-256 at 1.5 GB/s still means a 1 GB body holds the
+worker for most of a second.
+
 ## How to read these numbers
 
-- **A dynamic page costs 3–7 ms.** Most of that is not your SQL: every request
-  creates a fresh Wren VM and compiles the handler script. That is the price of
-  request isolation, and it is why an opcode cache is on the roadmap.
+- **A dynamic page costs 3–7 ms, and almost none of it is your SQL.** The
+  handler is ~0.05 ms; the rest of the engine time is the framework VM being
+  built and torn down (see above). The handler's own bytecode is cached with
+  `-x`/`--cache`; the VM boot is pre-booted between requests, so what remains
+  is the framework instantiation, not parsing.
 - **Throughput is roughly `1000 / median`** once the queue is saturated, and
   it scales with workers. Four workers on a four-core box serve about four
   times the requests per second, sharing one SQLite file.
@@ -12436,13 +12869,26 @@ Generates a random string of a specified length.
 
 ### hash(password)
 
-Generates a hash for the given password.
+Returns a password hash as a self-describing string:
+`pbkdf2$600000$<salt hex>$<hash hex>` (PBKDF2-HMAC-SHA256, 600,000 iterations,
+fresh 16-byte random salt). Store the whole string; `verify` parses it back out.
+
+The call costs about 100 ms on purpose: that is what makes an offline attack on
+a stolen database expensive. See
+[Password Storage](security.md#password-storage) for the cost model and how to
+throttle logins. Aborts when `password` is `null` — a missing form field must
+not turn into the password `"null"`.
 
 - `password`: The password to hash.
 
 ### verify(password, hash)
 
-Verifies if a given password matches a hash.
+Verifies if a given password matches a hash. Returns `false` when either
+argument is `null`, so `Util.verify(Request.post("password"), row["password"])`
+is a failed login rather than a crash. Also accepts the legacy `hash$salt`
+(salted DJB2) and `<sha256>/<salt>` formats written by older builds. Costs about
+100 ms, and the budget must be checked *before* calling it (see
+[Login Throttling](security.md#login-throttling)).
 
 - `password`: The password to verify.
 - `hash`: The hash to compare against the password.
@@ -12569,7 +13015,9 @@ no `=` padding.
 
 Returns the lowercase hex SHA-256 of the UTF-8 bytes of `input` (64 characters).
 Non-string arguments are coerced to strings. Available in every build, with or
-without OpenSSL.
+without OpenSSL: with OpenSSL it uses `SHA256()` (hardware accelerated, ~1.5
+GB/s on an Apple M3) and otherwise a portable implementation (~200 MB/s), with
+identical digests either way.
 
 - `input`: The string to hash.
 

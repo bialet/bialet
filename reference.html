@@ -67,7 +67,7 @@
     <link rel="prev" title="Performance" href="performance.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.2.30" />
+  <meta name="docsearch:version" content="1.3.1" />
   </head>
   
   
@@ -1321,14 +1321,26 @@ Returns the new id.</p>
 </section>
 <section id="hash-password">
 <h3>hash(password)<a class="headerlink" href="#hash-password" title="Link to this heading">#</a></h3>
-<p>Generates a hash for the given password.</p>
+<p>Returns a password hash as a self-describing string:
+<code class="docutils literal notranslate"><span class="pre">pbkdf2$600000$&lt;salt</span> <span class="pre">hex&gt;$&lt;hash</span> <span class="pre">hex&gt;</span></code> (PBKDF2-HMAC-SHA256, 600,000 iterations,
+fresh 16-byte random salt). Store the whole string; <code class="docutils literal notranslate"><span class="pre">verify</span></code> parses it back out.</p>
+<p>The call costs about 100 ms on purpose: that is what makes an offline attack on
+a stolen database expensive. See
+<a class="reference internal" href="security.html#password-storage"><span class="std std-ref">Password Storage</span></a> for the cost model and how to
+throttle logins. Aborts when <code class="docutils literal notranslate"><span class="pre">password</span></code> is <code class="docutils literal notranslate"><span class="pre">null</span></code> — a missing form field must
+not turn into the password <code class="docutils literal notranslate"><span class="pre">&quot;null&quot;</span></code>.</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">password</span></code>: The password to hash.</p></li>
 </ul>
 </section>
 <section id="verify-password-hash">
 <h3>verify(password, hash)<a class="headerlink" href="#verify-password-hash" title="Link to this heading">#</a></h3>
-<p>Verifies if a given password matches a hash.</p>
+<p>Verifies if a given password matches a hash. Returns <code class="docutils literal notranslate"><span class="pre">false</span></code> when either
+argument is <code class="docutils literal notranslate"><span class="pre">null</span></code>, so <code class="docutils literal notranslate"><span class="pre">Util.verify(Request.post(&quot;password&quot;),</span> <span class="pre">row[&quot;password&quot;])</span></code>
+is a failed login rather than a crash. Also accepts the legacy <code class="docutils literal notranslate"><span class="pre">hash$salt</span></code>
+(salted DJB2) and <code class="docutils literal notranslate"><span class="pre">&lt;sha256&gt;/&lt;salt&gt;</span></code> formats written by older builds. Costs about
+100 ms, and the budget must be checked <em>before</em> calling it (see
+<a class="reference internal" href="security.html#login-throttling"><span class="std std-ref">Login Throttling</span></a>).</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">password</span></code>: The password to verify.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">hash</span></code>: The hash to compare against the password.</p></li>
@@ -1469,7 +1481,9 @@ no <code class="docutils literal notranslate"><span class="pre">=</span></code> 
 <h3>sha256(input)<a class="headerlink" href="#sha256-input" title="Link to this heading">#</a></h3>
 <p>Returns the lowercase hex SHA-256 of the UTF-8 bytes of <code class="docutils literal notranslate"><span class="pre">input</span></code> (64 characters).
 Non-string arguments are coerced to strings. Available in every build, with or
-without OpenSSL.</p>
+without OpenSSL: with OpenSSL it uses <code class="docutils literal notranslate"><span class="pre">SHA256()</span></code> (hardware accelerated, ~1.5
+GB/s on an Apple M3) and otherwise a portable implementation (~200 MB/s), with
+identical digests either way.</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">input</span></code>: The string to hash.</p></li>
 </ul>

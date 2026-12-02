@@ -568,13 +568,26 @@ Generates a random string of a specified length.
 
 ### hash(password)
 
-Generates a hash for the given password.
+Returns a password hash as a self-describing string:
+`pbkdf2$600000$<salt hex>$<hash hex>` (PBKDF2-HMAC-SHA256, 600,000 iterations,
+fresh 16-byte random salt). Store the whole string; `verify` parses it back out.
+
+The call costs about 100 ms on purpose: that is what makes an offline attack on
+a stolen database expensive. See
+[Password Storage](security.md#password-storage) for the cost model and how to
+throttle logins. Aborts when `password` is `null` — a missing form field must
+not turn into the password `"null"`.
 
 - `password`: The password to hash.
 
 ### verify(password, hash)
 
-Verifies if a given password matches a hash.
+Verifies if a given password matches a hash. Returns `false` when either
+argument is `null`, so `Util.verify(Request.post("password"), row["password"])`
+is a failed login rather than a crash. Also accepts the legacy `hash$salt`
+(salted DJB2) and `<sha256>/<salt>` formats written by older builds. Costs about
+100 ms, and the budget must be checked *before* calling it (see
+[Login Throttling](security.md#login-throttling)).
 
 - `password`: The password to verify.
 - `hash`: The hash to compare against the password.
@@ -701,7 +714,9 @@ no `=` padding.
 
 Returns the lowercase hex SHA-256 of the UTF-8 bytes of `input` (64 characters).
 Non-string arguments are coerced to strings. Available in every build, with or
-without OpenSSL.
+without OpenSSL: with OpenSSL it uses `SHA256()` (hardware accelerated, ~1.5
+GB/s on an Apple M3) and otherwise a portable implementation (~200 MB/s), with
+identical digests either way.
 
 - `input`: The string to hash.
 
