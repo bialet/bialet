@@ -98,6 +98,20 @@ static int write_new_file(const char* path, const char* content) {
   return ok;
 }
 
+// Joins [dir] and [name] (which includes its leading slash) without snprintf:
+// GCC's -Werror=format-truncation cannot prove a "%s/index.wren" into a
+// PATH_MAX buffer fits, and it is right to make it explicit. Returns 0 when the
+// result would be truncated.
+static int join_path(char* out, size_t cap, const char* dir, const char* name) {
+  size_t dir_len = strlen(dir);
+  size_t name_len = strlen(name);
+  if(dir_len + name_len + 1 > cap)
+    return 0;
+  memcpy(out, dir, dir_len);
+  memcpy(out + dir_len, name, name_len + 1);
+  return 1;
+}
+
 static int exists(const char* path) {
   struct stat st;
   return stat(path, &st) == 0;
@@ -127,9 +141,12 @@ int bialet_scaffold(const char* dir, int quiet) {
   char index_path[PATH_MAX];
   char tests_dir[PATH_MAX];
   char tests_path[PATH_MAX];
-  snprintf(index_path, sizeof(index_path), "%s/index.wren", root);
-  snprintf(tests_dir, sizeof(tests_dir), "%s/_tests", root);
-  snprintf(tests_path, sizeof(tests_path), "%s/index.wren", tests_dir);
+  if(!join_path(index_path, sizeof(index_path), root, "/index.wren") ||
+     !join_path(tests_dir, sizeof(tests_dir), root, "/_tests") ||
+     !join_path(tests_path, sizeof(tests_path), tests_dir, "/index.wren")) {
+    fprintf(stderr, "bialet init: path too long: %s\n", root);
+    return 1;
+  }
 
   // Refuse before writing anything, so a refused run leaves the directory
   // exactly as it was.
