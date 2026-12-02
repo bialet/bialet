@@ -4,6 +4,15 @@ Releases 1.2.6–1.2.13 were tagged and published on the
 [releases page](https://github.com/bialet/bialet/releases); this file resumes at
 1.2.14.
 
+## 1.3.1 — 2026-12-02
+
+### Fixed
+
+- `bialet init` did not compile with GCC: `-Werror=format-truncation` rejected
+  the path joins, so the 1.3.0 tag built on macOS and Windows but not on Linux
+  x86_64/arm64 or in the Docker job. Paths are now joined with an explicit
+  bounds check, and the Linux build is part of the release gate.
+
 ## 1.3.0 — 2026-12-02
 
 ### Changed
