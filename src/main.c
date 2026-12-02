@@ -961,6 +961,10 @@ int main(int argc, char* argv[]) {
       // a connection across fork(); open our own fresh connection so the HTTP
       // child never touches the shared pre-fork handle.
       bialet_reopen_db();
+      // The worker is the only place a request runs, so it is also the only
+      // place a warm VM can be handed to one. Each later response retires its
+      // VM and pre-boots the next one outside the request's latency.
+      bialet_enable_warm_vms(1);
       // Set cpu time and memory limit. RLIMIT_AS is Linux-only here: on
       // Darwin, setrlimit(RLIMIT_AS, ...) rejects any value below the
       // process's already-huge virtual address-space reservation (bialet's
@@ -1080,6 +1084,10 @@ int main(int argc, char* argv[]) {
   // the clock at now delayed the first tick by a full minute on Windows.
   cron_run();
   time_t last_cron = time(NULL);
+  // No fork() on Windows, so the serving loop shares the process with dmon.
+  // Only the request thread touches a VM (a reload runs inside this loop, not
+  // in the callback), so the warm-VM lifecycle applies here too.
+  bialet_enable_warm_vms(1);
   while(keep_running) {
     server_poll(SERVER_POLL_DELAY);
     run_pending_reloads();

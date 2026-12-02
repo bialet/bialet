@@ -22,6 +22,18 @@ const char* bialet_get_full_root_dir();
 
 struct BialetResponse bialet_run(char* module, char* code, struct HttpMessage* hm);
 
+/* Turns on the warm-VM lifecycle for a serving worker: after each response the
+ * spent VM is freed and one booted, request-free VM is kept for the next
+ * request, so the ~0.75 ms of framework boot and teardown happens while the
+ * client is not waiting. Off by default; -T, -r, cron and migrations must keep
+ * seeing a fresh VM per run. */
+void bialet_enable_warm_vms(int enabled);
+
+/* Call once the response bytes have been handed to the socket: frees the
+ * previous request's VM and pre-boots the next one. No-op when warm VMs are
+ * disabled. */
+void bialet_vm_after_response(void);
+
 /* Like bialet_run(), but [code] may be NULL when [stat] names the served file:
  * the bytecode cache is tried on that signature first and the file is only
  * read when the cache misses. A zeroed status with no body means the file

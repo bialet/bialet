@@ -1620,6 +1620,77 @@ int save_uploaded_files(struct HttpMessage* hm, char* filesIds,
   return 1;
 }
 
+// ── Warm VMs ───────────────────────────────────────────────────────────────
+// A request needs a VM with the framework already loaded. Measured on an Apple
+// M3: ~0.45 ms to boot one (replay the core and bialet blobs, run both modules,
+// bind the primitives) and ~0.30 ms to free its 2,600 objects, against ~0.04 ms
+// of handler work. None of that depends on the request, so the worker pays it
+// *between* requests instead of inside them: after a response is written, the
+// spent VM is freed and one fresh, booted VM is kept for the next request. The
+// CPU per request is unchanged; the latency the client waits for is not.
+//
+// The warm VM is never reused for a second request. A VM is single-use by
+// design: Response.init runs once per VM (not per request), and the handler's
+// module keeps its globals, so handing a used VM to another request would leak
+// response state across clients.
+//
+// Only the HTTP worker enables this (bialet_enable_warm_vms). -T, -r, cron and
+// migrations boot and free a VM per run as before; a test must see a pristine
+// VM every time.
+static WrenVM* warm_vm = NULL;  // booted, has never served a request
+static WrenVM* spent_vm = NULL; // served the last request, not yet freed
+static int     warm_vms_enabled = 0;
+
+void bialet_enable_warm_vms(int enabled) {
+  warm_vms_enabled = enabled;
+}
+
+// A framework boot with no request state. Returns NULL when the module itself
+// fails to load, so the next request falls back to booting inline.
+static WrenVM* boot_warm_vm(void) {
+  WrenVM* vm = wrenNewVM(&wren_config);
+  if(vm == NULL)
+    return NULL;
+  // The -T runner learns the failure line from the stack-trace callback, so it
+  // must keep receiving frames even when a failed import suppresses printing.
+  vm->captureStackTrace = test_capturing != 0;
+  if(wrenInterpret(vm, MAIN_MODULE_NAME, MAIN_MODULE_SOURCE) !=
+     WREN_RESULT_SUCCESS) {
+    wrenFreeVM(vm);
+    return NULL;
+  }
+  return vm;
+}
+
+// Frees [vm] now, or parks it for the end of the response when this is an HTTP
+// request and warm VMs are on.
+static void retire_vm(WrenVM* vm, int defer) {
+  if(!defer || !warm_vms_enabled) {
+    wrenFreeVM(vm);
+    return;
+  }
+  // A single worker serves one request at a time, so there is at most one
+  // parked VM. Free the stale one defensively rather than leaking it if a
+  // caller skipped bialet_vm_after_response().
+  if(spent_vm != NULL)
+    wrenFreeVM(spent_vm);
+  spent_vm = vm;
+}
+
+// Called by the server once the response bytes are in the socket: frees the
+// previous request's VM and pre-boots the next one. The client is already
+// served, so neither cost is part of its latency.
+void bialet_vm_after_response(void) {
+  if(!warm_vms_enabled)
+    return;
+  if(spent_vm != NULL) {
+    wrenFreeVM(spent_vm);
+    spent_vm = NULL;
+  }
+  if(warm_vm == NULL)
+    warm_vm = boot_warm_vm();
+}
+
 struct BialetResponse bialet_run(char* module, char* code, struct HttpMessage* hm) {
   return bialet_run_file(module, code, NULL, hm);
 }
@@ -1638,14 +1709,27 @@ struct BialetResponse bialet_run_file(char* module, char* code,
   r.header_owned = 0;
   int     error = 0;
   WrenVM* vm = 0;
+  // A deferred VM belongs to this request until the server writes the
+  // response; anything that is not an HTTP request frees it immediately.
+  int defer_vm = warm_vms_enabled && hm != NULL;
 
   show_errors_clear();
 
-  vm = wrenNewVM(&wren_config);
-  // The -T runner learns the failure line from the stack-trace callback, so it
-  // must keep receiving frames even when a failed import suppresses printing.
-  vm->captureStackTrace = test_capturing != 0;
-  wrenInterpret(vm, MAIN_MODULE_NAME, MAIN_MODULE_SOURCE);
+  // Only an HTTP request consumes the warm VM. A cron run or a migration in
+  // the same process boots its own and leaves the pre-booted one for the next
+  // client.
+  if(defer_vm && warm_vm != NULL) {
+    vm = warm_vm;
+    warm_vm = NULL;
+  }
+  if(vm == NULL) {
+    vm = wrenNewVM(&wren_config);
+    // The -T runner learns the failure line from the stack-trace callback, so
+    // it must keep receiving frames even when a failed import suppresses
+    // printing.
+    vm->captureStackTrace = test_capturing != 0;
+    wrenInterpret(vm, MAIN_MODULE_NAME, MAIN_MODULE_SOURCE);
+  }
   if(hm) {
     /* Initialize request */
     wrenEnsureSlots(vm, 5);
@@ -1666,7 +1750,7 @@ struct BialetResponse bialet_run_file(char* module, char* code,
       free(mp.fields);
       wrenReleaseHandle(vm, requestClass);
       wrenReleaseHandle(vm, initMethod);
-      wrenFreeVM(vm);
+      retire_vm(vm, defer_vm);
       r.status = 507;
       r.body = string_safe_copy("Temporary upload storage is full");
       r.body_owned = 1;
@@ -1750,7 +1834,7 @@ struct BialetResponse bialet_run_file(char* module, char* code,
   if(file_missing) {
     /* The router lstat'ed the file but it was gone by the time it was read.
      * Hand back an empty response so the caller can emit its normal 404. */
-    wrenFreeVM(vm);
+    retire_vm(vm, defer_vm);
     r.status = 0;
     return r;
   }
@@ -1902,7 +1986,7 @@ struct BialetResponse bialet_run_file(char* module, char* code,
     /* Clean Wren vm */
     wrenReleaseHandle(vm, responseClass);
   }
-  wrenFreeVM(vm);
+  retire_vm(vm, defer_vm);
 
   if(error) {
     if(hm != NULL && show_errors_enabled()) {

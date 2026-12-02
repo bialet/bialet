@@ -3488,6 +3488,30 @@ test_method "CORS custom headers         " "OPTIONS" "cors-custom" 204 \
   "Access-Control-Allow-Headers: X-Token" ""
 run_test "CORS custom GET continues   " "cors-custom"     200 "cors-custom"
 
+# Tests - warm VM isolation
+# The HTTP worker pre-boots one framework VM after each response and hands it to
+# the next request, so that VM is fresh but must also *behave* fresh: status,
+# headers and body all start clean even when the previous request set them.
+warm_leak_line=$LINENO
+warm_leak_first=$(curl -s -D- -o /tmp/tests-warm-first.body \
+  "http://$HOST:$PORT/warm-leak-a")
+warm_leak_second=$(curl -s -D- -o /tmp/tests-warm-second.body \
+  "http://$HOST:$PORT/warm-leak-b")
+warm_leak_first_body=$(cat /tmp/tests-warm-first.body 2>/dev/null)
+warm_leak_second_body=$(cat /tmp/tests-warm-second.body 2>/dev/null)
+rm -f /tmp/tests-warm-first.body /tmp/tests-warm-second.body
+if printf "%s" "$warm_leak_first" | grep -qi '^HTTP/1.1 418' \
+   && printf "%s" "$warm_leak_first" | grep -qi '^x-leak: yes' \
+   && [ "$warm_leak_first_body" = "first-body" ] \
+   && printf "%s" "$warm_leak_second" | grep -qi '^HTTP/1.1 200' \
+   && ! printf "%s" "$warm_leak_second" | grep -qi '^x-leak:' \
+   && [ "$warm_leak_second_body" = "second-body" ]; then
+  report_result "Warm VM state does not leak" "$warm_leak_line" 0
+else
+  report_result "Warm VM state does not leak" "$warm_leak_line" 1 \
+    "second body:$warm_leak_second_body status/headers:$(printf '%s' "$warm_leak_second" | head -2)"
+fi
+
 # Tests - safe method on basic types
 run_test "Safe method basic types     " "safe"            200 "true,42,{html: &lt;b&gt;bold&lt;/b&gt;}"
 

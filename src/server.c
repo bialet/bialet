@@ -2307,6 +2307,9 @@ void handle_client(bialet_socket_t client_socket) {
   (void)livereload_inject_response(&response);
   clean_http_message(hm);
   write_response(client_socket, &response);
+  // The bytes are in the socket: retire this request's VM and boot the next
+  // one now, off the client's critical path.
+  bialet_vm_after_response();
   free(file_content);
   free_response_owned(&response);
 
