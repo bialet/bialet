@@ -111,8 +111,13 @@ the tag, not discovered red by the release run:
   `-Wformat-truncation`, and 1.3.0 was tagged with a scaffold that macOS and
   Windows accepted and Linux x86_64, Linux arm64 and the Docker job all
   rejected under `-Werror`.
-- **Windows x86_64:** `make check-mingw` for the syntax gate, and the Wine
-  suite (`tests/run.sh ./build/bialet.exe`) when Wine is available.
+- **Windows x86_64:** `make check-mingw` for the syntax gate. The Wine suite
+  (`tests/run.sh ./build/bialet.exe`) needs an **x86_64** Linux: on Apple
+  Silicon a Docker container is `aarch64`, `wine64` accepts the binfmt entry and
+  then cannot load the PE, and the suite reports `server process did not start`.
+  Use `docker run --platform linux/amd64 ...` (emulated, slow) or rely on the
+  CI `Windows x86_64` job, which is the authoritative run; state which one you
+  used.
 - A platform that cannot be run locally is a gap to state plainly in the
   release summary, never an assumption that it works.
 
