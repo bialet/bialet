@@ -562,6 +562,13 @@ described in <a class="reference internal" href="deployment.html"><span class="s
 upgrades with its manager’s own command (<code class="docutils literal notranslate"><span class="pre">winget</span> <span class="pre">upgrade</span></code>, <code class="docutils literal notranslate"><span class="pre">choco</span> <span class="pre">upgrade</span> <span class="pre">bialet</span></code>, <code class="docutils literal notranslate"><span class="pre">scoop</span> <span class="pre">update</span></code>). All three install the same executable as the zip
 below.</p>
 <blockquote>
+<div><p>ℹ️ A package appears on each registry only after review. WinGet’s first
+submission opens a pull request in <code class="docutils literal notranslate"><span class="pre">microsoft/winget-pkgs</span></code> (a few days,
+typically), and Chocolatey sends every version through human moderation, so a
+fresh release can take a while to show up there. Scoop updates as soon as the
+release is published. Until the package is available, install the zip below.</p>
+</div></blockquote>
+<blockquote>
 <div><p>WinGet and Chocolatey review a new version before it goes live, so a release
 can take a day or two to appear there, and the version they offer may lag
 behind the latest release. The zip is current as soon as the release is

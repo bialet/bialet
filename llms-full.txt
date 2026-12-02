@@ -811,6 +811,12 @@ upgrades with its manager's own command (`winget upgrade`, `choco upgrade
 bialet`, `scoop update`). All three install the same executable as the zip
 below.
 
+> ℹ️ A package appears on each registry only after review. WinGet's first
+> submission opens a pull request in `microsoft/winget-pkgs` (a few days,
+> typically), and Chocolatey sends every version through human moderation, so a
+> fresh release can take a while to show up there. Scoop updates as soon as the
+> release is published. Until the package is available, install the zip below.
+
 > WinGet and Chocolatey review a new version before it goes live, so a release
 > can take a day or two to appear there, and the version they offer may lag
 > behind the latest release. The zip is current as soon as the release is
