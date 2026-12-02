@@ -139,16 +139,32 @@ regeneration), `tests/run.sh`, `bialet -T tests/`, and `check-examples`.
 `make check-mingw` compiles every source with `-fsyntax-only` for `_WIN32` and
 skips cleanly when MinGW or the SQLite/curl/OpenSSL target headers are absent.
 
-Optional Linux x86_64 mirror, only if Docker is running:
+Linux x86_64 mirror. **Required when Docker is running, not optional:** clang
+on macOS does not diagnose GCC-only warnings, and a `-Wformat-truncation` in
+`bialet init` tagged 1.3.0 with a scaffold that Linux x86_64, Linux arm64 and
+the Docker job all refused to compile. The release then never published.
 
 ```bash
 docker info > /dev/null
 tools/crosscompile.sh linux
 ```
 
-That produces `build/bialet` for Linux in an `ubuntu:22.04` container. Run the
-suite there only if the image has the test dependencies; a build-only pass is
-not a substitute for the CI suite.
+That produces `build/bialet` for Linux in an `ubuntu:22.04` container. It cannot
+run on the macOS host, so also build and run the suite inside an Ubuntu
+container with the test dependencies (build-essential, libsqlite3-dev,
+libcurl4-openssl-dev, libssl-dev, curl, sqlite3, python3):
+
+```bash
+docker run --rm -v "$PWD:/src:ro" ubuntu:24.04 bash -c '
+  apt-get update -qq && apt-get install -y -qq build-essential libsqlite3-dev \
+    libcurl4-openssl-dev libssl-dev python3 curl sqlite3 >/dev/null
+  mkdir /w && cp -a /src/. /w && cd /w && make -j4 && \
+  ./tests/run.sh ./build/bialet 127.0.0.1 7711 && ./build/bialet -T tests'
+```
+
+A build-only pass is not a substitute for the suite; an unrunnable platform
+(Windows without Wine, Linux without Docker) is a gap to state in the release
+summary.
 
 Honest matrix:
 
