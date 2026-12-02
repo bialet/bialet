@@ -96,6 +96,26 @@ files.
 - Documentation built with Sphinx (`docs/`); workflow in
   `.github/workflows/sphinx.yml`
 
+### Before a release: every OS, before the tag
+
+The tag is public the moment it is pushed, and the workflow builds it after.
+Every platform the release ships must therefore be built and tested **before**
+the tag, not discovered red by the release run:
+
+- **macOS arm64 (host):** `make clean && make && make check && make check-mingw`.
+- **Linux x86_64:** build with the release flags in a container
+  (`tools/crosscompile.sh linux`, or `docker run ... make`) and run the suite
+  against that binary (`make check` inside the container, or at least
+  `tests/run.sh` plus `bialet -T tests`). Compiling is the minimum: clang on
+  macOS does not diagnose GCC-only diagnostics such as
+  `-Wformat-truncation`, and 1.3.0 was tagged with a scaffold that macOS and
+  Windows accepted and Linux x86_64, Linux arm64 and the Docker job all
+  rejected under `-Werror`.
+- **Windows x86_64:** `make check-mingw` for the syntax gate, and the Wine
+  suite (`tests/run.sh ./build/bialet.exe`) when Wine is available.
+- A platform that cannot be run locally is a gap to state plainly in the
+  release summary, never an assumption that it works.
+
 ## Performance
 
 - **Linux is the target; macOS is only the dev machine.** Performance work is
