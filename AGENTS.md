@@ -96,6 +96,29 @@ files.
 - Documentation built with Sphinx (`docs/`); workflow in
   `.github/workflows/sphinx.yml`
 
+## Performance
+
+- **Linux is the target; macOS is only the dev machine.** Performance work is
+  judged on Linux, where it ships — a container or VM is enough for the ratios.
+  macOS numbers are a hint, not a result: `fork()` is far more expensive there
+  (~0.35 ms for a trivial child here, measured), the allocator gives freed pages
+  back to the OS after an idle period (a framework VM boot after 5 ms of idle
+  measured ~3x a boot right after a response), dmon uses FSEvents instead of
+  inotify, and `RLIMIT_AS` cannot be enforced at all. A macOS-only measurement
+  has already pointed in the wrong direction; re-measure on Linux before
+  recording a win or writing it into `docs/performance.md`.
+- **Compare on the same machine, alternating builds.** Single-run numbers drift
+  with background load (compilers, test suites, other servers). Run A, B, A, B
+  and compare the ratios, not absolute values.
+- **Latency and throughput are separate claims.** Moving work out of the request
+  (like the warm-VM lifecycle in `src/bialet_wren.c`) improves latency with
+  think time and leaves throughput flat. Say which one moved, and include the
+  case where nothing moves.
+- **Profile before optimizing a handler.** The per-request budget is engine
+  work: ~0.45 ms to boot the framework VM and ~0.30 ms to tear down its ~2,600
+  objects, against ~0.05 ms of handler code. The breakdown and the numbers live
+  in [Performance](docs/performance.md#where-a-dynamic-request-spends-its-time).
+
 ## Windows Build & Test (cross-compile on Linux)
 
 Releases build the Windows binary on Linux (see `.github/workflows/release.yml`);
