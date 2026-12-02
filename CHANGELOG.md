@@ -4,6 +4,15 @@ Releases 1.2.6–1.2.13 were tagged and published on the
 [releases page](https://github.com/bialet/bialet/releases); this file resumes at
 1.2.14.
 
+## 1.3.2 — 2026-12-02
+
+### Fixed
+
+- The Chocolatey package was rejected by `choco pack` with
+  `CHCU0002: <license> elements are not supported in Chocolatey CLI`: the nuspec
+  used `<license type="expression">` and now uses `<licenseUrl>`. WinGet, Scoop,
+  Homebrew, Docker and the PPA published 1.3.1; Chocolatey starts at 1.3.2.
+
 ## 1.3.1 — 2026-12-02
 
 ### Fixed
