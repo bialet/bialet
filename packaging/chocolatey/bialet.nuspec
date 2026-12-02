@@ -18,7 +18,9 @@
     <authors>Rodrigo Arce</authors>
     <owners>bialet</owners>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
-    <license type="expression">MIT</license>
+    <!-- Chocolatey CLI rejects the nuspec <license> element (CHCU0002) and
+         asks for licenseUrl, so this is the field that survives `choco pack`. -->
+    <licenseUrl>https://github.com/bialet/bialet/blob/main/LICENSE</licenseUrl>
     <projectUrl>https://bialet.dev</projectUrl>
     <projectSourceUrl>https://github.com/bialet/bialet</projectSourceUrl>
     <packageSourceUrl>https://github.com/bialet/bialet/tree/main/packaging/chocolatey</packageSourceUrl>

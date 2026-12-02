@@ -30,6 +30,13 @@ file; validate the result against the matching
 > (`SchemaHeaderNotFound`) before it reads a single field, so the templates are
 > submitted exactly as rendered, comments and all.
 
+Chocolatey's nuspec validator wants `<licenseUrl>`, not the newer
+`<license type="expression">` element: `choco pack` fails with
+`CHCU0002: <license> elements are not supported in Chocolatey CLI` and the job
+stops before the push. `choco` only runs on Windows, so the `Pack` step in
+`packaging.yml` is the only validation this file gets; there is no local macOS
+check for it.
+
 The files in this directory are templates, rendered per release by
 `scripts/render-packaging.sh` (`__VERSION__`, `__SHA256__`). They are not
 published from here: `.github/workflows/packaging.yml` renders them into a
