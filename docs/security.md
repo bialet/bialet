@@ -20,7 +20,7 @@ Three rules cover most real-world damage:
 | HTML escaping | `{{ }}` interpolation | Automatic; HTML literals and `HtmlNode` stay raw |
 | CSRF tokens | `Session.csrf` / `Session.csrfOk` | Constant-time comparison |
 | HttpOnly + SameSite cookies | `Cookie.set` defaults | `Secure` added automatically behind TLS |
-| Private file blocking | Server | `_` and `.` prefixed files return 403 |
+| Private file blocking | Server | `_` and `.` prefixed files return 403 (the public `.well-known/` subtree is the one exception) |
 | Loopback-only health | Server | `/_health` answers only to a `127.0.0.0/8` peer with a loopback `Host` |
 | PBKDF2 password hashes | `Util.hash` / `Util.verify` | 600,000 iterations, per-password salt; never store plaintext |
 | Constant-time compare | `Util.secureEquals` | Used by `csrfOk`, available to you |

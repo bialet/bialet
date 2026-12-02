@@ -34,6 +34,7 @@ typedef struct {
   int             run_tests;     /* -T / --tests */
   int             dev_mode;      /* `dev` subcommand */
   int             check_tree;    /* `check` subcommand */
+  int             init_scaffold; /* `init` subcommand */
   int             root_explicit; /* a root_dir was passed on the command line */
   char            error[256];    /* set when action == BIALET_CLI_INVALID */
 } BialetCliOptions;
@@ -46,17 +47,19 @@ void cli_print_version(void);
 #define BIALET_USAGE                                                                \
   BIALET_LOGO                                                                       \
   " bialet\n\n"                                                                     \
-  "Usage: %s [options] [dev|check] [root_dir]\n\n"                                  \
+  "Usage: %s [options] [dev|check|init] [root_dir]\n\n"                             \
   "Starts a server serving the given root_dir (default: the current "               \
   "directory). Add `dev` to enable live reload, in-browser error display, "         \
-  "and auto-open the browser, or `check` to validate every .wren file in the "      \
-  "tree and exit.\n\n"                                                              \
+  "and auto-open the browser, `check` to validate every .wren file in the "         \
+  "tree and exit, or `init` to scaffold a new app.\n\n"                             \
   "Examples:\n"                                                                     \
   "  bialet                   Serve the current directory on 127.0.0.1:7001\n"      \
   "  bialet dev               Dev server with live reload and error display\n"      \
   "  bialet check             Validate every .wren file in the current app tree\n"  \
-  "  bialet [dev|check] /path/to/app\n"                                             \
-  "                           Serve or check a specific directory\n\n"              \
+  "  bialet init [DIR]        Create a minimal app (index.wren + "                  \
+  "_tests/index.wren)\n"                                                            \
+  "  bialet [dev|check|init] /path/to/app\n"                                        \
+  "                           Serve, check or scaffold a specific directory\n\n"    \
   "Options:\n"                                                                      \
   "  -p, --port PORT       Port number                            (default: "       \
   "7001)\n"                                                                         \

@@ -15,6 +15,7 @@
 #include "http_call.h"
 #include "livereload.h"
 #include "messages.h"
+#include "scaffold.h"
 #include "secret.h"
 #include "server.h"
 #include "show_errors.h"
@@ -601,6 +602,13 @@ int main(int argc, char* argv[]) {
   test_dir = cli_opts.test_dir;
   run_tests = cli_opts.run_tests;
   dev_mode = cli_opts.dev_mode;
+
+  // `bialet init` is the one mode that must not touch the database: it runs
+  // before realpath()/bialet_init() so scaffolding an empty directory cannot
+  // create or migrate a _db.sqlite3 there as a side effect.
+  if(cli_opts.init_scaffold)
+    return bialet_scaffold(bialet_config.root_dir, bialet_config.quiet);
+
 #ifdef _WIN32
   /* Double-clicking the exe in Explorer is treated as a dev launch. */
   if(!dev_mode && launched_from_gui())
@@ -866,7 +874,15 @@ int main(int argc, char* argv[]) {
     if(test_dir == NULL) {
       test_dir = bialet_config.root_dir;
     }
-    int result = bialet_run_tests(test_dir, bialet_config.root_dir);
+    // read_file() opens every path component with O_NOFOLLOW, so a -T target
+    // with a symlinked ancestor (macOS's /var -> /private/var, which is what
+    // mktemp -d hands back) lists its tests and then fails to read them.
+    // Resolve the target once, the same way the app root is resolved above.
+    char        resolved_tests[MAX_PATH_LEN];
+    const char* tests_root = test_dir;
+    if(realpath_n(test_dir, resolved_tests, sizeof(resolved_tests)) != NULL)
+      tests_root = resolved_tests;
+    int result = bialet_run_tests(tests_root, bialet_config.root_dir);
 
     if(migration_failed) {
       result = 1;

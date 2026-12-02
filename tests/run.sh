@@ -79,6 +79,26 @@ fi
 if [[ "$TARGET_EXEC" != "-" ]]; then
   test_syntax "Syntax validation passes       " "syntax_ok.wren"  0
   test_syntax "Syntax validation fails        " "syntax_err.wren" 1
+
+  # Tests - init scaffold. `bialet init` must produce an app that the other
+  # three commands accept: no DB as a side effect, `check` and `-T` green, and a
+  # second run refuses instead of overwriting the first.
+  init_line=$LINENO
+  init_root=$(mktemp -d)
+  init_app="${init_root}/nested/app"
+  if "$TARGET_EXEC" init "$init_app" > /dev/null 2>&1 \
+     && [ -f "$init_app/index.wren" ] \
+     && [ -f "$init_app/_tests/index.wren" ] \
+     && [ ! -e "$init_app/_db.sqlite3" ] \
+     && "$TARGET_EXEC" check "$init_app" > /dev/null 2>&1 \
+     && "$TARGET_EXEC" -T "$init_app" > /dev/null 2>&1 \
+     && ! "$TARGET_EXEC" init "$init_app" > /dev/null 2>&1; then
+    report_result "init scaffolds a working app " "$init_line" 0
+  else
+    report_result "init scaffolds a working app " "$init_line" 1 \
+      "expected index.wren + _tests/index.wren, no _db.sqlite3, a passing check and -T, and a refusal on the second run"
+  fi
+  rm -rf "$init_root"
   test_syntax "get/set as member names pass    " "syntax_ok_get.wren" 0
   test_syntax "getter + method with args pass " "syntax_ok_member_overload.wren" 0
   test_syntax_msg "get keyword names the getter  " "syntax_err_get_keyword.wren" 1 "Wren has no 'get' declaration. Write the getter as 'isDueToday { ... }' or the method as 'isDueToday() { ... }'."

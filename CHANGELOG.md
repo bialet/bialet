@@ -32,6 +32,10 @@ Releases 1.2.6–1.2.13 were tagged and published on the
   states the format and the ~100 ms cost, and adds a SQLite-backed login
   throttle so the per-attempt cost cannot be turned into a CPU-exhaustion
   vector.
+- `bialet -T /path/to/app` reads the tests it just listed when an ancestor of
+  that path is a symlink (macOS's `/var` → `/private/var`, which is what
+  `mktemp -d` returns): the target is resolved once before the runner opens
+  files with `O_NOFOLLOW`.
 - The reverse-proxy examples are production-shaped for nginx, Apache and Caddy:
   `X-Forwarded-For` is overwritten instead of appended (per-IP login throttling
   reads the first entry), body caps, upstream timeouts, buffering, TLS 1.2+,
@@ -39,6 +43,10 @@ Releases 1.2.6–1.2.13 were tagged and published on the
 
 ### Added
 
+- `bialet init [dir]` scaffolds a new app: `index.wren` plus a `_tests/index.wren`
+  that already passes `bialet -T`, so `check` and the test runner work from the
+  first command. It creates the directory chain, refuses a directory that
+  already has either file, and does not create `_db.sqlite3`.
 - Releases now also publish to WinGet (`winget install Bialet.Bialet`),
   Chocolatey (`choco install bialet`) and a Scoop bucket (`scoop bucket add
   bialet https://github.com/bialet/scoop-bialet`). All three ship the same

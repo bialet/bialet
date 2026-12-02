@@ -58,8 +58,10 @@ See [Editor Support](docs/editor-support.md).
       (under the app's data dir, outside the code release) instead of only as
       DB blobs. Large files currently inflate the database, backups, and the
       disk quota all at once.
-- [ ] **`bialet init`** — scaffold a new app directory, giving `check` and `-T`
-      a starting point the same command creates.
+- [x] **`bialet init`** — `bialet init [dir]` writes `index.wren` and a
+      passing `_tests/index.wren`, creating the directory chain. The same
+      command gives `check` and `-T` a starting point; a directory that already
+      has either file is refused, and no `_db.sqlite3` is created.
 - [ ] **Admin dashboard** — External lib UI for browsing the database and
       viewing logs
 - [ ] **Data filtering lib** — External lib for query sanitization and type-safe

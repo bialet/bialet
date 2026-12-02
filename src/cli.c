@@ -357,6 +357,10 @@ static void handle_positional(const char* arg, struct BialetConfig* config,
     opts->check_tree = 1;
     return;
   }
+  if(strcmp(arg, "init") == 0) {
+    opts->init_scaffold = 1;
+    return;
+  }
   if(!*root_set) {
     config->root_dir = (char*)arg;
     opts->root_explicit = 1;
