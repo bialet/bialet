@@ -118,19 +118,41 @@ The worker therefore pays both costs **between** requests. After a response is
 written it frees the spent VM and pre-boots one fresh, request-free VM for the
 next request (`bialet_vm_after_response()`); the request that follows starts
 with the framework already loaded. The CPU per request is unchanged, and
-throughput is unchanged — what changes is what the client waits for:
+throughput is unchanged — what changes is what the client waits for. Measured
+on both platforms, `hello` endpoint, warm client:
 
-| 5 ms between requests | median | p95    |
-| --------------------- | ------ | ------ |
-| without pre-booting   | 2.51 ms | 3.25 ms |
-| with pre-booting      | 0.58 ms | 0.80 ms |
+| Platform                            | 5 ms between requests | Back-to-back |
+| ----------------------------------- | --------------------- | ------------ |
+| Linux (Ubuntu 24.04, 4 vCPU) before | 1.9 ms                | 0.55 ms      |
+| Linux (Ubuntu 24.04, 4 vCPU) after  | 0.27 ms               | 0.39 ms      |
+| macOS arm64 before                  | 2.51 ms               | 0.77 ms      |
+| macOS arm64 after                   | 0.58 ms               | 0.64 ms      |
 
 The gap is wider than the 0.79 ms above because a VM booted right after a
 response runs against memory the previous VM just warmed; a boot that happens
-after a few idle milliseconds has to fault those pages back in. Back-to-back
-requests (the throughput table's 4-client shape) improve only marginally,
-0.77 ms → 0.64 ms, because then the boot lands in the gap between two
-requests and the client is already waiting. RSS is unchanged (~7.8 MB).
+after a few idle milliseconds has to fault those pages back in. Linux returns
+the freed pages too, so the effect is there and even larger in relative terms;
+macOS simply costs more per page.
+
+The rest of the endpoint table moves with the same ~0.17–0.2 ms that leaves the
+critical path. `perf_bench.py`, sequential client, Linux 4 vCPU:
+
+| Endpoint   | before  | after   |
+| ---------- | ------- | ------- |
+| `hello`    | 0.70 ms | 0.53 ms |
+| `markdown` | 0.78 ms | 0.63 ms |
+| `escape`   | 0.80 ms | 0.64 ms |
+| `post`     | 0.74 ms | 0.60 ms |
+| `upload`   | 0.74 ms | 0.59 ms |
+| `json`     | 1.27 ms | 1.13 ms |
+| `rows`     | 2.48 ms | 2.32 ms |
+| `render`   | 1.68 ms | 1.65 ms |
+| `static`   | 0.11 ms | 0.11 ms |
+
+Throughput under four concurrent clients is unchanged within noise (for example
+`hello` 1.83k → 1.87k req/s, `json` 805 → 843 req/s), which is the honest
+expectation: the work moved, it did not shrink. RSS is unchanged (~7.8 MB on
+macOS).
 
 The remaining 0.45 ms of boot cannot be removed without changing the isolation
 model: the framework has to exist in the VM before the handler runs. Reusing a

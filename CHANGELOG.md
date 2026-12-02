@@ -12,9 +12,10 @@ Releases 1.2.6–1.2.13 were tagged and published on the
   VM. After each response the worker frees the spent VM and pre-boots one
   fresh, request-free VM for the next request, so ~0.75 ms of framework boot
   and ~0.3 ms of teardown happen while the client is not waiting. With a few
-  milliseconds between requests, median latency drops from ~2.5 ms to ~0.6 ms
-  on the benchmark machine; throughput and RSS are unchanged. The measured
-  breakdown is in [Performance](docs/performance.md#where-a-dynamic-request-spends-its-time).
+  milliseconds between requests, median latency drops from 1.9 ms to 0.27 ms on
+  the Linux benchmark and from 2.5 ms to 0.6 ms on macOS; throughput and RSS are
+  unchanged. The measured breakdown and both platforms are in
+  [Performance](docs/performance.md#where-a-dynamic-request-spends-its-time).
 - `Util.sha256` uses OpenSSL's hardware-accelerated `SHA256()` when the build
   has it (~8x faster on bulk input: 5.0 ms → 0.63 ms for 1 MB on an Apple M3).
   The portable FIPS 180-4 loop stays as the fallback for builds without
