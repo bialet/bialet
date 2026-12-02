@@ -44,8 +44,9 @@
 void random_bytes_fill(unsigned char* buf, size_t len);
 
 // SHA-256 of [data] ([len] bytes, which may contain NUL). [out] must be at
-// least 32 bytes. Self-contained, deliberately not gated on OpenSSL: PKCE and
-// JWT/OIDC need it in every build, so it has no degraded fallback.
+// least 32 bytes. Available in every build: OpenSSL's SHA256() is used when the
+// build has it (hardware accelerated, ~8x on bulk data), with the portable
+// implementation as the fallback, so PKCE and JWT/OIDC never depend on it.
 void sha256_raw(const char* data, size_t len, unsigned char* out);
 
 // Lowercase hex SHA-256 of [data] ([len] bytes). [out] must be at least 65

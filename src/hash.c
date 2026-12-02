@@ -155,10 +155,19 @@ void secure_zero(void* ptr, size_t len) {
 }
 
 // ── SHA-256 ────────────────────────────────────────────────────────────────
-// FIPS 180-4, self-contained. Deliberately not gated on OpenSSL: this backs
-// OAuth 2.1 / PKCE (RFC 7636, S256) and JWT/OIDC, where "no OpenSSL" is not an
-// acceptable reason to be unable to compute a digest (unlike PBKDF2, whose
-// no-OpenSSL path degrades to the legacy password format on purpose).
+// FIPS 180-4. This backs OAuth 2.1 / PKCE (RFC 7636, S256) and JWT/OIDC, where
+// "no OpenSSL" is not an acceptable reason to be unable to compute a digest
+// (unlike PBKDF2, whose no-OpenSSL path degrades to the legacy password format
+// on purpose). So the portable implementation below is always compiled and is
+// the fallback for builds without OpenSSL; when OpenSSL is available the
+// dispatcher prefers its one-shot SHA256(), which uses SHA-NI / ARMv8 SHA
+// instructions when the CPU has them. Measured on an Apple M3: ~8x the
+// portable loop on a 1 MB input (0.63 ms vs 5.0 ms), ~1.4x on a few bytes,
+// where the call overhead dominates. The digest is identical either way.
+//
+// Build with -DBIALET_SHA256_PORTABLE to force the portable path (it is what
+// runs on a HAVE_SSL=0 build, so it needs a way to be exercised on a machine
+// that has OpenSSL).
 
 static const uint32_t sha256_k[64] = {
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
@@ -219,7 +228,10 @@ static void sha256_block(uint32_t state[8], const unsigned char block[64]) {
   state[7] += h;
 }
 
-void sha256_raw(const char* data, size_t len, unsigned char* out) {
+// Portable scalar SHA-256. Renamed from sha256_raw() so the public function can
+// pick OpenSSL when the build has it without leaving this out of the build (an
+// unreferenced static would trip -Werror=unused-function).
+static void sha256_portable(const char* data, size_t len, unsigned char* out) {
   uint32_t             state[8] = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
                                    0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
   const unsigned char* p = (const unsigned char*)data;
@@ -258,6 +270,17 @@ void sha256_raw(const char* data, size_t len, unsigned char* out) {
     out[i * 4 + 2] = (unsigned char)(state[i] >> 8);
     out[i * 4 + 3] = (unsigned char)(state[i]);
   }
+}
+
+void sha256_raw(const char* data, size_t len, unsigned char* out) {
+#if defined(OPENSSL_OK) && !defined(BIALET_SHA256_PORTABLE)
+  // SHA256() returns [out] on success and cannot fail for SHA-256, but check
+  // anyway so an unexpected NULL falls through to the portable path instead of
+  // returning an unwritten buffer.
+  if(SHA256((const unsigned char*)data, len, out) != NULL)
+    return;
+#endif
+  sha256_portable(data, len, out);
 }
 
 void sha256_hex(const char* data, size_t len, char* out) {

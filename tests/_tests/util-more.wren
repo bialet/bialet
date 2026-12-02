@@ -24,3 +24,12 @@ Test.assert(Util.verify("ab\0cd", nulHash), "hash covers bytes after NUL")
 Test.assert(!Util.verify("ab", nulHash), "hash does not accept the NUL prefix")
 Test.assert(!Util.verify("ab\0cd", Util.hash("ab")), "verify rejects a longer credential")
 Test.assert(!Util.verify("", Util.hash("\0abc")), "NUL-leading credential is not empty")
+
+// A null credential must not silently become the four characters "null": an
+// empty form field used to hash "null" and Util.verify(null, ...) matched it.
+var nullHash = Fiber.new { Util.hash(null) }
+nullHash.try()
+Test.assert(nullHash.error != null, "hash(null) aborts")
+Test.assert(!Util.verify(null, Util.hash("null")), "verify(null) rejects the string null")
+Test.assert(!Util.verify("password", null), "verify with a null hash fails")
+Test.assert(!Util.verify(null, null), "verify with two nulls fails")

@@ -626,8 +626,21 @@ var BASE64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz01234567
 class Util {
 
   static randomString(length) { randomString_(toNum(length)) }
-  static hash(password) { hash_("%( password )") }
-  static verify(password, hash) { verify_("%( password )", "%( hash )") }
+  // A null password used to interpolate to the four characters "null" and get
+  // hashed: an empty form field silently became a credential, and
+  // Util.verify(null, Util.hash(null)) returned true. Fail at the source
+  // instead of storing a hash for something no user can type.
+  static hash(password) {
+    if (password == null) Fiber.abort("Util.hash: password cannot be null")
+    return hash_("%( password )")
+  }
+  // Null means "no password supplied" (Request.post returns null for a missing
+  // field), which is a failed login, not a crash: returning false here keeps
+  // `if (Util.verify(Request.post("password"), row["password"]))` a 401.
+  static verify(password, hash) {
+    if (password == null || hash == null) return false
+    return verify_("%( password )", "%( hash )")
+  }
 
   // AES-256-GCM. The result is a self-describing envelope you can store as
   // text; decrypt returns null when the value was modified or the secret is

@@ -22,7 +22,7 @@ Three rules cover most real-world damage:
 | HttpOnly + SameSite cookies | `Cookie.set` defaults | `Secure` added automatically behind TLS |
 | Private file blocking | Server | `_` and `.` prefixed files return 403 |
 | Loopback-only health | Server | `/_health` answers only to a `127.0.0.0/8` peer with a loopback `Host` |
-| Salted password hashes | `Util.hash` / `Util.verify` | Never store plaintext |
+| PBKDF2 password hashes | `Util.hash` / `Util.verify` | 600,000 iterations, per-password salt; never store plaintext |
 | Constant-time compare | `Util.secureEquals` | Used by `csrfOk`, available to you |
 
 ## Cross-Site Scripting (XSS)
@@ -254,18 +254,131 @@ Cookie names and values are validated (`Util.cookieToken`,
 Use `Util.hash` and `Util.verify` instead of rolling your own:
 
 ```wren
-var stored = Util.hash(password)          // store this in the database
+var stored = Util.hash(password)           // store this in the database
 var ok     = Util.verify(password, stored) // true if the password matches
 ```
 
-`hash` produces a salted SHA-256 digest in `hash$salt` format. The salt is
-random per password, so identical passwords produce different stored values,
-and the stored format is all you need to keep — `verify` parses it back out.
+`hash` returns a self-describing string:
 
-Be honest about the limits: this is salted SHA-256, a fast hash. It is fine
-for internal tools and low-stakes apps. For user-facing accounts that face
-real attackers, consider a deliberately slow KDF (bcrypt, scrypt, argon2)
-implemented at the app or proxy layer.
+```text
+pbkdf2$600000$<32 hex salt>$<64 hex hash>
+```
+
+That is PBKDF2-HMAC-SHA256 with 600,000 iterations and a fresh 16-byte random
+salt per password, the OWASP 2023 floor for that construction. The salt makes
+identical passwords store different values, and the iteration count travels
+inside the value, so it can be raised later without invalidating rows already
+written. `verify` parses the three fields back out; store the whole string and
+nothing else.
+
+### What 600,000 iterations cost
+
+Measured with `make` (clang, `-O2`) on an Apple M3: **about 100 ms per `hash`
+and per `verify`**. That is the point. An attacker who steals `_db.sqlite3` pays
+the same ~100 ms per guess, so an offline dictionary attack against a decent
+password stops being cheap. `verify` reads the iteration count from the stored
+value, so raising or lowering it needs no migration.
+
+Two consequences you have to design around:
+
+- **Only login and registration pay it.** A worker serves one request at a time,
+  so those 100 ms are 100 ms in which nobody else is served. Hashing 50 users in
+  a loop is a 5-second stall, not a 5-second startup; seed users once, not on
+  every request.
+- **An unthrottled login endpoint is a CPU-exhaustion vector.** Every POST burns
+  ~100 ms whether or not the account exists. Throttle it ([below](#login-throttling)).
+
+> ⚠️ Pitfall: do not lower the iteration count because login *feels* slow. Fewer
+> attempts is the fix; a cheaper hash is not. A hash that takes an attacker a
+> second to crack is not protecting anything.
+
+`Util.hash(null)` aborts — an absent form field must not silently become the
+four-character password `"null"`. `Util.verify(null, anyHash)` returns `false`
+instead of aborting, because `Request.post` returns `null` for a missing field
+and a failed login is a 401, not a 500.
+
+A build without OpenSSL cannot do PBKDF2: `hash` falls back to the legacy salted
+DJB2 format, and `verify` still accepts the older `hash$salt` and
+`<sha256>/<salt>` shapes so a database can move between builds. Do not run a
+build without OpenSSL for anything a stranger can log into.
+
+### Login Throttling
+
+The ~100 ms per attempt is unavoidable, so cap the number of attempts. Count
+them in the database, not in a module variable: several workers share one SQLite
+file, and an in-memory counter gives an attacker one budget per worker and forgets
+everything on reload.
+
+```wren
+// _migration.wren
+Db.migrate("login attempts", `
+  CREATE TABLE IF NOT EXISTS login_attempts (
+    key TEXT NOT NULL,
+    at  INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS login_attempts_at ON login_attempts (at)
+`)
+```
+
+```wren
+class LoginAttempts {
+  static window_ { 15 * 60 }  // seconds a failure is remembered
+  static max_ { 5 }           // failures allowed per key and window
+
+  // Key on the account *and* the client: one noisy client cannot lock out
+  // everybody, and one account cannot be hammered from many clients. Behind a
+  // proxy, X-Forwarded-For is only trustworthy if the proxy overwrites it.
+  static key(email) {
+    var ip = Request.header("x-forwarded-for", "unknown").split(",")[0].trim()
+    return "%(email.lower)|%(ip)"
+  }
+
+  static allowed(key) {
+    var row = `SELECT COUNT(*) AS n FROM login_attempts
+               WHERE key = ? AND at > ?`.first(key, Date.now.unix - window_)
+    return Util.toNum(row["n"]) < max_
+  }
+
+  static fail(key) {
+    `INSERT INTO login_attempts (key, at) VALUES (?, ?)`.query([key, Date.now.unix])
+    `DELETE FROM login_attempts WHERE at < ?`.query([Date.now.unix - 86400])
+  }
+
+  static clear(key) {
+    `DELETE FROM login_attempts WHERE key = ?`.query([key])
+  }
+}
+```
+
+Check the budget **before** the expensive `Util.verify`, and clear it on success:
+
+```wren
+if (Request.isPost) {
+  var email = (Request.post("email") || "").lower
+  var key = LoginAttempts.key(email)
+  if (!LoginAttempts.allowed(key)) {
+    return Response.end(429, "Too many attempts", "Try again in a few minutes.")
+  }
+  var password = Request.post("password") || ""
+  var user = `SELECT * FROM users WHERE email = ?`.first(email)
+  if (user && Util.verify(password, user["password"])) {
+    LoginAttempts.clear(key)
+    Session.rotate()
+    // ... authenticated work
+    return Response.redirect("/dashboard")
+  }
+  LoginAttempts.fail(key)
+  error = "Invalid email or password."
+}
+```
+
+- The over-budget path answers `429` without touching the KDF, so a flood costs
+  one indexed `SELECT` per request instead of 100 ms.
+- Because the key includes the client, exhausting the budget locks that client
+  out, not the account globally. Users behind one NAT share a budget; raise
+  `max_` if that matters more than the tighter bound.
+- The expired-row `DELETE` runs on each failure — rare by construction — and
+  uses the `at` index, so the table stays small without a cron job.
 
 ## Secure Configuration & Deployment
 
@@ -535,7 +648,8 @@ See the resource limits table in [Deployment](deployment.md) for defaults.
 4. Put `{{ session.csrf }}` in every state-changing form and check
    `session.csrfOk` on POST.
 5. Guard `Request.post(...)` with `|| ""` before string operations.
-6. Store passwords with `Util.hash` / `Util.verify`, never plaintext.
+6. Store passwords with `Util.hash` / `Util.verify`, never plaintext, and
+   throttle login attempts so each one cannot burn ~100 ms of CPU freely.
 7. Run behind a reverse proxy with TLS; bind Bialet to `127.0.0.1`.
 8. Cap the request body and set a total read deadline at the proxy; buffer
    the full body before forwarding.

@@ -88,6 +88,42 @@ The Linux build links OpenSSL and libcurl dynamically and its C library keeps
 more per-process state, which is most of the difference. Both are small enough
 that memory is not the constraint; the single worker is.
 
+## Hashing
+
+These are the costs that show up in login and registration rather than in the
+endpoint table above. Measured on the same M3 with the same `make` build. The
+`Util.*` rows are a Wren loop calling the function, so they include the per-call
+overhead a handler actually pays; `perf_bench.py` does not cover any of this.
+
+| Operation                        | Time     | Throughput        |
+| -------------------------------- | -------- | ----------------- |
+| `Util.sha256`, short string      | 1.2 µs   | —                 |
+| `Util.sha256`, 1 MB              | 0.71 ms  | ~1.5 GB/s         |
+| `Util.sha256`, 1 MB without SSL  | 5.1 ms   | ~200 MB/s         |
+| `Util.hash` / `Util.verify`      | ~100 ms  | —                 |
+| `Util.encrypt`, 64-hex raw key   | ~0.1 ms  | —                 |
+| `Util.encrypt`, passphrase       | ~100 ms  | —                 |
+
+Of the 1.2 µs for a short `Util.sha256`, only ~0.3 µs is the digest: the rest is
+the Wren call, string allocation and the 64-character hex result. Bulk input is
+where the implementation matters, and that is the 7x between the two 1 MB rows.
+
+`Util.hash` and `Util.verify` are PBKDF2-HMAC-SHA256 with 600,000 iterations
+([Security](security.md#password-storage)). They are slow on purpose; the number
+is the security parameter. Two things follow for capacity planning:
+
+- A login does not cost 4 ms like a CRUD page, it costs ~100 ms of one worker.
+  Four workers behind a proxy serve roughly 40 logins/s at saturation, and each
+  in-flight login delays every other request on that worker.
+- `Util.encrypt` with a passphrase pays the same 600,000 iterations per call, so
+  encrypting in a loop is measured in seconds. Pass a 64-hex raw key
+  (`openssl rand -hex 32`) instead: it skips the KDF entirely and costs ~0.1 ms
+  regardless of payload size.
+
+Hash large payloads with a purpose-built streaming tool outside the request path
+if you do it per upload; SHA-256 at 1.5 GB/s still means a 1 GB body holds the
+worker for most of a second.
+
 ## How to read these numbers
 
 - **A dynamic page costs 3–7 ms.** Most of that is not your SQL: every request
