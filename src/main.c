@@ -291,15 +291,24 @@ static void trigger_reload_files(const char* filepath) {
     install_cron();
     return;
   }
+  // Migrations are idempotent and must never be debounced either. migrate()
+  // records the migrations it has already applied, so running it again only
+  // re-checks the files and re-runs the pending ones. Inside the debounce
+  // window a _migration.wren/_app/migration.wren save was silently dropped and
+  // the migration never ran without a restart. The Windows path
+  // (run_pending_reloads) already calls migrate() directly for the same reason.
+  if(filepath != NULL && (!strcmp(filepath, "_migration" BIALET_EXTENSION) ||
+                          !strcmp(filepath, "_app/migration" BIALET_EXTENSION))) {
+    last_reload = time(NULL);
+    migrate();
+    return;
+  }
   time_t current_time = time(NULL);
   if(current_time - last_reload > WAIT_FOR_RELOAD) {
     last_reload = current_time;
     if(filepath == NULL) {
       migrate();
       install_cron();
-    } else if(!strcmp(filepath, "_migration" BIALET_EXTENSION) ||
-              !strcmp(filepath, "_app/migration" BIALET_EXTENSION)) {
-      migrate();
     }
   }
 }

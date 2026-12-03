@@ -526,8 +526,21 @@ class Session {
       _id = current
       __values = {}
     }
-    __values[key] = value
-    `REPLACE INTO BIALET_SESSION (id, key, val, updatedAt) VALUES (?, ?, ?, CURRENT_TIMESTAMP)`.query(_id, key, "%(value)")
+    // The value is stored as text, and "%(value)" is the wrong tool for that:
+    // interpolation drops Bool false and renders null as "", so
+    // set("admin", user["admin"] == 1) stored "" for false and the next request
+    // read that empty string back as truthy. Bind the value itself instead, so
+    // null becomes SQL NULL (read back as null) and only strings ever reach the
+    // table. A Bool is refused rather than guessed at: "" / "false" / "0" all
+    // look falsy to different readers, so the caller picks "1" or "0" and the
+    // one rule lives in the app.
+    var stored = null
+    if (value != null) {
+      if (value is Bool) Fiber.abort("Session.set stores text; use \"1\"/\"0\" for a flag")
+      stored = value.toString
+    }
+    __values[key] = stored
+    `REPLACE INTO BIALET_SESSION (id, key, val, updatedAt) VALUES (?, ?, ?, CURRENT_TIMESTAMP)`.query(_id, key, stored)
     // Amortize the sweep: an unauthenticated flood can add one row per request,
     // and a count+evict on every write would itself be work for that flood.
     // The trigger cannot live in a class variable here - that state is per-VM
@@ -1337,7 +1350,18 @@ class Http {
       // Collapse case variants of a field name onto one entry (last wins), so
       // the wire block never carries two lines the server could interpret
       // differently from this map.
-      for (h in given) Util.setHeader_(headers, h.key, h.value)
+      for (h in given) {
+        var name = Util.headerName(h.key)
+        // The transport writes the request framing and routing headers itself
+        // (Host, Content-Length, Connection). A caller copy gives one message
+        // two framings or two Hosts: an upstream may read the body as the start
+        // of a second request. The inbound Response.header refuses the same
+        // class for the same reason, so fail closed here too.
+        if (Http.ownedHeaders_.contains(name.lower)) {
+          Fiber.abort("Http header %(name) is set by the transport")
+        }
+        Util.setHeader_(headers, name, h.value)
+      }
     }
     // Per-call options live in locals, not on the instance: an Http object
     // reused for another destination must not inherit the previous call's
@@ -1463,6 +1487,15 @@ class Http {
   // or per call with the stripHeaders option: the list is per-request state.
   static stripHeaders { __stripHeaders ? __stripHeaders : [] }
   static stripHeaders=(names) { __stripHeaders = Http.normalizeStrip_(names) }
+
+  // Header names the transport writes itself. A caller-supplied one is refused
+  // by Http.call: two Content-Lengths, a Transfer-Encoding beside a
+  // Content-Length, or a second Host let the upstream resolve the message
+  // differently from this client.
+  static ownedHeaders_ {
+    return ["host", "content-length", "transfer-encoding", "connection",
+            "keep-alive", "upgrade", "te", "trailer", "proxy-connection"]
+  }
 
   static normalizeStrip_(names) {
     var list = []

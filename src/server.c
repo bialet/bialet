@@ -79,9 +79,12 @@ typedef int bialet_socket_t;
 // the call returning progress, and with one worker that parks every other
 // client for as long as it likes. The budget is a base plus the time the body
 // takes at BIALET_WRITE_MIN_BYTES_PER_SEC, so an honest slow client still gets
-// a large file while the hold any one connection can impose stays bounded.
+// a large file. The hold any one connection can impose is capped by
+// BIALET_WRITE_MAX_DEADLINE_MS: without the ceiling a slow reader of a large
+// file would keep the only worker busy for minutes.
 #define BIALET_WRITE_BASE_DEADLINE_MS (30000)
 #define BIALET_WRITE_MIN_BYTES_PER_SEC (64 * 1024)
+#define BIALET_WRITE_MAX_DEADLINE_MS (15000)
 
 static long long monotonic_ms(void);
 
@@ -507,8 +510,11 @@ static int send_head_and_body(bialet_socket_t fd, const char* head, size_t head_
   if(body_sent != NULL)
     *body_sent = 0;
   size_t    total = head_len + body_len;
-  long long deadline = monotonic_ms() + BIALET_WRITE_BASE_DEADLINE_MS +
-                       (long long)(total / BIALET_WRITE_MIN_BYTES_PER_SEC) * 1000;
+  long long budget = BIALET_WRITE_BASE_DEADLINE_MS +
+                     (long long)(total / BIALET_WRITE_MIN_BYTES_PER_SEC) * 1000;
+  if(budget > BIALET_WRITE_MAX_DEADLINE_MS)
+    budget = BIALET_WRITE_MAX_DEADLINE_MS;
+  long long deadline = monotonic_ms() + budget;
 
   while(sent < total) {
     if(monotonic_ms() >= deadline)
@@ -1463,12 +1469,17 @@ static int open_fd_within_root_path(const char* path) {
   if(root_dir_fd >= 0 && bialet_config.full_root_dir != NULL) {
     size_t root_len = strlen(bialet_config.full_root_dir);
     // Strictly below the root: everything this server serves is built that
-    // way (custom_error() passes a resolve_within_root() result). Anything
-    // else keeps the previous absolute-path walk, so no caller changes
-    // behaviour because of this cache.
+    // way (custom_error() passes a resolve_within_root() result). A path that
+    // is not under the configured root is a bug or an escape attempt, so fail
+    // closed instead of walking it from "/" -- this is the only caller-facing
+    // gate for the static path. Without a root there is nothing to enforce, so
+    // the previous absolute-path walk is kept for that case. root_len == 1 is
+    // the filesystem root, where every absolute path is beneath it and the
+    // prefix itself already ends in '/'.
     if(strncmp(path, bialet_config.full_root_dir, root_len) == 0 &&
-       path[root_len] == '/')
+       (path[root_len] == '/' || root_len == 1))
       return open_fd_beneath_root(path + root_len);
+    return -1;
   }
   return open_fd_no_follow(path);
 }
@@ -1985,7 +1996,12 @@ void handle_client(bialet_socket_t client_socket) {
   // resolved the same path twice, once with realpath() and again with the
   // no-follow walk, at roughly one syscall per path component each time.
   size_t root_len = strlen(bialet_config.full_root_dir);
-  size_t uri_len = strlen(hm->uri.str);
+  // Only the path component is copied into `path`; the query string is request
+  // data and no file probe below may see it. Truncating the *combined*
+  // root+URI string later (as this did) also cut a served root whose absolute
+  // path contains '?', making every request resolve to a prefix outside the app
+  // root. Compute the path length here instead.
+  size_t uri_len = strcspn(hm->uri.str, "?");
   // Reject an over-long URI instead of truncating it into `path`. The truncated
   // path could name a different file than the request (and root_len, computed
   // from the true root, would point past the buffer when the root itself is
@@ -2006,7 +2022,8 @@ void handle_client(bialet_socket_t client_socket) {
   // cannot relate the checked lengths to the %s%s format and rejects the
   // (correct) snprintf with -Werror=format-truncation.
   memcpy(path, bialet_config.full_root_dir, root_len);
-  memcpy(path + root_len, hm->uri.str, uri_len + 1);
+  memcpy(path + root_len, hm->uri.str, uri_len);
+  path[root_len + uri_len] = '\0';
   // Defense in depth: whatever the probes below do to `path`, it must stay the
   // root itself or a path below it. Cheap (no syscalls) and independent of the
   // component walk, so a future route-probe change cannot escape the root the
@@ -2031,12 +2048,6 @@ void handle_client(bialet_socket_t client_socket) {
         free(full_request);
       return;
     }
-  }
-
-  // Remove query parameters if present
-  char* query_start = strchr(path, '?');
-  if(query_start) {
-    *query_start = '\0'; // Truncate at '?'
   }
 
   // Check for directory traversal patterns in the URI before processing

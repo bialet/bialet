@@ -4038,6 +4038,92 @@ else
   skip_test "Ephemeral port in banner    " "requires local binary access"
 fi
 
+# A served root whose absolute path contains '?' must not have the query
+# truncation applied to the combined root+URI string: that used to cut the path
+# at the root's own '?' and resolve every request to the root's prefix, outside
+# the app (blocked as 403 after the fact). The prefix directory holds a
+# different index.wren, so the old code cannot accidentally answer INSIDE.
+if [[ "$TARGET_EXEC" != "-" && "$IS_WINE" == 0 ]]; then
+  qroot_line=$LINENO
+  _test_start_ms=$(now_ms)
+  qroot_parent=$(mktemp -d)
+  qroot_dir="$qroot_parent/app?root"
+  mkdir -p "$qroot_dir"
+  printf 'return "INSIDE"\n' > "$qroot_dir/index.wren"
+  # The prefix is what the old code resolved to: write OUTSIDE there.
+  qroot_prefix="${qroot_dir%%\?*}"
+  mkdir -p "$qroot_prefix"
+  printf 'return "OUTSIDE"\n' > "$qroot_prefix/index.wren"
+  qroot_port=$((PORT + 98))
+  require_free_port "$HOST" "$qroot_port" "question-mark root server"
+  "$TARGET_EXEC" -q -h "$HOST" -p "$qroot_port" "$qroot_dir" \
+    > /dev/null 2>&1 &
+  disown
+  wait_port "$HOST" "$qroot_port" 10
+  qroot_code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 \
+    "http://$HOST:$qroot_port/")
+  qroot_body=$(curl -s --max-time 5 "http://$HOST:$qroot_port/")
+  stop_matching_servers "$TARGET_EXEC -q -h $HOST -p $qroot_port"
+  qroot_deadline=$(( $(now_ms) + 5000 ))
+  while check_port "$HOST" "$qroot_port" 0.2; do
+    [[ $(now_ms) -lt $qroot_deadline ]] || break
+    sleep 0.1
+  done
+  rm -rf "$qroot_parent"
+  if [[ "$qroot_code" == "200" && "$qroot_body" == "INSIDE" ]]; then
+    report_result "Root path with '?' stays in root" "$qroot_line" 0
+  else
+    report_result "Root path with '?' stays in root" "$qroot_line" 1 \
+      "Expected 200 INSIDE from the app root. Got $qroot_code '${qroot_body:0:40}'"
+  fi
+else
+  skip_test "Root path with '?' stays in root" \
+    "requires local binary access and a POSIX file system"
+fi
+
+# /_livereload is exempt from the access log only when live reload is on. With
+# it off the URI is an ordinary 403, and hiding it would drop the only record
+# of someone probing for the endpoint.
+if [[ "$TARGET_EXEC" != "-" ]]; then
+  lrlog_line=$LINENO
+  _test_start_ms=$(now_ms)
+  lrlog_root=$(mktemp -d)
+  lrlog_file=$(mktemp /tmp/bialet-lrlog.XXXXXX)
+  printf 'return "lrlog"\n' > "$lrlog_root/index.wren"
+  lrlog_port=$((PORT + 99))
+  require_free_port "$HOST" "$lrlog_port" "live reload access log server"
+  "$TARGET_EXEC" -q -h "$HOST" -p "$lrlog_port" -l "$lrlog_file" \
+    "$lrlog_root" > /dev/null 2>&1 &
+  disown
+  wait_port "$HOST" "$lrlog_port" 10
+  lrlog_poll_code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 \
+    "http://$HOST:$lrlog_port/_livereload")
+  lrlog_miss_code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 \
+    "http://$HOST:$lrlog_port/_nothere")
+  # The access line is emitted after the response, so poll briefly rather than
+  # racing the writer.
+  lrlog_deadline=$(( $(now_ms) + 5000 ))
+  while ! { grep -Fq "Request GET /_nothere status=403" "$lrlog_file" &&
+            grep -Fq "Request GET /_livereload status=403" "$lrlog_file"; }; do
+    [[ $(now_ms) -lt $lrlog_deadline ]] || break
+    sleep 0.1
+  done
+  lrlog_miss_logged=$(grep -Fc "Request GET /_nothere status=403" "$lrlog_file")
+  lrlog_poll_logged=$(grep -Fc "Request GET /_livereload" "$lrlog_file")
+  stop_matching_servers \
+    "$TARGET_EXEC -q -h $HOST -p $lrlog_port -l $lrlog_file"
+  rm -rf "$lrlog_root" "$lrlog_file"
+  if [[ "$lrlog_poll_code" == "403" && "$lrlog_miss_code" == "403" &&
+        "$lrlog_miss_logged" -ge 1 && "$lrlog_poll_logged" -ge 1 ]]; then
+    report_result "Live reload 403 is access-logged" "$lrlog_line" 0
+  else
+    report_result "Live reload 403 is access-logged" "$lrlog_line" 1 \
+      "Expected both 403 and both logged (the disabled endpoint is an ordinary 403). Got poll:$lrlog_poll_code miss:$lrlog_miss_code logged miss:$lrlog_miss_logged poll:$lrlog_poll_logged"
+  fi
+else
+  skip_test "Live reload 403 is access-logged" "requires local binary access"
+fi
+
 finish
 print_summary >&2
 

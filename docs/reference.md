@@ -520,6 +520,10 @@ Sets a value in the session.
 - `key`: The session key.
 - `value`: The value to store.
 
+Values are stored as text. `null` is stored as SQL NULL and reads back as
+`null` (never as `""`). A `Bool` aborts: store `"1"` or `"0"` for a flag
+instead, so `"false"`, `""` and `"0"` cannot disagree about what is falsy.
+
 ### csrf
 
 Returns the CSRF token for the current session as a hidden HTML input field.
@@ -1395,12 +1399,21 @@ import "random" for Random
 
 ### new()
 
-Creates a generator seeded from the system.
+Creates a generator seeded from the operating system CSPRNG: `/dev/urandom` on
+POSIX, `rand_s` on Windows. Two generators created in the same second differ.
+If that source cannot be read the constructor aborts; it does not fall back to
+the clock.
+
+Only the seed is cryptographic. WELL512a is a fast non-cryptographic generator
+whose output is predictable from observed values, so do not use `Random` for
+tokens, OTPs, password-reset codes, session identifiers or nonces. Use
+`Util.randomString` for those.
 
 ### new(seed)
 
 Creates a reproducible generator. `seed` is a `Num`, or a sequence of up to 16
-numbers. The same seed and calls produce the same values.
+numbers. The same seed and calls produce the same values. Deterministic on
+purpose, for tests and replays.
 
 ### float()
 

@@ -33,11 +33,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The build installs Sphinx and its dependencies from PyPI, and their
-  # transitive versions are not pinned, so any code that arrives that way runs
-  # here. This job therefore holds a read-only token; it hands the finished site
-  # to the deploy job as an artifact, and only the deploy job, which runs no
-  # third-party Python, can write to the repository.
+  # The build installs Sphinx and its dependencies from PyPI. Every direct and
+  # transitive requirement is pinned and hash-checked against
+  # docs/requirements.lock, but that code still runs here, so this job holds a
+  # read-only token; it hands the finished site to the deploy job as an
+  # artifact, and only the deploy job, which runs no third-party Python, can
+  # write to the repository.
   build:
     runs-on: ubuntu-22.04
     permissions:
@@ -55,10 +56,6 @@ jobs:
         with:
           python-version: '3.9'
 
-      - name: Upgrade pip
-        run: |
-          python3 -m pip install --upgrade pip
-
       - name: Get pip cache dir
         id: pip-cache
         run: echo "dir=$(pip cache dir)" >> $GITHUB_OUTPUT
@@ -67,12 +64,29 @@ jobs:
         uses: actions/cache@v6.1.0
         with:
           path: ${{ steps.pip-cache.outputs.dir }}
-          key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}
+          key: ${{ runner.os }}-pip-${{ hashFiles('docs/requirements.txt', 'docs/requirements.lock') }}
           restore-keys: |
             ${{ runner.os }}-pip-
 
+      - name: Check that the lockfile covers every direct pin
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+
+          direct = re.findall(
+              r"^\s*([A-Za-z0-9._-]+)==([^;\s#]+)",
+              pathlib.Path("docs/requirements.txt").read_text(),
+              re.MULTILINE,
+          )
+          lock = pathlib.Path("docs/requirements.lock").read_text()
+          missing = [f"{name}=={version}" for name, version in direct
+                     if f"{name.lower()}=={version}" not in lock]
+          if missing:
+              raise SystemExit(f"lockfile is missing direct pins: {missing}")
+          PY
+
       - name: Install dependencies
-        run: python3 -m pip install -r ./docs/requirements.txt
+        run: python3 -m pip install --require-hashes -r ./docs/requirements.lock
 
       - name: Patch Pygments
         run: cp docs/lexer.py $(pip3 show pygments | grep Location | awk -F " " '{print $2}')/pygments/lexers/wren.py

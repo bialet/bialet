@@ -1,3 +1,9 @@
+#if defined(_WIN32)
+// The MSVC CRT only declares rand_s() when this is defined before the first
+// <stdlib.h> include, which wren.h may pull in.
+#define _CRT_RAND_S
+#endif
+
 #include "wren_opt_random.h"
 
 #if WREN_OPT_RANDOM
@@ -5,9 +11,15 @@
 #include "wren.h"
 #include "wren_opt_random.wren.inc"
 #include "wren_vm.h"
-
 #include <string.h>
-#include <time.h>
+
+#if defined(_WIN32)
+#include <stdlib.h>
+#else
+#include <errno.h>
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 
 // Implements the well equidistributed long-period linear PRNG (WELL512a).
 //
@@ -39,12 +51,67 @@ static void randomAllocate(WrenVM* vm) {
   well->index = 0;
 }
 
+// Fills [out] with [len] bytes from the operating system CSPRNG. Returns 0 on
+// any failure; callers must not substitute a weaker source.
+//
+// POSIX reads /dev/urandom to completion (read() may return short, and EINTR
+// must be retried rather than treated as entropy exhaustion). Windows uses
+// rand_s, one unsigned int per output byte, since it is the CRT's documented
+// CSPRNG hook.
+static int secure_random_bytes(unsigned char* out, size_t len) {
+#if defined(_WIN32)
+  for(size_t i = 0; i < len; i++) {
+    unsigned int value;
+    if(rand_s(&value) != 0)
+      return 0;
+    out[i] = (unsigned char)(value & 0xff);
+  }
+  return 1;
+#else
+  int fd = open("/dev/urandom", O_RDONLY);
+  if(fd < 0)
+    return 0;
+  size_t filled = 0;
+  while(filled < len) {
+    ssize_t n = read(fd, out + filled, len - filled);
+    if(n < 0) {
+      if(errno == EINTR)
+        continue;
+      close(fd);
+      return 0;
+    }
+    if(n == 0) {
+      close(fd);
+      return 0;
+    }
+    filled += (size_t)n;
+  }
+  close(fd);
+  return 1;
+#endif
+}
+
+// Invariant: Random.new() is seeded only from secure_random_bytes(). The seed
+// used to be srand((uint32_t)time(NULL)) followed by 16 rand() calls, so every
+// generator created within the same second held the same state and anyone who
+// knew the clock could reproduce the stream. There is deliberately no fallback
+// to time()/rand(): a silent downgrade would restore that predictability, so a
+// failed entropy source surfaces as a catchable error instead. randomSeed1()
+// and randomSeed16() remain deterministic on purpose, for tests and replays.
 static void randomSeed0(WrenVM* vm) {
   Well512* well = (Well512*)wrenGetSlotForeign(vm, 0);
 
-  srand((uint32_t)time(NULL));
+  // 16 state words need exactly 64 bytes; copy little-endian so the state does
+  // not depend on the host's byte order.
+  unsigned char bytes[64];
+  if(!secure_random_bytes(bytes, sizeof(bytes))) {
+    vm->fiber->error = wrenStringFormat(vm, "Random: entropy source unavailable.");
+    return;
+  }
   for(int i = 0; i < 16; i++) {
-    well->state[i] = rand();
+    well->state[i] = (uint32_t)bytes[i * 4] | ((uint32_t)bytes[i * 4 + 1] << 8) |
+                     ((uint32_t)bytes[i * 4 + 2] << 16) |
+                     ((uint32_t)bytes[i * 4 + 3] << 24);
   }
 }
 

@@ -73,8 +73,11 @@ void livereload_init(int force_on) {
   }
 }
 
+// True for the live-reload poll. Only a real poll endpoint is exempt from the
+// access log: when live reload is off the URI is an ordinary 403 and hiding it
+// would drop the only record of someone probing for it.
 int livereload_is_poll(const char* uri) {
-  return uri != NULL && strcmp(uri, "/_livereload") == 0;
+  return enabled && uri != NULL && strcmp(uri, "/_livereload") == 0;
 }
 
 int livereload_try_handle(const char* uri, struct BialetResponse* response) {

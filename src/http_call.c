@@ -567,15 +567,194 @@ static int host_is_ip_literal(const char* host) {
   return 1;
 }
 
-/* Splits the raw response at the CRLFCRLF header terminator and copies each
- * half verbatim.
+/* True when [line] starts with [name] (ASCII case-insensitive) followed by
+ * ':' or the end of the line. */
+static int header_name_is(const char* line, size_t len, const char* name) {
+  size_t n = strlen(name);
+  if(len < n)
+    return 0;
+  for(size_t i = 0; i < n; i++) {
+    char a = line[i];
+    char b = name[i];
+    if(a >= 'A' && a <= 'Z')
+      a = (char)(a - 'A' + 'a');
+    if(b >= 'A' && b <= 'Z')
+      b = (char)(b - 'A' + 'a');
+    if(a != b)
+      return 0;
+  }
+  return len == n || line[n] == ':';
+}
+
+/* Value of an ASCII hexadecimal digit, or -1 when [c] is not one. */
+static int hex_digit_value(char c) {
+  if(c >= '0' && c <= '9')
+    return c - '0';
+  if(c >= 'a' && c <= 'f')
+    return c - 'a' + 10;
+  if(c >= 'A' && c <= 'F')
+    return c - 'A' + 10;
+  return -1;
+}
+
+/* 1 when a "transfer-encoding" header line carries the "chunked" token. The
+ * value is a comma-separated token list and a token may carry ';'-separated
+ * parameters, so "gzip, chunked" and "chunked;q=1" both count; a token that
+ * merely contains the word (e.g. "xchunked") does not. */
+static int transfer_encoding_is_chunked(const char* line, size_t len) {
+  size_t i = strlen("transfer-encoding:");
+  while(i < len) {
+    while(i < len && (line[i] == ' ' || line[i] == '\t' || line[i] == ','))
+      i++;
+    size_t start = i;
+    while(i < len && line[i] != ',' && line[i] != ';' && line[i] != ' ' &&
+          line[i] != '\t')
+      i++;
+    if(i - start == 7) {
+      size_t k = 0;
+      for(; k < 7; k++) {
+        char a = line[start + k];
+        if(a >= 'A' && a <= 'Z')
+          a = (char)(a - 'A' + 'a');
+        if(a != "chunked"[k])
+          break;
+      }
+      if(k == 7)
+        return 1;
+    }
+    while(i < len && line[i] != ',')
+      i++; /* skip this token's parameters up to the next token */
+    if(i < len)
+      i++; /* past the comma */
+  }
+  return 0;
+}
+
+/* 1 when the header block [0, head_end) names a chunked transfer encoding.
+ * [head_end] is the offset just past the CRLFCRLF terminator (or the end of
+ * the buffer when there is none); the trailing blank line yields an empty
+ * "line" and ends the scan. */
+static int header_block_is_chunked(const char* raw, size_t head_end) {
+  size_t line = 0;
+  while(line < head_end) {
+    size_t eol = line;
+    while(eol + 1 < head_end && !(raw[eol] == '\r' && raw[eol + 1] == '\n'))
+      eol++;
+    size_t len = eol - line;
+    if(header_name_is(raw + line, len, "transfer-encoding") &&
+       transfer_encoding_is_chunked(raw + line, len))
+      return 1;
+    line = eol + 2;
+  }
+  return 0;
+}
+
+/* Walks the chunked body that starts at [off].
+ *
+ * Returns 1 only when the terminating zero-length chunk was reached and every
+ * size line, chunk body and CRLF in between was well formed; 0 for an
+ * incomplete or malformed buffer. With [out] NULL it only validates, which is
+ * what response_complete needs on every recv; otherwise the de-framed payload
+ * is copied into a heap buffer (NUL-terminated, caller frees), bounded by
+ * MAX_HTTP_RESPONSE_SIZE and reported through [out_len]. Trailer fields after
+ * the last chunk are skipped, but their terminating empty line is required, as
+ * it is by the chunked grammar (and libcurl). Deciding completeness and
+ * decoding with the same walker keeps the two from disagreeing about what a
+ * complete body is. */
+static int walk_chunked(const char* raw, size_t len, size_t off, char** out,
+                        size_t* out_len) {
+  char*  body = NULL;
+  size_t cap = 0;
+  size_t used = 0;
+  size_t p = off;
+  for(;;) {
+    size_t size = 0;
+    int    digits = 0;
+    int    value = 0;
+    while(p < len && (value = hex_digit_value(raw[p])) >= 0) {
+      size = size * 16 + (size_t)value;
+      p++;
+      digits++;
+      if(size > MAX_HTTP_RESPONSE_SIZE)
+        goto fail; /* one chunk may not exceed the whole-response cap */
+    }
+    if(digits == 0)
+      goto fail; /* no chunk size */
+    while(p < len && raw[p] != '\r' && raw[p] != '\n')
+      p++; /* chunk extension */
+    if(len - p < 2 || raw[p] != '\r' || raw[p + 1] != '\n')
+      goto fail; /* the size line must end with CRLF */
+    p += 2;
+    if(size == 0) {
+      /* Last chunk. It is followed by a trailer section that must end with an
+       * empty line, so "0\r\n" alone is a truncated message: libcurl, the
+       * POSIX path, also waits for that final CRLF. */
+      for(;;) {
+        if(len - p < 2)
+          goto fail; /* terminator not received yet */
+        if(raw[p] == '\r' && raw[p + 1] == '\n') {
+          p += 2;
+          break;
+        }
+        while(p < len && raw[p] != '\r' && raw[p] != '\n')
+          p++; /* trailer field: skipped, the body is already complete */
+        if(len - p < 2 || raw[p] != '\r' || raw[p + 1] != '\n')
+          goto fail;
+        p += 2;
+      }
+      break;
+    }
+    if(len - p < size || used + size > MAX_HTTP_RESPONSE_SIZE)
+      goto fail; /* short or oversized chunk */
+    if(out != NULL) {
+      if(used + size + 1 > cap) {
+        size_t ncap = cap > 0 ? cap : 8192;
+        while(ncap < used + size + 1)
+          ncap *= 2;
+        if(ncap > MAX_HTTP_RESPONSE_SIZE + 1)
+          ncap = MAX_HTTP_RESPONSE_SIZE + 1;
+        char* grown = (char*)realloc(body, ncap);
+        if(grown == NULL)
+          goto fail;
+        body = grown;
+        cap = ncap;
+      }
+      memcpy(body + used, raw + p, size);
+    }
+    used += size;
+    p += size;
+    if(len - p < 2 || raw[p] != '\r' || raw[p + 1] != '\n')
+      goto fail; /* chunk data must be followed by CRLF */
+    p += 2;
+  }
+  if(out != NULL) {
+    if(body == NULL) {
+      body = (char*)malloc(1);
+      if(body == NULL)
+        goto fail;
+    }
+    body[used] = '\0';
+    *out = body;
+    *out_len = used;
+  }
+  return 1;
+fail:
+  free(body);
+  return 0;
+}
+
+/* Splits the raw response at the CRLFCRLF header terminator: the header block
+ * is copied verbatim and the body is either copied or de-framed when the
+ * response is chunked. Returns 1 on success, 0 when the body cannot be decoded
+ * (malformed chunked framing or an allocation failure), in which case [res] is
+ * left without a partial body and the caller must report an error.
  *
  * The old version ran strtok_r(fullResponse, "\n") over the whole buffer, which
  * collapsed consecutive newlines (so blank lines inside a body disappeared),
  * stopped at the first NUL, re-joined every line with a bare \n, and only
  * recognised a literal "HTTP/1.1 " status line. */
-static void parse_http_response(struct HttpResponse* res, const char* raw,
-                                size_t len) {
+static int parse_http_response(struct HttpResponse* res, const char* raw,
+                               size_t len) {
   /* Initialized so a malformed status line cannot leave it stale for the
    * caller (e.g. the remote-module loader, which gates on 2xx). */
   res->status = 0;
@@ -606,23 +785,35 @@ static void parse_http_response(struct HttpResponse* res, const char* raw,
     }
   }
 
-  char*  headers = (char*)malloc(hdr_len + 1);
-  size_t body_len = len - body_off;
-  char*  body = (char*)malloc(body_len + 1);
-  if(headers == NULL || body == NULL) {
-    free(headers);
+  /* A chunked body is framing, not content: copying it verbatim put the size
+   * lines in the body and returned a truncated transfer as success. */
+  char*  body = NULL;
+  size_t body_len = 0;
+  if(header_block_is_chunked(raw, body_off)) {
+    if(!walk_chunked(raw, len, body_off, &body, &body_len))
+      return 0; /* never publish a partial body */
+  } else {
+    body_len = len - body_off;
+    body = (char*)malloc(body_len + 1);
+    if(body == NULL)
+      return 0;
+    memcpy(body, raw + body_off, body_len);
+    body[body_len] = '\0';
+  }
+
+  char* headers = (char*)malloc(hdr_len + 1);
+  if(headers == NULL) {
     free(body);
-    return;
+    return 0;
   }
   memcpy(headers, raw, hdr_len);
   headers[hdr_len] = '\0';
-  memcpy(body, raw + body_off, body_len);
-  body[body_len] = '\0';
 
   free(res->headers);
   free(res->body);
   res->headers = headers;
   res->body = body;
+  return 1;
 }
 
 /* Base64-encodes [len] bytes of [data] into a heap buffer (caller frees).
@@ -728,6 +919,22 @@ static int has_header_named(const char* raw, const char* name) {
   return 0;
 }
 
+/* Headers this transport writes itself. A caller line naming one of them would
+ * either duplicate it (a second Host or Content-Length) or override the framing
+ * the client depends on (Transfer-Encoding, Connection), and two parsers may
+ * read the block differently, so the request is refused rather than sent. */
+static int framing_header_named(const char* raw) {
+  static const char* const owned[] = {
+      "host",       "content-length", "transfer-encoding",
+      "connection", "keep-alive",     "upgrade",
+      "te",         "trailer",        "proxy-connection"};
+  for(size_t i = 0; i < sizeof(owned) / sizeof(owned[0]); i++) {
+    if(has_header_named(raw, owned[i]))
+      return 1;
+  }
+  return 0;
+}
+
 static char* build_request(const struct ParsedUrl*   url,
                            const struct HttpRequest* request, size_t* out_len) {
   const char* method = request->method ? request->method : "GET";
@@ -740,6 +947,15 @@ static char* build_request(const struct ParsedUrl*   url,
   if(normalized == NULL)
     return NULL;
   raw_headers = normalized;
+
+  /* The transport owns Host, Connection and Content-Length (and every other
+   * hop-by-hop/framing header below), so a caller-supplied one is rejected
+   * before anything is emitted. The Wren layer rejects the same names; this is
+   * the defence-in-depth half. */
+  if(framing_header_named(raw_headers)) {
+    free(normalized);
+    return NULL;
+  }
 
   /* Basic auth is sent as "Authorization: Basic <base64(user:pass)>"; the
    * libcurl path handles this via CURLOPT_USERPWD, so it must be spelled out
@@ -964,28 +1180,10 @@ static int resolve_with_deadline(const char* host, const char* port, DWORD wait_
   return 0;
 }
 
-/* True when [line] starts with [name] (ASCII case-insensitive) followed by
- * ':' or the end of the line. */
-static int header_name_is(const char* line, size_t len, const char* name) {
-  size_t n = strlen(name);
-  if(len < n)
-    return 0;
-  for(size_t i = 0; i < n; i++) {
-    char a = line[i];
-    char b = name[i];
-    if(a >= 'A' && a <= 'Z')
-      a = (char)(a - 'A' + 'a');
-    if(b >= 'A' && b <= 'Z')
-      b = (char)(b - 'A' + 'a');
-    if(a != b)
-      return 0;
-  }
-  return len == n || line[n] == ':';
-}
-
 /* 1 when [raw] is a complete response: the CRLFCRLF terminator was seen and the
- * body is either Content-Length-sized or ended by the peer's clean close. A
- * truncated transfer must never be handed to parse_http_response as success. */
+ * body is chunked-terminated, Content-Length-sized, or ended by the peer's
+ * clean close. A truncated transfer must never be handed to parse_http_response
+ * as success. */
 static int response_complete(const char* raw, size_t len, int closed) {
   size_t head_end = 0;
   for(size_t i = 0; i + 3 < len; i++) {
@@ -997,6 +1195,23 @@ static int response_complete(const char* raw, size_t len, int closed) {
   }
   if(head_end == 0)
     return 0;
+
+  /* A chunked message is self-delimiting: it ends at the zero-length chunk,
+   * never at the peer's close. Without this branch a truncated chunked body
+   * only looked complete because the server eventually hung up. */
+  if(header_block_is_chunked(raw, head_end)) {
+    /* The trailer section ends with an empty line, so every chunked message
+     * ends in CRLFCRLF (the last-chunk CRLF plus the final one, or the last
+     * trailer line plus the final one). A buffer that does not is mid-chunk:
+     * reject it without walking. This runs on every recv, so the cheap check
+     * keeps a large body from being re-scanned on every read; the walker still
+     * validates every size line, chunk and CRLF, and requires the trailer
+     * terminator, so a closed truncated transfer can never pass. */
+    if(len - head_end < 4 || memcmp(raw + len - 4, "\r\n\r\n", 4) != 0)
+      return 0;
+    return walk_chunked(raw, len, head_end, NULL, NULL);
+  }
+
   long long declared = -1;
   size_t    line = 0;
   while(line < head_end) {
@@ -1366,8 +1581,14 @@ void http_call_perform(struct HttpRequest* request, struct HttpResponse* respons
   size_t req_len = 0;
   req = build_request(&url, request, &req_len);
   if(req == NULL) {
+    /* build_request refuses a caller header that names a framing header the
+     * transport owns (Host, Connection, Content-Length, ...); an allocation
+     * failure lands here too, but the header case is the actionable one. */
     response->error = HTTP_ERR_REQUEST;
-    response->error_message = string_safe_copy("Could not build request");
+    response->error_message = string_safe_copy(
+        "Request rejected: the caller set a transport-owned header (Host, "
+        "Connection, Content-Length, Transfer-Encoding, TE, Trailer, "
+        "Keep-Alive, Upgrade, Proxy-Connection)");
     goto done;
   }
 
@@ -1448,7 +1669,13 @@ void http_call_perform(struct HttpRequest* request, struct HttpResponse* respons
     response->error_message = string_safe_copy("Response timed out or incomplete");
     goto done;
   }
-  parse_http_response(response, raw, len);
+  if(!parse_http_response(response, raw, len)) {
+    response->error = HTTP_ERR_RECV;
+    response->error_message = string_safe_copy(
+        "Could not decode response body: malformed chunked framing or out of "
+        "memory");
+    goto done;
+  }
 
 done:
   free(raw);

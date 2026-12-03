@@ -103,3 +103,41 @@ var dayText = Fiber.new { base.addDays("1") }
 dayText.try()
 Test.assert(dayText.error != null && dayText.error.contains("whole number"), "addDays rejects text")
 
+// weekOfYear is ISO 8601 (the C library has no portable %V). A date the
+// platform's mktime() cannot represent used to send it into an unbounded
+// recursion over earlier years and overflow the stack: 1800-01-01 fails on
+// macOS. It must answer instead, 0 meaning "out of range for this platform"
+// (where the date is representable the ISO week is 1).
+var ancientWeek = Date.new("1800-01-01").weekOfYear
+Test.assert(ancientWeek == 0 || ancientWeek == 1, "weekOfYear on an unrepresentable year does not crash")
+Test.assert(Date.new("1800-01-01").format("#V") == "00" || Date.new("1800-01-01").format("#V") == "01", "format #V on an unrepresentable year stays two digits")
+Test.assert(Date.new("2024-06-05").weekOfYear == 23, "weekOfYear from a date string")
+Test.assert(Date.new("2022-01-01").weekOfYear == 52, "weekOfYear early in a year belongs to the previous one")
+Test.assert(Date.new("2024-01-01").format("#V") == "01", "format #V is zero-padded to two digits")
+Test.assert(Date.new("2024-06-05").format("#V") == "23", "format #V matches weekOfYear")
+
+// Date.fromString() parses arbitrary request text, so each field is checked
+// before it reaches mktime(), which treated text and out-of-range values
+// differently on each platform.
+var badYear = Fiber.new { Date.new("abc-01-01") }
+badYear.try()
+Test.assert(badYear.error != null && badYear.error.contains("year"), "Date.fromString rejects a non-numeric year")
+var badMonth = Fiber.new { Date.new("2024-13-01") }
+badMonth.try()
+Test.assert(badMonth.error != null && badMonth.error.contains("month"), "Date.fromString rejects month 13")
+var badDay = Fiber.new { Date.new("2024-01-32") }
+badDay.try()
+Test.assert(badDay.error != null && badDay.error.contains("day"), "Date.fromString rejects day 32")
+var badHour = Fiber.new { Date.new("2024-01-01 24:00:00") }
+badHour.try()
+Test.assert(badHour.error != null && badHour.error.contains("hours"), "Date.fromString rejects hour 24")
+var nanYear = Fiber.new { Date.new("nan-01-01") }
+nanYear.try()
+Test.assert(nanYear.error != null, "Date.fromString rejects a NaN field")
+var badNumSecond = Fiber.new { Date.new(2024, 1, 1, 0, 0, 61) }
+badNumSecond.try()
+Test.assert(badNumSecond.error != null && badNumSecond.error.contains("seconds"), "the numeric constructor rejects 61 seconds")
+var badNumYear = Fiber.new { Date.new(0, 1, 1) }
+badNumYear.try()
+Test.assert(badNumYear.error != null && badNumYear.error.contains("year"), "the numeric constructor rejects year 0")
+

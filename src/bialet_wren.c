@@ -36,8 +36,10 @@
 #endif
 
 #ifndef _WIN32
+#include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <signal.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
@@ -145,9 +147,11 @@ static void temp_upload_usage(sqlite3_int64* bytes, sqlite3_int64* rows) {
 // deleted a part another worker had accepted moments earlier and was about to
 // hand to its handler, which then saw Request.file() == null on a 200.
 // Each accepted temporary row is leased to the process that inserted it.
-// Eviction skips a row with a live lease. A process handles one request at a
-// time, so it drops its own leases when it starts the next upload request;
-// a lease from a process that died expires after UPLOAD_LEASE_SECONDS.
+// Eviction skips a row whose lease owner is still alive, whether the lease has
+// expired or not: a process handles one request at a time, so it drops its own
+// leases when it starts the next upload request, and UPLOAD_LEASE_SECONDS only
+// bounds how long the rows of a process that died are kept before they become
+// reclaimable. The deadline never lets eviction take a live owner's row.
 #define UPLOAD_LEASE_SECONDS 120
 
 #ifdef _WIN32
@@ -156,18 +160,45 @@ static void temp_upload_usage(sqlite3_int64* bytes, sqlite3_int64* rows) {
 #define upload_lease_owner() ((sqlite3_int64)getpid())
 #endif
 
+// Whether the process holding a lease still exists. A lease row outlives its
+// owner when a worker dies mid-request, so liveness decides whether a row is
+// still in use; the deadline only says when a dead owner's rows may be freed.
+static int upload_owner_alive(sqlite3_int64 owner) {
+  // A lease is always written with a real pid. Treat a missing/corrupt owner as
+  // dead: on POSIX kill(0, 0) targets the whole process group and would report
+  // "alive" forever.
+  if(owner <= 0)
+    return 0;
+#ifdef _WIN32
+  HANDLE proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD)owner);
+  if(proc == NULL)
+    return 0;
+  DWORD code = 0;
+  int   alive = GetExitCodeProcess(proc, &code) && code == STILL_ACTIVE;
+  CloseHandle(proc);
+  return alive;
+#else
+  // Signal 0 performs the existence and permission checks without delivering a
+  // signal. EPERM means the process exists but belongs to another user.
+  if(kill((pid_t)owner, 0) == 0)
+    return 1;
+  return errno == EPERM;
+#endif
+}
+
 static void upload_leases_begin_request(void) {
   if(db == NULL)
     return;
-  static int table_ready = 0;
-  if(!table_ready) {
-    if(sqlite3_exec(db,
-                    "CREATE TABLE IF NOT EXISTS BIALET_UPLOAD_LEASES "
-                    "(fileId INTEGER PRIMARY KEY, owner INTEGER, expiresAt INTEGER)",
-                    NULL, NULL, NULL) != SQLITE_OK)
-      return;
-    table_ready = 1;
-  }
+  // Always run the CREATE: a per-test-file SAVEPOINT rollback (bialet -T) can
+  // remove the table after it was first created, and a process-wide "already
+  // created" flag would then skip the CREATE and every later lease insert
+  // would fail. CREATE TABLE IF NOT EXISTS on an existing table is a schema
+  // no-op, so this is cheap enough to keep unconditional.
+  if(sqlite3_exec(db,
+                  "CREATE TABLE IF NOT EXISTS BIALET_UPLOAD_LEASES "
+                  "(fileId INTEGER PRIMARY KEY, owner INTEGER, expiresAt INTEGER)",
+                  NULL, NULL, NULL) != SQLITE_OK)
+    return;
   sqlite3_stmt* del = NULL;
   if(sqlite3_prepare_v2(db,
                         "DELETE FROM BIALET_UPLOAD_LEASES WHERE owner = ? OR "
@@ -179,41 +210,81 @@ static void upload_leases_begin_request(void) {
   }
 }
 
-static void upload_lease_add(sqlite3_int64 file_id) {
+// Returns 1 when the row is leased, 0 when the lease could not be written. A
+// caller must refuse an unleased row: it would be invisible to eviction and
+// could be deleted before the handler reads it.
+static int upload_lease_add(sqlite3_int64 file_id) {
+  if(db == NULL)
+    return 0;
   sqlite3_stmt* ins = NULL;
   if(sqlite3_prepare_v2(db,
                         "INSERT OR REPLACE INTO BIALET_UPLOAD_LEASES "
                         "(fileId, owner, expiresAt) VALUES (?, ?, "
                         "CAST(strftime('%s', 'now') AS INTEGER) + ?)",
-                        -1, &ins, 0) == SQLITE_OK) {
-    sqlite3_bind_int64(ins, 1, file_id);
-    sqlite3_bind_int64(ins, 2, upload_lease_owner());
-    sqlite3_bind_int(ins, 3, UPLOAD_LEASE_SECONDS);
-    sqlite3_step(ins);
-    sqlite3_finalize(ins);
-  }
+                        -1, &ins, 0) != SQLITE_OK)
+    return 0;
+  sqlite3_bind_int64(ins, 1, file_id);
+  sqlite3_bind_int64(ins, 2, upload_lease_owner());
+  sqlite3_bind_int(ins, 3, UPLOAD_LEASE_SECONDS);
+  int ok = sqlite3_step(ins) == SQLITE_DONE;
+  sqlite3_finalize(ins);
+  return ok;
 }
+
+// How many candidates one eviction pass inspects. A run of live leases would
+// otherwise cost one query per row and keep the loop going for the whole pool.
+#define UPLOAD_EVICT_BATCH 64
 
 static sqlite3_int64 evict_oldest_temp_upload(sqlite3_int64 keep_from_id) {
   if(db == NULL)
     return -1;
+  // Candidates are the oldest rows this request does not own and that are not
+  // held by this process or by an unexpired lease. Leases of other processes
+  // that have expired stay in the batch: the deadline alone does not prove the
+  // owner is gone, so each one is checked for liveness below.
+  sqlite3_int64 ids[UPLOAD_EVICT_BATCH];
+  sqlite3_int64 sizes[UPLOAD_EVICT_BATCH];
+  int           candidates = 0;
   sqlite3_stmt* sel = NULL;
-  sqlite3_int64 id = -1;
-  sqlite3_int64 size = 0;
   if(sqlite3_prepare_v2(db,
                         "SELECT id, IFNULL(size, 0) FROM BIALET_FILES "
                         "WHERE isTemp = 1 AND id < ? AND id NOT IN "
-                        "(SELECT fileId FROM BIALET_UPLOAD_LEASES WHERE expiresAt > "
-                        "CAST(strftime('%s', 'now') AS INTEGER)) "
-                        "ORDER BY createdAt ASC, id ASC LIMIT 1",
+                        "(SELECT fileId FROM BIALET_UPLOAD_LEASES WHERE owner = ? "
+                        "OR expiresAt > CAST(strftime('%s', 'now') AS INTEGER)) "
+                        "ORDER BY createdAt ASC, id ASC LIMIT ?",
                         -1, &sel, 0) != SQLITE_OK)
     return -1;
   sqlite3_bind_int64(sel, 1, keep_from_id);
-  if(sqlite3_step(sel) == SQLITE_ROW) {
-    id = sqlite3_column_int64(sel, 0);
-    size = sqlite3_column_int64(sel, 1);
+  sqlite3_bind_int64(sel, 2, upload_lease_owner());
+  sqlite3_bind_int(sel, 3, UPLOAD_EVICT_BATCH);
+  while(candidates < UPLOAD_EVICT_BATCH && sqlite3_step(sel) == SQLITE_ROW) {
+    ids[candidates] = sqlite3_column_int64(sel, 0);
+    sizes[candidates] = sqlite3_column_int64(sel, 1);
+    candidates++;
   }
   sqlite3_finalize(sel);
+
+  // The batch is finite, so this loop is too. The first candidate with no lease
+  // owner, or with a dead one, is the row this call frees; a row owned by a
+  // live process is never evicted, however long ago its lease expired.
+  sqlite3_int64 id = -1;
+  sqlite3_int64 size = 0;
+  for(int i = 0; i < candidates; i++) {
+    sqlite3_stmt* own = NULL;
+    if(sqlite3_prepare_v2(db,
+                          "SELECT owner FROM BIALET_UPLOAD_LEASES WHERE fileId = ?",
+                          -1, &own, 0) != SQLITE_OK)
+      continue;
+    sqlite3_bind_int64(own, 1, ids[i]);
+    int           has_owner = sqlite3_step(own) == SQLITE_ROW;
+    sqlite3_int64 owner = has_owner ? sqlite3_column_int64(own, 0) : 0;
+    sqlite3_finalize(own);
+    if(has_owner && upload_owner_alive(owner))
+      continue;
+    id = ids[i];
+    size = sizes[i];
+    break;
+  }
   if(id < 0)
     return -1;
   // isTemp is checked again: another connection may have saved the row (File
@@ -1572,27 +1643,47 @@ int save_uploaded_files(struct HttpMessage* hm, char* filesIds,
 
       if(sqlite3_step(stmt) == SQLITE_DONE) {
         sqlite3_int64 fileId = sqlite3_last_insert_rowid(db);
-        if(firstFileId < 0)
-          firstFileId = fileId;
-        upload_lease_add(fileId);
-        tempBytes += (sqlite3_int64)fileSize;
-        tempRows++;
-
-        // Append file ID to filesIds string safely
-        char idStr[32];
-        snprintf(idStr, sizeof(idStr), "%lld", fileId);
-
-        size_t currentLen = strlen(filesIds);
-        size_t neededLen = currentLen + (firstFile ? 0 : 1) + strlen(idStr);
-
-        if(neededLen < MAX_URL_LEN) {
-          if(!firstFile) {
-            strncat(filesIds, ",", MAX_URL_LEN - currentLen - 1);
+        // A row that cannot be leased is refused exactly like a full pool:
+        // storing it unprotected would let another worker's eviction delete it
+        // before the handler reads it, and the handler would answer 200 with a
+        // file that is already gone. Drop the row just inserted.
+        if(!upload_lease_add(fileId)) {
+          sqlite3_stmt* del = NULL;
+          if(sqlite3_prepare_v2(db,
+                                "DELETE FROM BIALET_FILES WHERE id = ? AND "
+                                "isTemp = 1",
+                                -1, &del, 0) == SQLITE_OK) {
+            sqlite3_bind_int64(del, 1, fileId);
+            sqlite3_step(del);
+            sqlite3_finalize(del);
           }
-          strncat(filesIds, idStr, MAX_URL_LEN - strlen(filesIds) - 1);
-          firstFile = 0;
+          if(!mp->storage_full)
+            message(red("Upload Error"),
+                    "Could not lease the uploaded file, refusing the remaining "
+                    "files");
+          mp->storage_full = 1;
         } else {
-          message(red("Upload Error"), "Too many files uploaded");
+          if(firstFileId < 0)
+            firstFileId = fileId;
+          tempBytes += (sqlite3_int64)fileSize;
+          tempRows++;
+
+          // Append file ID to filesIds string safely
+          char idStr[32];
+          snprintf(idStr, sizeof(idStr), "%lld", fileId);
+
+          size_t currentLen = strlen(filesIds);
+          size_t neededLen = currentLen + (firstFile ? 0 : 1) + strlen(idStr);
+
+          if(neededLen < MAX_URL_LEN) {
+            if(!firstFile) {
+              strncat(filesIds, ",", MAX_URL_LEN - currentLen - 1);
+            }
+            strncat(filesIds, idStr, MAX_URL_LEN - strlen(filesIds) - 1);
+            firstFile = 0;
+          } else {
+            message(red("Upload Error"), "Too many files uploaded");
+          }
         }
       } else {
         message(red("Upload Error"), sqlite3_errmsg(db));

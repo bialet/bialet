@@ -76,7 +76,8 @@ upstream bialet {
 location / {
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    # Overwrite, never append: Bialet reads the first entry as the client IP.
+    proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_set_header Forwarded "";
     proxy_pass http://bialet;
@@ -541,6 +542,12 @@ example.com {
         header_up X-Forwarded-For {remote_host}
         header_up -Forwarded
 
+        # Read the whole response (up to this size) before writing it to the
+        # client, so a slow reader does not hold the only worker. Use a Caddy
+        # build that provides `response_buffers` (older builds spelled it
+        # `buffer_responses`).
+        response_buffers 1MB
+
         # Bialet closes every response, so there is no upstream connection to
         # keep alive; do not reach for `transport http { keepalive ... }`.
         transport http {
@@ -557,10 +564,16 @@ example.com {
 }
 ```
 
-Caddy buffers responses by default, which is what the single-threaded worker
-wants. Do **not** add `flush_interval -1`: that streams every write straight to
-the client, so a slow client holds the backend connection open — the setting
-exists for Server-Sent Events, not for a request/response backend.
+Caddy does not buffer whole responses by default: it copies the body through a
+small (32 KiB) buffer that is flushed as it fills, so a larger response streams
+and a slow reader holds the worker for up to Bialet's 15 s per-response write
+ceiling. `response_buffers` (older Caddy builds spelled it `buffer_responses`)
+reads up to the given size from the backend before writing
+to the client, which is what shields the single-threaded worker — keep the size
+above your usual page; a body larger than it still streams. Do **not** set
+`flush_interval -1`: that is the streaming behaviour, not the fix. It flushes
+after every write and disables buffering entirely, which exists for
+Server-Sent Events, not for a request/response backend.
 
 Stock Caddy has no request-rate limiter either; per-route limits come from the
 `caddy-ratelimit` module, or from the app-level limiter in
@@ -744,6 +757,10 @@ example.com {
         # Overwrite: see "Public URLs behind a proxy".
         header_up X-Forwarded-For {remote_host}
         header_up -Forwarded
+
+        # Shield the worker from slow readers; see the Caddy section above.
+        # Needs a build that provides `response_buffers`.
+        response_buffers 1MB
     }
 }
 ```

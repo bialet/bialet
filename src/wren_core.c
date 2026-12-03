@@ -2522,19 +2522,24 @@ static int year_has_53_iso_weeks(int y) {
   return iso_wday == 4 || (leap && iso_wday == 3);
 }
 
-/* ISO 8601 week number (1-53) of [y]-[m]-[d]. strftime()'s %V produces this
- * on glibc but is unsupported (empty output) on the msvcrt the Windows build
- * links, so it is computed here for every platform. */
+/* ISO 8601 week number (1-53) of [y]-[m]-[d], or 0 when the platform cannot
+ * represent that civil date. strftime()'s %V produces this on glibc but is
+ * unsupported (empty output) on the msvcrt the Windows build links, so it is
+ * computed here for every platform. Never recurses: a date mktime() rejects
+ * (e.g. 1800-01-01 on macOS) would fail for every earlier year too. */
 static int iso_week_number(int y, int m, int d) {
   struct tm t = {0};
   t.tm_year = y - 1900;
   t.tm_mon = m - 1;
   t.tm_mday = d;
-  mktime(&t);
+  // mktime() returns (time_t)-1 on failure and then leaves the computed fields
+  // unspecified, so tm_wday/tm_yday cannot be read.
+  if(mktime(&t) == (time_t)-1)
+    return 0;
   int iso_wday = t.tm_wday == 0 ? 7 : t.tm_wday; /* Mon=1 .. Sun=7 */
   int week = (t.tm_yday + 1 - iso_wday + 10) / 7;
-  if(week < 1)
-    return iso_week_number(y - 1, 12, 28); /* last week of the previous year */
+  if(week < 1) /* the week of Jan 1-3 belongs to the previous year */
+    return year_has_53_iso_weeks(y - 1) ? 53 : 52;
   if(week == 53 && !year_has_53_iso_weeks(y))
     return 1; /* the week of Dec 29-31 belongs to next year */
   return week;
@@ -2640,10 +2645,13 @@ DEF_PRIMITIVE(date_format) {
       case 't':
         out[pos++] = '\t';
         break;
-      case 'V':
-        pos += (size_t)snprintf(out + pos, sizeof(out) - pos, "%02d",
-                                iso_week_number(year, month, day));
+      case 'V': {
+        // 0 means mktime() could not represent the date; "%02d" then prints
+        // "00" rather than leaving the loop with an unusable week.
+        int week = iso_week_number(year, month, day);
+        pos += (size_t)snprintf(out + pos, sizeof(out) - pos, "%02d", week);
         break;
+      }
       case 'G':
         pos += (size_t)snprintf(out + pos, sizeof(out) - pos, "%04d",
                                 iso_week_year(year, month, day));

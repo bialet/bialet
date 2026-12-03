@@ -685,6 +685,7 @@ class Date {
     _day = d[2].toNum
     _month = d[1].toNum
     _year = d[0].toNum
+    validate_()
   }
   construct new(year, month, day, hours, minutes, seconds, tz) {
     _tz = tz
@@ -694,6 +695,7 @@ class Date {
     _hours = toNum_(hours)
     _minutes = toNum_(minutes)
     _seconds = toNum_(seconds)
+    validate_()
   }
   static new() { Date.fromString(Date.current_(Date.zoneName_(Date.tz)), Date.tz) }
   static new(date) { Date.new(date, Date.tz) }
@@ -712,6 +714,27 @@ class Date {
   static now { Date.new() }
 
   toNum_(n) { n is Num ? n : (!n ? 0 : "%(n)".toNum) }
+
+  // Both constructors land here after converting their fields. A field can
+  // still be null (Num.fromString() returned null for text) or a non-finite
+  // Num ("nan", "inf"), and out-of-range values used to reach mktime(), whose
+  // odd results differ per platform (year 1800 is unrepresentable on macOS).
+  validate_() {
+    var fields = [_year, _month, _day, _hours, _minutes, _seconds]
+    var names = ["year", "month", "day", "hours", "minutes", "seconds"]
+    for (i in 0...fields.count) {
+      var v = fields[i]
+      if (!(v is Num) || v.isNan || v.isInfinity) {
+        Fiber.abort("Date %(names[i]) must be a number.")
+      }
+    }
+    if (_year < 1 || _year > 9999) Fiber.abort("Date year must be between 1 and 9999.")
+    if (_month < 1 || _month > 12) Fiber.abort("Date month must be between 1 and 12.")
+    if (_day < 1 || _day > 31) Fiber.abort("Date day must be between 1 and 31.")
+    if (_hours < 0 || _hours > 23) Fiber.abort("Date hours must be between 0 and 23.")
+    if (_minutes < 0 || _minutes > 59) Fiber.abort("Date minutes must be between 0 and 59.")
+    if (_seconds < 0 || _seconds > 60) Fiber.abort("Date seconds must be between 0 and 60.")
+  }
 
   seconds { _seconds }
   minutes { _minutes }

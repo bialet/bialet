@@ -1,3 +1,6 @@
+# Human-edited direct pins. Regenerate the hash-pinned docs/requirements.lock
+# after any change here:
+#   pipx run uv pip compile docs/requirements.txt --universal --python-version 3.9 --generate-hashes -o docs/requirements.lock
 Sphinx==7.2.6
 myst-parser==2.0.0
 sphinx-book-theme==1.1.2
