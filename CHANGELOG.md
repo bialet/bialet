@@ -4,6 +4,48 @@ Releases 1.2.6–1.2.13 were tagged and published on the
 [releases page](https://github.com/bialet/bialet/releases); this file resumes at
 1.2.14.
 
+## 1.3.3 — 2026-12-03
+
+### Changed
+
+- The installation guide now says when the Windows package managers pick up a
+  release: WinGet's first submission goes through a pull request and Chocolatey
+  moderates every version, while Scoop updates at publication. A fresh release
+  showing nothing there is not a broken package.
+
+### Fixed
+
+- A security audit of the whole framework fixed nine confirmed defects:
+  - The per-response write budget is capped at 15 seconds, so one slow reader
+    of a large static file can no longer hold the only HTTP worker for minutes.
+  - A served root whose absolute path contains `?` no longer resolves requests
+    to a prefix outside the app root, and a file open that is not provably under
+    the root now fails closed.
+  - `_migration.wren` and `_app/migration.wren` saves are no longer dropped by
+    the three-second file-watch debounce; every save runs `migrate()`.
+  - A temporary upload is protected while its worker process is alive, not only
+    for 120 seconds, so a second worker's flood cannot delete a file its
+    handler has not read yet; a part that cannot be leased is refused with 507.
+  - ISO week calculation no longer recurses without bound when the C library
+    cannot represent a date (for example `1800-01-01` on macOS), which used to
+    kill the worker; `Date` constructors now validate their fields.
+  - `Session.set` stores `null` as SQL NULL and refuses a `Bool` instead of
+    persisting a truthy empty string, and session values round-trip as text.
+  - `Random.new()` is seeded from the operating system CSPRNG, not the clock,
+    so two generators created in the same second differ. The docs now state
+    that the generator is not cryptographic and point tokens at
+    `Util.randomString`.
+  - `Http` refuses caller-supplied framing headers (`Host`, `Content-Length`,
+    `Transfer-Encoding`, and the other hop-by-hop names), and the Windows
+    transport requires and decodes chunked responses instead of treating a
+    truncated one as success.
+  - A `/_livereload` request refused with 403 while live reload is disabled is
+    written to the access log like any other refused private path.
+- The deployment guide overwrites `X-Forwarded-For` with the proxy's observed
+  address in every nginx block, documents Caddy's `response_buffers`, and the
+  documentation build installs a hash-pinned dependency lock instead of
+  resolving unpinned transitive packages from PyPI.
+
 ## 1.3.2 — 2026-12-02
 
 ### Fixed
