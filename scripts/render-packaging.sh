@@ -8,7 +8,6 @@
 # output directory gets the exact tree each tool expects:
 #
 #   winget/      three manifests for `wingetcreate submit`
-#   chocolatey/  a nuspec and its tools/ script for `choco pack`
 #   scoop/       bucket/bialet.json for the bucket repository
 #
 # Both values are checked before they reach a manifest: they end up in URLs and
@@ -40,8 +39,6 @@ for f in \
   winget/Bialet.Bialet.yaml \
   winget/Bialet.Bialet.installer.yaml \
   winget/Bialet.Bialet.locale.en-US.yaml \
-  chocolatey/bialet.nuspec \
-  chocolatey/tools/chocolateyinstall.ps1 \
   scoop/bucket/bialet.json
 do
   mkdir -p "$DEST/$(dirname "$f")"

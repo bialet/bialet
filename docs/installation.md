@@ -87,12 +87,6 @@ brew install bialet/bialet/bialet
 winget install Bialet.Bialet
 ```
 
-### Chocolatey
-
-```powershell
-choco install bialet
-```
-
 ### Scoop
 
 ```powershell
@@ -101,21 +95,18 @@ scoop install bialet
 ```
 
 WinGet and Scoop install per user, need no Administrator, and put `bialet` on
-`PATH`; Chocolatey installs system-wide and expects an elevated shell. Each
-upgrades with its manager's own command (`winget upgrade`, `choco upgrade
-bialet`, `scoop update`). All three install the same executable as the zip
-below.
+`PATH`. Each upgrades with its manager's own command (`winget upgrade`,
+`scoop update`). Both install the same executable as the zip below.
 
-> ℹ️ A package appears on each registry only after review. WinGet's first
+> ℹ️ A package appears on a registry only after review. WinGet's first
 > submission opens a pull request in `microsoft/winget-pkgs` (a few days,
-> typically), and Chocolatey sends every version through human moderation, so a
-> fresh release can take a while to show up there. Scoop updates as soon as the
-> release is published. Until the package is available, install the zip below.
+> typically), and later versions go through the same validation. Scoop updates
+> as soon as the release is published. Until the package is available, install
+> the zip below.
 
-> WinGet and Chocolatey review a new version before it goes live, so a release
-> can take a day or two to appear there, and the version they offer may lag
-> behind the latest release. The zip is current as soon as the release is
-> published.
+> WinGet reviews a new version before it goes live, so a release can take a day
+> or two to appear there, and the version it offers may lag behind the latest
+> release. The zip is current as soon as the release is published.
 
 ### The zip
 

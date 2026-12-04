@@ -1,17 +1,16 @@
 # Package managers
 
-Bialet publishes one package per release to three Windows channels:
+Bialet publishes one package per release to two Windows channels:
 
 | Channel    | Command                                            | Package             |
 | ---------- | -------------------------------------------------- | ------------------- |
 | WinGet     | `winget install Bialet.Bialet`                     | `microsoft/winget-pkgs` |
-| Chocolatey | `choco install bialet`                             | community.chocolatey.org |
 | Scoop      | `scoop bucket add bialet …` / `scoop install bialet` | `bialet/scoop-bialet` |
 
-All three point at `bialet-vX.Y.Z-windows-x86_64.zip`, the static `bialet.exe`
-in a zip, and carry its SHA256 from the release's `SHA256SUMS`. There is no
-installer to build: WinGet and Scoop link the executable into a directory that
-is already on `PATH`, and Chocolatey shims it.
+Both point at `bialet-vX.Y.Z-windows-x86_64.zip`, the static `bialet.exe` in a
+zip, and carry its SHA256 from the release's `SHA256SUMS`. There is no installer
+to build: WinGet and Scoop link the executable into a directory that is already
+on `PATH`.
 
 The WinGet manifests declare `ManifestVersion: 1.28.0`, the schema version
 `microsoft/winget-pkgs` currently asks for. Bumping it is a one-line change per
@@ -30,13 +29,6 @@ file; validate the result against the matching
 > (`SchemaHeaderNotFound`) before it reads a single field, so the templates are
 > submitted exactly as rendered, comments and all.
 
-Chocolatey's nuspec validator wants `<licenseUrl>`, not the newer
-`<license type="expression">` element: `choco pack` fails with
-`CHCU0002: <license> elements are not supported in Chocolatey CLI` and the job
-stops before the push. `choco` only runs on Windows, so the `Pack` step in
-`packaging.yml` is the only validation this file gets; there is no local macOS
-check for it.
-
 The files in this directory are templates, rendered per release by
 `scripts/render-packaging.sh` (`__VERSION__`, `__SHA256__`). They are not
 published from here: `.github/workflows/packaging.yml` renders them into a
@@ -44,7 +36,7 @@ temporary directory and hands the result to each tool, so the version in a
 manifest always comes from the tag being released, never from a stale commit.
 
 Prereleases are skipped. Each registry keeps one version per package, and an RC
-must not become what `winget install` or `choco upgrade` serves.
+must not become what `winget install` or `scoop install` serves.
 
 ## One-time setup
 
@@ -67,18 +59,6 @@ created by that first PR.
 The first submission is reviewed by a moderator, which takes a few days
 typically. Later versions are merged by the validation pipeline alone once it
 passes.
-
-### Chocolatey
-
-1. Create an account on [community.chocolatey.org](https://community.chocolatey.org/)
-   and verify it. The package cannot be pushed by an unverified account.
-2. Copy the API key from your account page and save it as the repository secret
-   `CHOCOLATEY_API_KEY`.
-
-The first push creates the `bialet` package, which goes through human moderation;
-later versions usually clear faster, but every push is moderated. A rejection
-arrives as a comment on the package page, not as a failed workflow run — the
-push itself succeeds.
 
 ### Scoop
 
@@ -113,9 +93,7 @@ gh run watch
 ```
 
 Re-running is safe: the WinGet step skips a version that is already in
-`winget-pkgs`, and the Scoop step commits only when the manifest changed. A
-Chocolatey re-push of a version that is already queued or approved fails with
-`409`.
+`winget-pkgs`, and the Scoop step commits only when the manifest changed.
 
 ## Testing a change to a template
 
@@ -125,15 +103,6 @@ The renderer needs nothing but a POSIX shell:
 scripts/render-packaging.sh 1.2.30 <sha256-of-the-zip> /tmp/pkg
 ```
 
-Then check each channel locally:
-
-```powershell
-# WinGet, on Windows with the SDK installed
-winget validate /tmp/pkg/winget
-
-# Chocolatey
-choco pack /tmp/pkg/chocolatey/bialet.nuspec --output-directory /tmp/out
-```
-
-For Scoop, copy `bucket/bialet.json` into a scratch bucket's `bucket/`
+Then check each channel locally: on Windows with the SDK installed run
+`winget validate /tmp/pkg/winget`. For Scoop, copy `bucket/bialet.json` into a scratch bucket's `bucket/`
 directory and run `scoop install bialet` from it.

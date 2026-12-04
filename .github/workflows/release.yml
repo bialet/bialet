@@ -553,7 +553,7 @@ jobs:
       PPA_GPG_KEY_ID: ${{ secrets.PPA_GPG_KEY_ID }}
 
   # ── Package managers ────────────────────────────────────────────
-  # WinGet, Chocolatey and Scoop all publish the windows-x86_64.zip, so they run
+  # WinGet and Scoop publish the windows-x86_64.zip, so they run
   # once the release assets exist. A channel with no credentials configured
   # skips itself with a warning instead of failing the run; the one-time setup
   # for each is in packaging/README.md. Prereleases publish none of them: the
@@ -566,7 +566,6 @@ jobs:
       tag: ${{ github.ref_name }}
     secrets:
       WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
-      CHOCOLATEY_API_KEY: ${{ secrets.CHOCOLATEY_API_KEY }}
       SCOOP_BUCKET_SSH_KEY: ${{ secrets.SCOOP_BUCKET_SSH_KEY }}
       SCOOP_BUCKET_TOKEN: ${{ secrets.SCOOP_BUCKET_TOKEN }}
 

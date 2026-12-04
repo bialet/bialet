@@ -1,8 +1,8 @@
 name: Package managers
 
-# Publishes one release to WinGet, Chocolatey and Scoop.
+# Publishes one release to WinGet and Scoop.
 #
-# All three read the published windows-x86_64.zip, so this runs after the GitHub
+# Both read the published windows-x86_64.zip, so this runs after the GitHub
 # release exists: a manifest that points at an asset nobody can download is
 # rejected by the registry, or worse, accepted and broken. It is also runnable
 # by hand to republish a tag whose packaging failed, without re-cutting the
@@ -13,8 +13,8 @@ name: Package managers
 # manifest, prints it to the job log and skips the push with a warning, so a
 # release never fails over a package that has not been registered yet.
 #
-# Two of the three need a Windows runner: wingetcreate.exe is a Windows binary,
-# and Chocolatey ships on the Windows image. Neither runs on Linux.
+# WinGet needs a Windows runner: wingetcreate.exe is a Windows binary and does
+# not run on Linux.
 
 on:
   workflow_call:
@@ -25,8 +25,6 @@ on:
         type: string
     secrets:
       WINGET_TOKEN:
-        required: false
-      CHOCOLATEY_API_KEY:
         required: false
       SCOOP_BUCKET_SSH_KEY:
         required: false
@@ -207,45 +205,6 @@ jobs:
           # wingetcreate creates or syncs the fork the token belongs to, and
           # --no-open keeps it from trying to launch a browser on the runner.
           ./wingetcreate.exe submit --no-open pkg/winget
-
-  # ── Chocolatey ─────────────────────────────────────────────────
-  chocolatey:
-    name: Chocolatey
-    needs: prepare
-    runs-on: windows-2022
-    environment: release
-    defaults:
-      run:
-        shell: bash
-    env:
-      V: ${{ needs.prepare.outputs.version }}
-      CHOCO_API_KEY: ${{ secrets.CHOCOLATEY_API_KEY }}
-    steps:
-      - uses: actions/download-artifact@v8.0.2
-        with:
-          name: packaging-manifests
-          path: pkg
-
-      # Packing is also the package's own validation: choco rejects a nuspec
-      # without a license, a source URL or a description long enough to pass
-      # moderation, so a malformed template fails here instead of in the queue.
-      - name: Pack
-        run: |
-          set -euo pipefail
-          mkdir -p dist
-          choco pack pkg/chocolatey/bialet.nuspec --output-directory dist
-          ls -l dist
-
-      - name: Push
-        run: |
-          set -euo pipefail
-          if [ -z "${CHOCO_API_KEY}" ]; then
-            echo "::warning::CHOCOLATEY_API_KEY is not set; bialet.${V}.nupkg was built but not pushed."
-            exit 0
-          fi
-          choco push "dist/bialet.${V}.nupkg" \
-            --source https://push.chocolatey.org/ \
-            --api-key "${CHOCO_API_KEY}"
 
   # ── Scoop ──────────────────────────────────────────────────────
   scoop:
