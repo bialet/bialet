@@ -1642,10 +1642,20 @@ file-based module resolution.
 ```wren
 import "random" for Random
 
-var rng = Random.new()          // seeded from the system
+var rng = Random.new()          // seeded from the OS CSPRNG
 var dice = rng.int(1, 7)        // 1 to 6
 var coin = rng.sample(["heads", "tails"])
 ```
+
+`Random.new()` takes its seed from the operating system CSPRNG (`/dev/urandom`
+on POSIX, `rand_s` on Windows), so two generators created in the same second no
+longer hold the same state. If that source cannot be read, the constructor
+aborts; it does not fall back to the clock.
+
+Only the seeding is cryptographic. The generator is WELL512a, a fast
+non-cryptographic PRNG whose output is predictable from observed values, so do
+not use `Random` for tokens, OTPs, password-reset codes, session identifiers or
+nonces. `Util.randomString` is the CSPRNG-backed choice for those.
 
 `Random.new(seed)` takes a `Num` seed, or a sequence of up to 16 numbers, and is
 reproducible: the same seed and calls give the same values. Use it for tests,
@@ -10684,7 +10694,8 @@ upstream bialet {
 location / {
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    # Overwrite, never append: Bialet reads the first entry as the client IP.
+    proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_set_header Forwarded "";
     proxy_pass http://bialet;
@@ -11149,6 +11160,12 @@ example.com {
         header_up X-Forwarded-For {remote_host}
         header_up -Forwarded
 
+        # Read the whole response (up to this size) before writing it to the
+        # client, so a slow reader does not hold the only worker. Use a Caddy
+        # build that provides `response_buffers` (older builds spelled it
+        # `buffer_responses`).
+        response_buffers 1MB
+
         # Bialet closes every response, so there is no upstream connection to
         # keep alive; do not reach for `transport http { keepalive ... }`.
         transport http {
@@ -11165,10 +11182,16 @@ example.com {
 }
 ```
 
-Caddy buffers responses by default, which is what the single-threaded worker
-wants. Do **not** add `flush_interval -1`: that streams every write straight to
-the client, so a slow client holds the backend connection open — the setting
-exists for Server-Sent Events, not for a request/response backend.
+Caddy does not buffer whole responses by default: it copies the body through a
+small (32 KiB) buffer that is flushed as it fills, so a larger response streams
+and a slow reader holds the worker for up to Bialet's 15 s per-response write
+ceiling. `response_buffers` (older Caddy builds spelled it `buffer_responses`)
+reads up to the given size from the backend before writing
+to the client, which is what shields the single-threaded worker — keep the size
+above your usual page; a body larger than it still streams. Do **not** set
+`flush_interval -1`: that is the streaming behaviour, not the fix. It flushes
+after every write and disables buffering entirely, which exists for
+Server-Sent Events, not for a request/response backend.
 
 Stock Caddy has no request-rate limiter either; per-route limits come from the
 `caddy-ratelimit` module, or from the app-level limiter in
@@ -11350,6 +11373,10 @@ example.com {
         # Overwrite: see "Public URLs behind a proxy".
         header_up X-Forwarded-For {remote_host}
         header_up -Forwarded
+
+        # Shield the worker from slow readers; see the Caddy section above.
+        # Needs a build that provides `response_buffers`.
+        response_buffers 1MB
     }
 }
 ```
@@ -11904,7 +11931,9 @@ server {
     location / {
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        # Overwrite, never append: Bialet reads the first entry as the client IP,
+        # and the per-IP login throttle keys on it.
+        proxy_set_header X-Forwarded-For $remote_addr;
         # Bialet decides the cookie Secure flag from these two.
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header Forwarded "";
@@ -12827,6 +12856,10 @@ Sets a value in the session.
 - `key`: The session key.
 - `value`: The value to store.
 
+Values are stored as text. `null` is stored as SQL NULL and reads back as
+`null` (never as `""`). A `Bool` aborts: store `"1"` or `"0"` for a flag
+instead, so `"false"`, `""` and `"0"` cannot disagree about what is falsy.
+
 ### csrf
 
 Returns the CSRF token for the current session as a hidden HTML input field.
@@ -13702,12 +13735,21 @@ import "random" for Random
 
 ### new()
 
-Creates a generator seeded from the system.
+Creates a generator seeded from the operating system CSPRNG: `/dev/urandom` on
+POSIX, `rand_s` on Windows. Two generators created in the same second differ.
+If that source cannot be read the constructor aborts; it does not fall back to
+the clock.
+
+Only the seed is cryptographic. WELL512a is a fast non-cryptographic generator
+whose output is predictable from observed values, so do not use `Random` for
+tokens, OTPs, password-reset codes, session identifiers or nonces. Use
+`Util.randomString` for those.
 
 ### new(seed)
 
 Creates a reproducible generator. `seed` is a `Num`, or a sequence of up to 16
-numbers. The same seed and calls produce the same values.
+numbers. The same seed and calls produce the same values. Deterministic on
+purpose, for tests and replays.
 
 ### float()
 

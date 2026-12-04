@@ -226,7 +226,9 @@ server {
     location / {
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        # Overwrite, never append: Bialet reads the first entry as the client IP,
+        # and the per-IP login throttle keys on it.
+        proxy_set_header X-Forwarded-For $remote_addr;
         # Bialet decides the cookie Secure flag from these two.
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header Forwarded "";

@@ -67,7 +67,7 @@
     <link rel="prev" title="Editor Support" href="editor-support.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.3.2" />
+  <meta name="docsearch:version" content="1.3.3" />
   </head>
   
   
@@ -1237,11 +1237,19 @@ file-based module resolution.</p>
 <p><code class="docutils literal notranslate"><span class="pre">random</span></code> is built into the binary. Import it explicitly:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">import</span><span class="w"> </span><span class="s2">"random"</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nc">Random</span>
 
-<span class="k">var</span><span class="w"> </span><span class="n">rng</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Random</span><span class="o">.</span><span class="n">new</span><span class="p">()</span><span class="w">          </span><span class="c1">// seeded from the system</span>
+<span class="k">var</span><span class="w"> </span><span class="n">rng</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Random</span><span class="o">.</span><span class="n">new</span><span class="p">()</span><span class="w">          </span><span class="c1">// seeded from the OS CSPRNG</span>
 <span class="k">var</span><span class="w"> </span><span class="n">dice</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rng</span><span class="o">.</span><span class="n">int</span><span class="p">(</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="mf">7</span><span class="p">)</span><span class="w">        </span><span class="c1">// 1 to 6</span>
 <span class="k">var</span><span class="w"> </span><span class="n">coin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rng</span><span class="o">.</span><span class="n">sample</span><span class="p">([</span><span class="s2">"heads"</span><span class="p">,</span><span class="w"> </span><span class="s2">"tails"</span><span class="p">])</span>
 </pre></div>
 </div>
+<p><code class="docutils literal notranslate"><span class="pre">Random.new()</span></code> takes its seed from the operating system CSPRNG (<code class="docutils literal notranslate"><span class="pre">/dev/urandom</span></code>
+on POSIX, <code class="docutils literal notranslate"><span class="pre">rand_s</span></code> on Windows), so two generators created in the same second no
+longer hold the same state. If that source cannot be read, the constructor
+aborts; it does not fall back to the clock.</p>
+<p>Only the seeding is cryptographic. The generator is WELL512a, a fast
+non-cryptographic PRNG whose output is predictable from observed values, so do
+not use <code class="docutils literal notranslate"><span class="pre">Random</span></code> for tokens, OTPs, password-reset codes, session identifiers or
+nonces. <code class="docutils literal notranslate"><span class="pre">Util.randomString</span></code> is the CSPRNG-backed choice for those.</p>
 <p><code class="docutils literal notranslate"><span class="pre">Random.new(seed)</span></code> takes a <code class="docutils literal notranslate"><span class="pre">Num</span></code> seed, or a sequence of up to 16 numbers, and is
 reproducible: the same seed and calls give the same values. Use it for tests,
 replays and seeded dice rolls. Methods:</p>

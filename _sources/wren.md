@@ -723,10 +723,20 @@ file-based module resolution.
 ```wren
 import "random" for Random
 
-var rng = Random.new()          // seeded from the system
+var rng = Random.new()          // seeded from the OS CSPRNG
 var dice = rng.int(1, 7)        // 1 to 6
 var coin = rng.sample(["heads", "tails"])
 ```
+
+`Random.new()` takes its seed from the operating system CSPRNG (`/dev/urandom`
+on POSIX, `rand_s` on Windows), so two generators created in the same second no
+longer hold the same state. If that source cannot be read, the constructor
+aborts; it does not fall back to the clock.
+
+Only the seeding is cryptographic. The generator is WELL512a, a fast
+non-cryptographic PRNG whose output is predictable from observed values, so do
+not use `Random` for tokens, OTPs, password-reset codes, session identifiers or
+nonces. `Util.randomString` is the CSPRNG-backed choice for those.
 
 `Random.new(seed)` takes a `Num` seed, or a sequence of up to 16 numbers, and is
 reproducible: the same seed and calls give the same values. Use it for tests,
