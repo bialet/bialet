@@ -25,6 +25,13 @@ The Query object provides several methods to retrieve results:
 - `query()`: Returns the last inserted id if the query was an `INSERT` statement.
 - `fetch()`: Returns the result of the query as an array (List object).
 - `first()`: Returns the first result of the query as an object (Map object).
+- `each(fn)`: Streams the result one row at a time, calling the block with a
+  Map per row, without building the whole list. Use it for large `SELECT`s
+  (exports, backfills, reports) where `fetch()` would hold every row in memory
+  at once. A failure inside the block (an abort, a bad query) does not leak the
+  cursor: the runtime closes it. Do not write to the tables the query reads
+  from inside the block, and do not `return` from the block expecting the loop
+  to stop; use a condition in the block instead.
 - `val()`: Returns the value of the first column as a string.
 - `toNum()`: Returns the value of the first column as a number.
 - `toBool()`: Returns the value of the first column as a boolean.
@@ -79,6 +86,16 @@ var day = `SELECT strftime('%j', 'now')`.toNum
 
 // Save a Map to a table — INSERT if no id, UPDATE if id present
 var id = `users`.save({"name": "John", "email": "john@example.com"})
+```
+
+`each()` takes the same parameters and then the block. This walks a large
+result without ever holding it in memory:
+
+```wren
+var total = 0
+`SELECT amount FROM orders WHERE userId = ?`.each(42) { |row|
+  total = total + Num.fromString(row["amount"])
+}
 ```
 
 (safe-sorting-with-order)=

@@ -792,12 +792,6 @@ brew install bialet/bialet/bialet
 winget install Bialet.Bialet
 ```
 
-### Chocolatey
-
-```powershell
-choco install bialet
-```
-
 ### Scoop
 
 ```powershell
@@ -806,21 +800,18 @@ scoop install bialet
 ```
 
 WinGet and Scoop install per user, need no Administrator, and put `bialet` on
-`PATH`; Chocolatey installs system-wide and expects an elevated shell. Each
-upgrades with its manager's own command (`winget upgrade`, `choco upgrade
-bialet`, `scoop update`). All three install the same executable as the zip
-below.
+`PATH`. Each upgrades with its manager's own command (`winget upgrade`,
+`scoop update`). Both install the same executable as the zip below.
 
-> ℹ️ A package appears on each registry only after review. WinGet's first
+> ℹ️ A package appears on a registry only after review. WinGet's first
 > submission opens a pull request in `microsoft/winget-pkgs` (a few days,
-> typically), and Chocolatey sends every version through human moderation, so a
-> fresh release can take a while to show up there. Scoop updates as soon as the
-> release is published. Until the package is available, install the zip below.
+> typically), and later versions go through the same validation. Scoop updates
+> as soon as the release is published. Until the package is available, install
+> the zip below.
 
-> WinGet and Chocolatey review a new version before it goes live, so a release
-> can take a day or two to appear there, and the version they offer may lag
-> behind the latest release. The zip is current as soon as the release is
-> published.
+> WinGet reviews a new version before it goes live, so a release can take a day
+> or two to appear there, and the version it offers may lag behind the latest
+> release. The zip is current as soon as the release is published.
 
 ### The zip
 
@@ -2694,6 +2685,13 @@ The Query object provides several methods to retrieve results:
 - `query()`: Returns the last inserted id if the query was an `INSERT` statement.
 - `fetch()`: Returns the result of the query as an array (List object).
 - `first()`: Returns the first result of the query as an object (Map object).
+- `each(fn)`: Streams the result one row at a time, calling the block with a
+  Map per row, without building the whole list. Use it for large `SELECT`s
+  (exports, backfills, reports) where `fetch()` would hold every row in memory
+  at once. A failure inside the block (an abort, a bad query) does not leak the
+  cursor: the runtime closes it. Do not write to the tables the query reads
+  from inside the block, and do not `return` from the block expecting the loop
+  to stop; use a condition in the block instead.
 - `val()`: Returns the value of the first column as a string.
 - `toNum()`: Returns the value of the first column as a number.
 - `toBool()`: Returns the value of the first column as a boolean.
@@ -2748,6 +2746,16 @@ var day = `SELECT strftime('%j', 'now')`.toNum
 
 // Save a Map to a table — INSERT if no id, UPDATE if id present
 var id = `users`.save({"name": "John", "email": "john@example.com"})
+```
+
+`each()` takes the same parameters and then the block. This walks a large
+result without ever holding it in memory:
+
+```wren
+var total = 0
+`SELECT amount FROM orders WHERE userId = ?`.each(42) { |row|
+  total = total + Num.fromString(row["amount"])
+}
 ```
 
 (safe-sorting-with-order)=
@@ -9605,29 +9613,38 @@ Cron.at(4, 30, 1) { |d| System.log("Runs at 04:30 every Monday") }
 
 ## Where a tick runs
 
-On POSIX, the cron file runs in the **supervisor**, the parent process that
-forks the HTTP process and restarts it if it dies. The whole cron file is
-evaluated once on every start, so `Cron.every(1)` always has a first tick
-during boot.
+On POSIX, every tick runs in its **own process**. The supervisor that forks the
+HTTP process forks a child, the child re-opens the database (SQLite cannot
+share a connection across `fork()`), evaluates the whole cron file once and
+exits. That isolation is the point:
 
-A tick and a start or restart share one lock: the supervisor holds it for the
-length of a tick and takes it again before `fork()`. A tick that is still
-running therefore delays the server (or the replacement of a crashed HTTP
-process) by its own duration. The process stays up and the port keeps
-listening, so the kernel accepts connections and they are answered only when
-the tick finishes — it looks like a slow boot, not like a crash. When the wait
-exceeds 100 ms the supervisor logs it:
+- A tick in flight never delays the HTTP process. If the server dies while a
+  tick is waiting on an unresponsive host, the replacement starts at once, and
+  file-watch migrations keep running.
+- A tick that crashes or loops no longer takes the server, the migrations or a
+  restart down with it. A tick that never returns stops the ticks: the next one
+  waits for it until the server restarts.
+- Its writes go to the same database through WAL, exactly like a request's. A
+  normal shutdown (SIGINT/SIGTERM) terminates a tick in flight, so it cannot
+  write after "Server stopped", and a transaction it had open is rolled back.
 
-```
-Warning fork delayed 6240ms by a background run (a cron tick or a file-watch
-migration holds the lock while its Wren code runs; ...)
-```
+The whole cron file is evaluated once on every start, so `Cron.every(1)` always
+has a first tick during boot.
+
+Ticks are aligned to the wall clock: each one starts at a minute boundary. A
+tick that overruns skips its minute instead of shifting every later one, so
+`Cron.at(4, 30)` keeps matching 04:30 rather than drifting off it.
+
+A fork that waits more than 100 ms for the database lock still logs
+`Warning fork delayed ...`. Now only a file-watch migration can cause it: it
+holds the lock while its Wren code runs.
 
 > **Pitfall:** a cron job that does network I/O has a duration you do not
 > control. `Http` calls default to `timeout: 20000` and
 > `connectTimeout: 2000` (see [HTTP Calls](http-calls.md)), so a tick that
-> contacts N unresponsive hosts can keep a fresh server from answering for
-> N × 20 s.
+> contacts N unresponsive hosts takes up to N × 20 s. No request waits for it,
+> but the next tick of that job does: a tick still running when the next minute
+> arrives means that minute is skipped.
 
 Keep cron jobs short. Do one bounded unit of work per tick, set a small
 `timeout`/`connectTimeout` on every outbound `Http` call, and leave the long
@@ -9680,6 +9697,13 @@ bialet -T                    # Run all tests in _tests/ folder
 bialet -T docs/examples      # Run tests in specific directory
 bialet -T -q                 # Quiet mode: no colors, minimal output (for CI)
 ```
+
+Test files run in parallel on POSIX: each worker is a process with its own copy
+of the database, so every file keeps the per-file rollback it had when the run
+was sequential. The default is the machine's cores, capped at 4; set
+`BIALET_TEST_JOBS` to change it (`BIALET_TEST_JOBS=1` runs one file at a time,
+`8` allows up to 8 workers). The output still lists the files in directory
+order, not completion order.
 
 ## Writing Your First Test
 
