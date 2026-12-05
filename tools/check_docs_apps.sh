@@ -70,7 +70,10 @@ start_app() {
   APP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/bialet-docs-app.XXXXXX")"
   cp -R "$EXAMPLES/$name/." "$APP_DIR/"
   # The served root holds a SQLite file per app; keep test noise out of stdout.
-  ( cd "$APP_DIR" && "$BINARY" -h "$HOST" -p "$PORT" -q . >"$APP_DIR/server.log" 2>&1 ) &
+  # `exec` matters: without it this background subshell is only the parent of
+  # the server, so killing SERVER_PID left the supervisor (and its worker)
+  # running on a deleted temp directory -- three orphans per invocation.
+  ( cd "$APP_DIR" && exec "$BINARY" -h "$HOST" -p "$PORT" -q . >"$APP_DIR/server.log" 2>&1 ) &
   SERVER_PID=$!
   local deadline=$(( $(date +%s) + 20 ))
   while (( $(date +%s) < deadline )); do
