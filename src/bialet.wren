@@ -725,10 +725,13 @@ class Util {
     return secureEquals_("%(left)", "%(right)")
   }
 
+  // Byte-wise: String iteration builds a one-character string per code point,
+  // and these scans run on every header name/value of every HTTP call. The
+  // decision is identical -- a multi-byte sequence's bytes are all >= 128.
   static hasHeaderBreak(value) {
     value = value == null ? "" : "%(value)"
-    for (char in value) {
-      var byte = char.bytes[0]
+    for (i in 0...value.byteCount_) {
+      var byte = value.byteAt_(i)
       if (byte < 32 || byte == 127) return true
     }
     return false
@@ -736,11 +739,25 @@ class Util {
 
   static stripControlChars(value) {
     value = value == null ? "" : "%(value)"
+    // The header path calls this on every value of every request, and the
+    // common case has nothing to strip. Building a one-element list per
+    // character and joining it allocated ~1 object per byte; scan first and
+    // return the value untouched when it is already clean. Indexing bytes
+    // instead of iterating code points keeps the scan to primitives.
+    var clean = true
+    for (i in 0...value.byteCount_) {
+      var byte = value.byteAt_(i)
+      if (byte < 32 || byte == 127) {
+        clean = false
+        break
+      }
+    }
+    if (clean) return value
     var sanitized = []
-    for (char in value) {
-      var byte = char.bytes[0]
+    for (i in 0...value.byteCount_) {
+      var byte = value.byteAt_(i)
       if (byte >= 32 && byte != 127) {
-        sanitized.add(char)
+        sanitized.add(value[i])
       }
     }
     return sanitized.join("")
@@ -762,7 +779,9 @@ class Util {
   static headerKey_(map, name) {
     var lower = "%(name)".trim().lower
     for (key in map.keys) {
-      if ("%(key)".lower == lower) return key
+      // Keys are header names, always Strings (set through setHeader_).
+      // Interpolating each key allocated a copy per comparison.
+      if (key is String && key.lower == lower) return key
     }
     return null
   }
@@ -1317,8 +1336,8 @@ class Http {
     if (value.count == 0 || value.count > 32) {
       Fiber.abort("Invalid HTTP method")
     }
-    for (char in value) {
-      var byte = char.bytes[0]
+    for (i in 0...value.byteCount_) {
+      var byte = value.byteAt_(i)
       if (!((byte >= 65 && byte <= 90) || (byte >= 97 && byte <= 122))) {
         Fiber.abort("Invalid HTTP method")
       }
@@ -1328,8 +1347,8 @@ class Http {
 
   static safeUrl(url) {
     var value = url == null ? "" : "%(url)"
-    for (char in value) {
-      var byte = char.bytes[0]
+    for (i in 0...value.byteCount_) {
+      var byte = value.byteAt_(i)
       if (byte <= 32 || byte == 127) {
         Fiber.abort("Invalid URL: control characters are not allowed")
       }
@@ -1431,7 +1450,13 @@ class Http {
         Http.storeCookies(rawHeaders, current)
       }
       var status = response[0]
-      var location = Http.locationOf_(rawHeaders)
+      // Only a 3xx can redirect, and scanning the header block for Location is
+      // a per-line allocation on a path that runs for every call. A transport
+      // error also skips it: the hop is reported as-is.
+      var location = null
+      if (_error == 0 && status >= 300 && status < 400) {
+        location = Http.locationOf_(rawHeaders)
+      }
       if (_error != 0 || status < 300 || status >= 400 || location == null || hops >= 10) {
         _status = status
         _fullHeaders = rawHeaders
@@ -1460,13 +1485,18 @@ class Http {
 
     _headers = {}
     if (_fullHeaders) {
-      var tmp
-      var headerName
-      var headerValue
+      // Split each line on its first ':' instead of split(":") + join(":"): the
+      // value is everything after the first separator, and the old form built
+      // a one-element list per line and another per header on every call.
       for (line in _fullHeaders.split("\n")) {
-        tmp = line.split(":")
-        headerName = tmp.removeAt(0).trim().lower
-        headerValue = tmp.join(":").trim().lower
+        var sep = line.indexOf(":")
+        if (sep < 0) {
+          var name = line.trim().lower
+          if (name != "") _headers[name] = ""
+          continue
+        }
+        var headerName = line[0...sep].trim().lower
+        var headerValue = line[sep + 1...line.count].trim().lower
         // A line with no field name is not a header; storing it under "" made
         // headers(null) return upstream-controlled text.
         if (headerName != "") _headers[headerName] = headerValue
@@ -1663,14 +1693,21 @@ class Http {
   // the multi-label suffix path without shipping a suffix list.
   static storeCookies(rawHeaders, url) {
     if (rawHeaders == "") return
-    var scope = urlScope_(url)
-    var reqHost = scope["host"]
+    // urlScope_ and the parse below used to run on every response even though
+    // almost none sets a cookie. The scope is now resolved only once a
+    // Set-Cookie line is actually seen.
+    var scope = null
+    var reqHost = ""
     if (!__cookieJar) __cookieJar = {}
     for (line in rawHeaders.split("\n")) {
       var sep = line.indexOf(":")
       if (sep <= 0) continue
       var headerName = line[0...sep].trim().lower
       if (headerName != "set-cookie") continue
+      if (scope == null) {
+        scope = urlScope_(url)
+        reqHost = scope["host"]
+      }
       var value = line[sep + 1...line.count].trim()
       var parts = value.split(";")
       var kv = parts[0].split("=")

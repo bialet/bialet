@@ -33,6 +33,14 @@
 // One curl handle per process; see http_call_perform for why. Owned by this
 // file and released in http_call_cleanup(), before curl_global_cleanup().
 static CURL* reusable_handle = NULL;
+
+/* The header block of the previous call and the slist built from it. Wren
+ * rebuilds the same few lines for every call (the default Content-Type, the
+ * same Authorization), and rebuilding the list cost a strdup plus one malloc
+ * per line. The comparison is by content; this file owns both the copy and the
+ * list, released when the block changes and in http_call_cleanup(). */
+static char*              cached_header_text = NULL;
+static struct curl_slist* cached_header_list = NULL;
 #endif
 
 /*
@@ -1018,6 +1026,104 @@ static char* build_request(const struct ParsedUrl*   url,
 }
 #endif
 
+#ifndef _WIN32
+/* Options that do not vary between calls, grouped in one place. They still have
+ * to be re-applied after curl_easy_reset(), which the caller does on every
+ * call: removing the reset to skip this work was measured (~1us of the ~2us
+ * fixed C cost) and rejected -- libcurl keeps the previous request's method,
+ * so clearing CURLOPT_POSTFIELDS on a handle that was left in POST state made
+ * the next GET go out with "Transfer-Encoding: chunked" and
+ * "Expect: 100-continue", which a strict server answers with 400. Correctness
+ * first; the setopts cost ~0.4us in total. */
+static void http_configure_handle(CURL* handle) {
+  curl_easy_setopt(handle, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_2TLS);
+  /* Restrict both the request and any redirect to http/https. Without this a
+   * Wren app could read local files through file://, and curl's redirect
+   * defaults also permit ftp/ftps -- so a redirect could move a request onto a
+   * scheme the app never asked for. Certificate and hostname verification are
+   * stated explicitly rather than relied on as library defaults. */
+  /* The *_STR forms arrived in libcurl 7.85; Ubuntu 22.04 still ships 7.81, so
+   * fall back to the deprecated bitmask options there. */
+#if LIBCURL_VERSION_NUM >= 0x075500
+  curl_easy_setopt(handle, CURLOPT_PROTOCOLS_STR, "http,https");
+  curl_easy_setopt(handle, CURLOPT_REDIR_PROTOCOLS_STR, "http,https");
+#else
+  curl_easy_setopt(handle, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
+  curl_easy_setopt(handle, CURLOPT_REDIR_PROTOCOLS,
+                   CURLPROTO_HTTP | CURLPROTO_HTTPS);
+#endif
+  curl_easy_setopt(handle, CURLOPT_SSL_VERIFYPEER, 1L);
+  curl_easy_setopt(handle, CURLOPT_SSL_VERIFYHOST, 2L);
+  /* Bialet is multi-threaded (cron, dmon, the request worker). Without this,
+   * libcurl builds that lack the threaded resolver implement the DNS timeout
+   * with alarm()/SIGALRM, which is process-wide: a slow lookup could deliver
+   * SIGALRM to another thread and take the whole process down. */
+  curl_easy_setopt(handle, CURLOPT_NOSIGNAL, 1L);
+  /* For completeness */
+  curl_easy_setopt(handle, CURLOPT_ACCEPT_ENCODING, "");
+  /* Do not follow redirects in the transport: it merges every hop's header
+   * block into one buffer, so a Set-Cookie from the redirect target would be
+   * attributed to the requested host. The Wren layer follows redirects one hop
+   * at a time and scopes each hop's cookies to the host that emitted them. */
+  curl_easy_setopt(handle, CURLOPT_FOLLOWLOCATION, 0L);
+  curl_easy_setopt(handle, CURLOPT_AUTOREFERER, 1L);
+  curl_easy_setopt(handle, CURLOPT_MAXREDIRS, 0L);
+  /* Speed up the connection using IPv4 only */
+  curl_easy_setopt(handle, CURLOPT_IPRESOLVE, CURL_IPRESOLVE_V4);
+  curl_easy_setopt(handle, CURLOPT_WRITEFUNCTION, write_callback);
+  curl_easy_setopt(handle, CURLOPT_HEADERFUNCTION, header_callback);
+  /* hard cap on the transfer size; the callbacks enforce it too */
+  curl_easy_setopt(handle, CURLOPT_MAXFILESIZE_LARGE,
+                   (curl_off_t)MAX_HTTP_RESPONSE_SIZE);
+  /* Small requests on a reused connection: no Nagle/delayed-ACK stall.
+   * libcurl already defaults TCP_NODELAY to 1; keepalive is what makes an
+   * idle pooled connection detectable instead of silently dead. */
+  curl_easy_setopt(handle, CURLOPT_TCP_NODELAY, 1L);
+  curl_easy_setopt(handle, CURLOPT_TCP_KEEPALIVE, 1L);
+}
+
+/* The slist for [raw_headers], rebuilt only when the block's content changes.
+ * Returns NULL for an empty block (which curl reads as "no extra headers") and
+ * sets *failed when an allocation fails. */
+static struct curl_slist* http_headers_for(const char* raw_headers, int* failed) {
+  *failed = 0;
+  if(cached_header_text != NULL && strcmp(cached_header_text, raw_headers) == 0)
+    return cached_header_list;
+
+  struct curl_slist* list = NULL;
+  /* One copy survives as the cache key; strtok_r consumes the other. */
+  char* key = strdup(raw_headers);
+  char* text = strdup(raw_headers);
+  if(key == NULL || text == NULL) {
+    free(key);
+    free(text);
+    *failed = 1;
+    return NULL;
+  }
+  char* saveptr = NULL;
+  char* line = strtok_r(text, "\n", &saveptr);
+  while(line != NULL) {
+    struct curl_slist* grown = curl_slist_append(list, line);
+    if(grown == NULL) {
+      curl_slist_free_all(list);
+      free(key);
+      free(text);
+      *failed = 1;
+      return NULL;
+    }
+    list = grown;
+    line = strtok_r(NULL, "\n", &saveptr);
+  }
+  free(text);
+
+  curl_slist_free_all(cached_header_list);
+  free(cached_header_text);
+  cached_header_list = list;
+  cached_header_text = key;
+  return list;
+}
+#endif
+
 void http_call_init(struct BialetConfig* config) {
   (void)config;
 #ifndef _WIN32
@@ -1037,6 +1143,11 @@ void http_call_init(struct BialetConfig* config) {
 
 void http_call_cleanup(void) {
 #ifndef _WIN32
+  /* The header cache belongs to this file, not to curl. */
+  curl_slist_free_all(cached_header_list);
+  cached_header_list = NULL;
+  free(cached_header_text);
+  cached_header_text = NULL;
   /* The handle first: curl_global_cleanup() while a handle is alive is misuse. */
   if(reusable_handle != NULL) {
     curl_easy_cleanup(reusable_handle);
@@ -1300,46 +1411,20 @@ void http_call_perform(struct HttpRequest* request, struct HttpResponse* respons
     response->error_message = string_safe_copy("Failed to init curl");
     return;
   }
-  curl_easy_setopt(handle, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_2TLS);
+  http_configure_handle(handle);
+
+  /* Per-call options. */
   curl_easy_setopt(handle, CURLOPT_URL, url);
   curl_easy_setopt(handle, CURLOPT_CUSTOMREQUEST, method);
-  /* Restrict both the request and any redirect to http/https. Without this a
-   * Wren app could read local files through file://, and curl's redirect
-   * defaults also permit ftp/ftps -- so a redirect could move a request onto a
-   * scheme the app never asked for. Certificate and hostname verification are
-   * stated explicitly rather than relied on as library defaults. */
-  /* The *_STR forms arrived in libcurl 7.85; Ubuntu 22.04 still ships 7.81, so
-   * fall back to the deprecated bitmask options there. */
-#if LIBCURL_VERSION_NUM >= 0x075500
-  curl_easy_setopt(handle, CURLOPT_PROTOCOLS_STR, "http,https");
-  curl_easy_setopt(handle, CURLOPT_REDIR_PROTOCOLS_STR, "http,https");
-#else
-  curl_easy_setopt(handle, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
-  curl_easy_setopt(handle, CURLOPT_REDIR_PROTOCOLS,
-                   CURLPROTO_HTTP | CURLPROTO_HTTPS);
-#endif
-  curl_easy_setopt(handle, CURLOPT_SSL_VERIFYPEER, 1L);
-  curl_easy_setopt(handle, CURLOPT_SSL_VERIFYHOST, 2L);
-  /* Bialet is multi-threaded (cron, dmon, the request worker). Without this,
-   * libcurl builds that lack the threaded resolver implement the DNS timeout
-   * with alarm()/SIGALRM, which is process-wide: a slow lookup could deliver
-   * SIGALRM to another thread and take the whole process down. */
-  curl_easy_setopt(handle, CURLOPT_NOSIGNAL, 1L);
+
   /* Headers */
-  char* header_string = strdup(raw_headers);
-  if(header_string == NULL) {
+  int failed = 0;
+  headers = http_headers_for(raw_headers, &failed);
+  if(failed) {
     response->error = 1;
     response->error_message = string_safe_copy("Out of memory building headers");
     return;
   }
-  char* saveptr = NULL;
-  char* header_line = strtok_r(header_string, "\n", &saveptr);
-  while(header_line != NULL) {
-    // Add each header line to the slist
-    headers = curl_slist_append(headers, header_line);
-    header_line = strtok_r(NULL, "\n", &saveptr);
-  }
-  free(header_string);
   curl_easy_setopt(handle, CURLOPT_HTTPHEADER, headers);
 
   // An empty value would still make curl emit "Authorization: Basic Og==", a
@@ -1352,36 +1437,22 @@ void http_call_perform(struct HttpRequest* request, struct HttpResponse* respons
   if(strlen(postData) > 0) {
     curl_easy_setopt(handle, CURLOPT_POSTFIELDS, postData);
   }
-  /* For completeness */
-  curl_easy_setopt(handle, CURLOPT_ACCEPT_ENCODING, "");
-  /* Do not follow redirects in the transport: it merges every hop's header
-   * block into one buffer, so a Set-Cookie from the redirect target would be
-   * attributed to the requested host. The Wren layer follows redirects one hop
-   * at a time and scopes each hop's cookies to the host that emitted them. */
-  curl_easy_setopt(handle, CURLOPT_FOLLOWLOCATION, 0L);
-  curl_easy_setopt(handle, CURLOPT_AUTOREFERER, 1L);
-  curl_easy_setopt(handle, CURLOPT_MAXREDIRS, 0L);
   /* each transfer needs to be done within this many milliseconds */
   curl_easy_setopt(handle, CURLOPT_TIMEOUT_MS, timeout);
   /* connect fast or fail */
   curl_easy_setopt(handle, CURLOPT_CONNECTTIMEOUT_MS, connectTimeout);
-  /* Speed up the connection using IPv4 only */
-  curl_easy_setopt(handle, CURLOPT_IPRESOLVE, CURL_IPRESOLVE_V4);
 
-  curl_easy_setopt(handle, CURLOPT_WRITEFUNCTION, write_callback);
   curl_easy_setopt(handle, CURLOPT_WRITEDATA, &chunk);
-  curl_easy_setopt(handle, CURLOPT_HEADERFUNCTION, header_callback);
   curl_easy_setopt(handle, CURLOPT_HEADERDATA, &header_chunk);
-  /* hard cap on the transfer size; the callbacks enforce it too */
-  curl_easy_setopt(handle, CURLOPT_MAXFILESIZE_LARGE,
-                   (curl_off_t)MAX_HTTP_RESPONSE_SIZE);
 
   res = curl_easy_perform(handle);
 
-  response->body =
-      chunk.response ? string_safe_copy(chunk.response) : string_safe_copy("");
-  response->headers = header_chunk.response ? string_safe_copy(header_chunk.response)
-                                            : string_safe_copy("");
+  /* Ownership moves to the caller (the Wren primitive and the remote-module
+   * loader free these); copying them again duplicated the whole body and
+   * header block on every call. */
+  response->body = chunk.response ? chunk.response : string_safe_copy("");
+  response->headers =
+      header_chunk.response ? header_chunk.response : string_safe_copy("");
 
   /* Get HTTP status code */
   curl_easy_getinfo(handle, CURLINFO_RESPONSE_CODE, &http_code);
@@ -1394,10 +1465,8 @@ void http_call_perform(struct HttpRequest* request, struct HttpResponse* respons
     response->error_message = string_safe_copy(curl_easy_strerror(res));
   }
 
-  /* always cleanup the per-call lists; the handle stays for the next call */
-  free(chunk.response);
-  free(header_chunk.response);
-  curl_slist_free_all(headers);
+  /* The buffers now belong to response; the header slist is cached, and the
+   * handle stays for the next call. */
 
 #endif
 

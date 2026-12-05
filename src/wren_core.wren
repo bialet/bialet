@@ -347,27 +347,52 @@ class String is Sequence {
   }
 
   // Add lower and upper case from https://github.com/wren-lang/wren/issues/1134
-  // Collect into a list and join once: growing the result with `+` in the loop
-  // copied the whole prefix per code point.
+  // The mapping is unchanged (ASCII plus the Latin-1 blocks), but only the code
+  // points that actually map are rebuilt: everything else is kept as verbatim
+  // slices. Allocating one string per code point cost ~0.4us per character, and
+  // lower() runs on every header name, header value and URL of an HTTP call.
   lower {
-    var output = []
-    for (c in codePoints) {
-        if ((c >= 65 && c <= 90) || (c >= 192 && c <= 214) || (c >= 216 && c <= 222)) {
-            c = c + 32
-        }
-        output.add(String.fromCodePoint(c))
-    }
-    return output.join("")
+    return lowerUpper_(true)
   }
   upper {
-    var output = []
-    for (c in codePoints) {
-        if ((c >= 97 && c <= 122) || (c >= 224 && c <= 246) || (c >= 248 && c <= 254)) {
-            c = c - 32
+    return lowerUpper_(false)
+  }
+  lowerUpper_(toLower) {
+    var size = byteCount_
+    var parts = null
+    var last = 0
+    var off = iterate(null)
+    // iterate() has no next offset at the last code point: it returns null, and
+    // calling it again with that value is out of bounds.
+    while (off != null && off != false) {
+      var next = iterate(off)
+      var nextOff = (next == null || next == false) ? size : next
+      var c = codePointAt_(off)
+      var mapped = c
+      if (toLower) {
+        if ((c >= 65 && c <= 90) || (c >= 192 && c <= 214) || (c >= 216 && c <= 222)) {
+          mapped = c + 32
         }
-        output.add(String.fromCodePoint(c))
+      } else {
+        if ((c >= 97 && c <= 122) || (c >= 224 && c <= 246) || (c >= 248 && c <= 254)) {
+          mapped = c - 32
+        }
+      }
+      if (mapped != c) {
+        if (!parts) parts = []
+        if (off > last) parts.add(this[last...off])
+        // A malformed sequence rejects the whole conversion, as the old
+        // per-code-point implementation did in String.fromCodePoint.
+        if (mapped > 0x10ffff || mapped < 0) String.fromCodePoint(mapped)
+        parts.add(String.fromCodePoint(mapped))
+        last = nextOff
+      }
+      off = next
     }
-    return output.join("")
+    // Nothing to convert: the string already is in the requested case.
+    if (!parts) return this
+    if (last < size) parts.add(this[last..-1])
+    return parts.join("")
   }
 
   // Escapes the five HTML specials in runs. The previous version built the
