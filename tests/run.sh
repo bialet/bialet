@@ -2254,6 +2254,8 @@ run_test "Third party modules         " "emoji"           200 "❤️"
 if [[ "$ECHO_REACHABLE" == 1 ]]; then
   run_test "Http POST PUT DELETE        " "http-methods?target=http://$HOST:$ECHO_PORT" 200 "POST|PUT|DELETE|GET|GET"
   run_test "Http client headers/auth/json " "http-client?target=http://$HOST:$ECHO_PORT" 200 "hello|Basic YWRtaW46c2VjcmV0|v|null"
+  run_test "Http handle reuse resets state" "http-reuse?target=http://$HOST:$ECHO_PORT" 200 \
+    "Basic YWRtaW46c2VjcmV0|no-auth|hello|no-header|v||done"
   run_test "Http bearer token option    " "http-options?which=token&target=http://$HOST:$ECHO_PORT" 200 "Bearer secret-token"
   run_test "Http form-encoded option    " "http-options?which=form&target=http://$HOST:$ECHO_PORT" 200 "v1=hello world"
   run_test "Http cookie jar round-trip  " "http-options?which=cookie&target=http://$HOST:$ECHO_PORT&other=http://localhost:$ECHO_PORT" 200 "session=abc123"
@@ -3372,6 +3374,18 @@ fi
 # Tests - Query binding limits
 run_test "Query four params and paging" "query-pagination" 200 "four:5|page:2|first:3"
 
+# Tests - Prepared statements are reused without leaking state
+# The worker keeps a bounded cache of statements keyed by SQL text. Rebinding
+# the same SQL with a different type, with fewer parameters, after a query
+# error and after a DROP/CREATE must all behave exactly like a fresh prepare.
+run_test "Cached statement rebinds     " "query-cache" 200 \
+  "num:7.0|str:hola|one:9.0|idok:true|cnt:true"
+run_test "Cached statement after error " "query-cache-error" 500
+run_test "Cached statement still binds " "query-cache" 200 \
+  "num:7.0|str:hola|one:9.0|idok:true|cnt:true"
+run_test "Cached statement reprepares  " "query-cache-schema" 200 "schema:5"
+run_test "Cached statement reprepares 2" "query-cache-schema" 200 "schema:5"
+
 # Tests - forms
 run_test "Post keeps the last value   " "request-contract" "a=1&a=2" 200 "2|7|true"
 
@@ -3796,6 +3810,58 @@ WREN
   fi
 else
   skip_test "Cron tick writes reach the DB" "requires local binary access"
+fi
+
+# Tests - Cron ticks are aligned to the wall clock
+# cron_thread used to run `sleep(60)` after every tick, so each tick added its
+# own duration to the schedule. A 20 s tick shifted the phase by a minute every
+# three ticks and the wall-clock minute had no tick at all: Cron.at() silently
+# missed it. The suite sets BIALET_CRON_TICK_SECONDS=2 and starts on an odd
+# second: the first tick is immediate (odd), every aligned tick after it is
+# even. The old loop keeps the startup parity, so every later tick was odd.
+if [[ "$TARGET_EXEC" != "-" && "$IS_WINE" == 0 ]]; then
+  align_line=$LINENO
+  align_root=$(mktemp -d)
+  align_log=/tmp/tests-cron-align.log
+  rm -f "$align_log"
+  printf 'System.print("ALIGN-TICK")\n' > "$align_root/_cron.wren"
+  printf 'return "ok"\n' > "$align_root/index.wren"
+  require_free_port "$HOST" "$CRON_PORT" "cron alignment server"
+  align_odd_start=0
+  for _ in $(seq 1 60); do
+    if [[ $((10#$(date +%S) % 2)) -eq 1 ]]; then align_odd_start=1; break; fi
+    sleep 0.1
+  done
+  BIALET_CRON_TICK_SECONDS=2 "$TARGET_EXEC" -h "$HOST" -p "$CRON_PORT" \
+    "$align_root" > "$align_log" 2>&1 &
+  disown
+  wait_port "$HOST" "$CRON_PORT" 10
+  align_deadline=$(( $(now_ms) + 14000 ))
+  while [[ $(grep -c "ALIGN-TICK" "$align_log" 2>/dev/null) -lt 5 \
+        && $(now_ms) -lt $align_deadline ]]; do
+    sleep 0.3
+  done
+  stop_matching_servers "$TARGET_EXEC -h $HOST -p $CRON_PORT $align_root"
+  rm -rf "$align_root"
+  align_even=0
+  align_odd=0
+  while IFS= read -r align_sec; do
+    [[ -z "$align_sec" ]] && continue
+    if [[ $((10#$align_sec % 2)) -eq 0 ]]; then
+      align_even=$((align_even + 1))
+    else
+      align_odd=$((align_odd + 1))
+    fi
+  done < <(grep "ALIGN-TICK" "$align_log" 2>/dev/null | tail -n +2 \
+    | sed -E 's/^[0-9-]+ [0-9]{2}:[0-9]{2}:([0-9]{2}).*/\1/')
+  if [[ "$align_odd_start" == 1 && "$align_even" -ge 3 && "$align_odd" -eq 0 ]]; then
+    report_result "Cron ticks align to the clock" "$align_line" 0
+  else
+    report_result "Cron ticks align to the clock" "$align_line" 1 \
+      "even:$align_even odd:$align_odd (log: $align_log)"
+  fi
+else
+  skip_test "Cron ticks align to the clock" "requires local POSIX binary access"
 fi
 
 # Tests - Cron does not delay the server at startup

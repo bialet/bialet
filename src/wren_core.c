@@ -3119,6 +3119,10 @@ DEF_PRIMITIVE(query_fetch) {
       wrenMapSet(vm, row, names->elements.data[j], colValue);
     }
     wrenValueBufferWrite(vm, &list->elements, OBJ_VAL(row));
+    // The row now lives in Wren. Release its C copy here instead of at the end
+    // of the call: a large SELECT then peaks at the larger of the two
+    // representations instead of holding both at once.
+    free_bialet_query_result(&query->results[i]);
   }
   vm->nextGC = saved_next_gc;
   free_bialet_query(query);

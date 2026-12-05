@@ -78,6 +78,10 @@ exits. That isolation is the point:
 The whole cron file is evaluated once on every start, so `Cron.every(1)` always
 has a first tick during boot.
 
+Ticks are aligned to the wall clock: each one starts at a minute boundary. A
+tick that overruns skips its minute instead of shifting every later one, so
+`Cron.at(4, 30)` keeps matching 04:30 rather than drifting off it.
+
 A fork that waits more than 100 ms for the database lock still logs
 `Warning fork delayed ...`. Now only a file-watch migration can cause it: it
 holds the lock while its Wren code runs.

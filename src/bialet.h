@@ -212,6 +212,11 @@ int  add_result_row(BialetQuery* query, int resultIndex, const char* name,
 int  add_result(BialetQuery* query);
 int  add_parameter(BialetQuery* query, const char* value, BialetQueryType type);
 void free_bialet_query(BialetQuery* query);
+/* Releases one materialized result set. query_fetch() converts a result into
+ * Wren objects and then calls this, so a large SELECT does not keep the C copy
+ * alive for the whole build (the peak is the bigger of the two, not the sum).
+ * Safe to call twice: it nulls what it freed. */
+void free_bialet_query_result(BialetQueryResult* result);
 
 /* Welcome, not found and error pages */
 #define BIALET_HEADERS                                                              \

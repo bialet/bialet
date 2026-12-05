@@ -29,6 +29,12 @@
 // loader path, amplify disk usage) through an unbounded response.
 #define MAX_HTTP_RESPONSE_SIZE (50 * 1024 * 1024)
 
+#ifndef _WIN32
+// One curl handle per process; see http_call_perform for why. Owned by this
+// file and released in http_call_cleanup(), before curl_global_cleanup().
+static CURL* reusable_handle = NULL;
+#endif
+
 /*
  * Test-only outbound HTTP stubs. See http_call.h for why the registry lives in
  * C. The arrays are process-global and fixed-size; the -T runner is single
@@ -1031,6 +1037,11 @@ void http_call_init(struct BialetConfig* config) {
 
 void http_call_cleanup(void) {
 #ifndef _WIN32
+  /* The handle first: curl_global_cleanup() while a handle is alive is misuse. */
+  if(reusable_handle != NULL) {
+    curl_easy_cleanup(reusable_handle);
+    reusable_handle = NULL;
+  }
   /* Matching teardown for curl_global_init; previously never called. */
   curl_global_cleanup();
 #else
@@ -1269,7 +1280,21 @@ void http_call_perform(struct HttpRequest* request, struct HttpResponse* respons
   long        connectTimeout =
       request->connectTimeout > 0 ? request->connectTimeout : 2000L;
 
-  handle = curl_easy_init();
+  /* One handle per process. A fresh curl_easy_init() per call threw away the
+   * connection cache, so every Http.get paid a new TCP connect and TLS
+   * handshake to the same host -- the dominant cost of a route that calls an
+   * API, and of a page that makes two calls. curl_easy_reset() restores the
+   * defaults (so no option, header, body or credential leaks into the next
+   * call) and keeps the live connections, the DNS cache and the cookie store;
+   * the framework keeps no curl cookies of its own (Wren scopes them per host
+   * and sends them as headers). A tick runs in its own process, so the only
+   * concurrent users would be two requests in one worker, which does not
+   * happen. */
+  if(reusable_handle == NULL)
+    reusable_handle = curl_easy_init();
+  else
+    curl_easy_reset(reusable_handle);
+  handle = reusable_handle;
   if(!handle) {
     response->error = 1;
     response->error_message = string_safe_copy("Failed to init curl");
@@ -1305,7 +1330,6 @@ void http_call_perform(struct HttpRequest* request, struct HttpResponse* respons
   if(header_string == NULL) {
     response->error = 1;
     response->error_message = string_safe_copy("Out of memory building headers");
-    curl_easy_cleanup(handle);
     return;
   }
   char* saveptr = NULL;
@@ -1370,10 +1394,9 @@ void http_call_perform(struct HttpRequest* request, struct HttpResponse* respons
     response->error_message = string_safe_copy(curl_easy_strerror(res));
   }
 
-  /* always cleanup */
+  /* always cleanup the per-call lists; the handle stays for the next call */
   free(chunk.response);
   free(header_chunk.response);
-  curl_easy_cleanup(handle);
   curl_slist_free_all(headers);
 
 #endif

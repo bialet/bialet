@@ -269,11 +269,51 @@ static void cron_run() {
 #endif
 }
 
+// Seconds between cron ticks. 60 in production. The test suite sets
+// BIALET_CRON_TICK_SECONDS to a small value so it can prove the minute-boundary
+// alignment without waiting a real minute; anything outside 1..60 is ignored.
+static int cron_tick_seconds = 60;
+
+#ifndef _WIN32
+// Sleeps until the next tick boundary. The old loop ran `sleep(60)` after each
+// tick, so every tick added its own duration to the schedule: a 20 s tick
+// shifted the phase by 20 s a minute, and once the drift crossed a minute the
+// wall-clock minute had no tick at all -- Cron.at(4, 30) simply never matched
+// that day, silently. Aligning to the boundary keeps the phase fixed; a tick
+// that overruns skips minutes instead of moving every later one.
+static void sleep_until_next_tick(void) {
+  long            period = cron_tick_seconds > 0 ? cron_tick_seconds : 60;
+  long long       period_ms = (long long)period * 1000LL;
+  struct timespec now;
+  if(clock_gettime(CLOCK_REALTIME, &now) != 0) {
+    // No clock: fall back to a plain period sleep rather than spinning.
+    struct timespec plain = {period, 0};
+    nanosleep(&plain, NULL);
+    return;
+  }
+  // Milliseconds, not whole seconds: truncating to time(NULL) made the wake
+  // land up to a second after the boundary (a tick computed at 34.999 slept
+  // two full seconds), which showed up as a shifted schedule.
+  long long elapsed_ms = (long long)now.tv_sec * 1000LL + now.tv_nsec / 1000000LL;
+  long long wait_ms = period_ms - (elapsed_ms % period_ms);
+  struct timespec ts;
+  ts.tv_sec = (time_t)(wait_ms / 1000LL);
+  ts.tv_nsec = (long)((wait_ms % 1000LL) * 1000000LL);
+  // EINTR only shortens the sleep; nanosleep writes the remainder back.
+  while(keep_running && nanosleep(&ts, &ts) == -1 && errno == EINTR) {
+  }
+}
+#endif
+
 void* cron_thread(void* arg) {
   (void)arg;
-  while(1) {
+  while(keep_running) {
     cron_run();
+#ifdef _WIN32
     sleep(60);
+#else
+    sleep_until_next_tick();
+#endif
   }
   return NULL;
 }
@@ -1009,6 +1049,16 @@ int main(int argc, char* argv[]) {
   int       status;
   pthread_t cron_tid;
   int       cron_started = 0;
+
+  // Test-only: a shorter tick lets the suite prove the boundary alignment in
+  // seconds. Bounded so a stray value cannot turn the cron thread into a busy
+  // loop; production never sets it.
+  const char* cron_period = getenv("BIALET_CRON_TICK_SECONDS");
+  if(cron_period != NULL) {
+    int value = atoi(cron_period);
+    if(value >= 1 && value <= 60)
+      cron_tick_seconds = value;
+  }
 
   // The cron thread is started in the parent branch below, once the HTTP child
   // reports ready, not here. A tick forks its own process and that fork goes

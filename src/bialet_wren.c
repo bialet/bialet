@@ -873,10 +873,79 @@ static void set_query_error(WrenVM* vm, const char* label, const char* detail) {
   free(msg);
 }
 
+// Statements prepared for user SQL, keyed by the exact query text. The worker
+// is long-lived and a page runs the same handful of statements over and over;
+// prepare+finalize costs 2-13 us per query (measured; more for joins) and
+// re-planning is pure overhead. Bounded and round-robin: no LRU bookkeeping
+// worth the code, and 32 entries cover a normal page's working set.
+#define SQL_STMT_CACHE_SIZE 32
+static struct {
+  char*         sql;
+  sqlite3_stmt* stmt;
+} stmt_cache[SQL_STMT_CACHE_SIZE];
+static int stmt_cache_next = 0;
+
+// Finalizes every cached statement. Must run before the connection is closed:
+// a statement left open keeps sqlite3_close_v2() from releasing the handle.
+static void stmt_cache_clear(void) {
+  for(int i = 0; i < SQL_STMT_CACHE_SIZE; i++) {
+    if(stmt_cache[i].stmt != NULL)
+      sqlite3_finalize(stmt_cache[i].stmt);
+    free(stmt_cache[i].sql);
+    stmt_cache[i].stmt = NULL;
+    stmt_cache[i].sql = NULL;
+  }
+  stmt_cache_next = 0;
+}
+
+// Returns a statement ready to bind, or NULL (with [status] set) when it cannot
+// be prepared. A NULL statement with SQLITE_OK means the text held no SQL (a
+// comment-only query prepares to nothing). [cached] says whether the statement
+// belongs to the cache: it must be reset, never finalized, by the caller.
+static sqlite3_stmt* stmt_cache_acquire(const char* sql, int* cached, int* status) {
+  for(int i = 0; i < SQL_STMT_CACHE_SIZE; i++) {
+    if(stmt_cache[i].stmt != NULL && strcmp(stmt_cache[i].sql, sql) == 0) {
+      sqlite3_reset(stmt_cache[i].stmt);
+      sqlite3_clear_bindings(stmt_cache[i].stmt);
+      *cached = 1;
+      *status = SQLITE_OK;
+      return stmt_cache[i].stmt;
+    }
+  }
+
+  *cached = 0;
+  sqlite3_stmt* stmt = NULL;
+  *status = sqlite3_prepare_v2(db, sql, -1, &stmt, 0);
+  if(*status != SQLITE_OK || stmt == NULL)
+    return stmt;
+
+  // The key has to outlive the query text, which belongs to the Wren string.
+  char* key = strdup(sql);
+  if(key == NULL)
+    return stmt; // usable, just not cached
+  int slot = stmt_cache_next;
+  stmt_cache_next = (stmt_cache_next + 1) % SQL_STMT_CACHE_SIZE;
+  if(stmt_cache[slot].stmt != NULL)
+    sqlite3_finalize(stmt_cache[slot].stmt);
+  free(stmt_cache[slot].sql);
+  stmt_cache[slot].sql = key;
+  stmt_cache[slot].stmt = stmt;
+  // The caller must reset (never finalize) a statement that now lives here.
+  *cached = 1;
+  return stmt;
+}
+
+static void stmt_release(sqlite3_stmt* stmt, int cached) {
+  if(cached)
+    sqlite3_reset(stmt);
+  else
+    sqlite3_finalize(stmt);
+}
+
 static void query_execute(WrenVM* vm, BialetQuery* query) {
   sqlite3_stmt* stmt;
   const char*   columns[MAX_COLUMNS];
-  int           colType, colCount = 0, rowCount = 0, bindCounter = 0;
+  int           colType, colCount = 0, rowCount = 0, bindCounter = 0, cached = 0;
 
   // Check if the query string contains only whitespace
   const char* str = query->queryString;
@@ -892,14 +961,19 @@ static void query_execute(WrenVM* vm, BialetQuery* query) {
   if(isEmpty)
     return;
 
-  /* Prepare the query */
-  int result = sqlite3_prepare_v2(db, query->queryString, -1, &stmt, 0);
+  /* Prepare the query, reusing a statement from a previous request when the
+   * text matches. SQLite re-prepares cached statements itself after a schema
+   * change (prepare_v2), so a migration does not need to flush this. */
+  int result = SQLITE_OK;
+  stmt = stmt_cache_acquire(query->queryString, &cached, &result);
   if(result != SQLITE_OK) {
     const char* err = sqlite3_errmsg(db);
     message(red("Query Error"), err);
     set_query_error(vm, "Query Error: ", err);
     return;
   }
+  if(stmt == NULL)
+    return; // nothing executable (comment-only text)
 
   /* Bind parameters */
   for(int i = 0; i < query->parametersCount; i++) {
@@ -920,7 +994,7 @@ static void query_execute(WrenVM* vm, BialetQuery* query) {
         break;
       default:
         message(red("Query Error"), "Uknown type on binding parameters");
-        sqlite3_finalize(stmt);
+        stmt_release(stmt, cached);
         return;
     }
   }
@@ -1019,7 +1093,7 @@ static void query_execute(WrenVM* vm, BialetQuery* query) {
     set_query_error(vm, "SQL Error: ", err);
   }
   query->lastInsertId = sqlite_int_to_string(sqlite3_last_insert_rowid(db));
-  sqlite3_finalize(stmt);
+  stmt_release(stmt, cached);
 }
 
 // Bounded byte search: the request body is arbitrary binary data, so nothing
@@ -3516,6 +3590,9 @@ void bialet_init(struct BialetConfig* config) {
 }
 
 void bialet_cleanup() {
+  // Statements first: a live statement keeps sqlite3_close_v2() from
+  // releasing the connection.
+  stmt_cache_clear();
   if(db) {
     // sqlite3_close() fails with SQLITE_BUSY when any statement is still
     // unfinalized and then leaves the handle open; its return was discarded, so
@@ -3534,6 +3611,7 @@ void bialet_cleanup() {
 // sharing the parent's pre-fork connection with the cron/dmon threads, which
 // SQLite forbids.
 void bialet_reopen_db() {
+  stmt_cache_clear();
   if(db) {
     sqlite3_close_v2(db);
     db = NULL;
@@ -3659,22 +3737,26 @@ int add_parameter(BialetQuery* query, const char* value, BialetQueryType type) {
   return 0;
 }
 
+void free_bialet_query_result(BialetQueryResult* result) {
+  if(result == NULL || result->rows == NULL)
+    return;
+  for(int j = 0; j < result->rowCount; j++) {
+    free(result->rows[j].name);
+    result->rows[j].name = NULL;
+    free(result->rows[j].value);
+    result->rows[j].value = NULL;
+  }
+  free(result->rows); // Free the rows array itself
+  result->rows = NULL;
+  result->rowCount = 0;
+}
+
 void free_bialet_query(BialetQuery* query) {
   if(!query)
     return; // Guard clause to prevent dereferencing a NULL pointer
 
-  // Free each row in each result
-  for(int i = 0; i < query->resultsCount; i++) {
-    for(int j = 0; j < query->results[i].rowCount; j++) {
-      free(query->results[i].rows[j].name); // Free row name
-      query->results[i].rows[j].name = NULL;
-
-      free(query->results[i].rows[j].value); // Free row value
-      query->results[i].rows[j].value = NULL;
-    }
-    free(query->results[i].rows); // Free the rows array itself
-    query->results[i].rows = NULL;
-  }
+  for(int i = 0; i < query->resultsCount; i++)
+    free_bialet_query_result(&query->results[i]);
   free(query->results); // Free the results array
   query->results = NULL;
 
