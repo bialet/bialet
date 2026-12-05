@@ -69,6 +69,21 @@ typedef int bialet_socket_t;
 // bounded to a few seconds.
 #define BIALET_SOCKET_TIMEOUT_MS (5000)
 
+// The timeout above, unless BIALET_SOCKET_TIMEOUT_MS (100..60000) overrides it
+// for this process. The suite uses a shorter one to prove the stalled-body
+// bound in a second instead of five; the range keeps a stray value from
+// disabling the timeout entirely.
+static int socket_timeout_ms = BIALET_SOCKET_TIMEOUT_MS;
+
+static void init_socket_timeout(void) {
+  const char* configured = getenv("BIALET_SOCKET_TIMEOUT_MS");
+  if(configured != NULL) {
+    int value = atoi(configured);
+    if(value >= 100 && value <= 60000)
+      socket_timeout_ms = value;
+  }
+}
+
 // Total wall-clock budget for reading a request body. The per-recv SO_RCVTIMEO
 // only bounds a single recv() call, so a peer that dribbles bytes just under
 // that timeout could otherwise hold the single-threaded accept loop forever.
@@ -570,7 +585,7 @@ static int send_head_and_body(bialet_socket_t fd, const char* head, size_t head_
 }
 
 // Applies receive/send timeouts so a half-open or stalling connection is
-// dropped after BIALET_SOCKET_TIMEOUT_MS instead of blocking the
+// dropped after socket_timeout_ms instead of blocking the
 // single-threaded accept/handle loop forever.
 //
 // Linux lists SO_RCVTIMEO and SO_SNDTIMEO among the socket options that
@@ -582,15 +597,15 @@ static int send_head_and_body(bialet_socket_t fd, const char* head, size_t head_
 
 static void set_socket_timeout(bialet_socket_t fd) {
 #ifdef _WIN32
-  DWORD timeout_ms = BIALET_SOCKET_TIMEOUT_MS;
+  DWORD timeout_ms = (DWORD)socket_timeout_ms;
   setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, setsockopt_val(&timeout_ms),
              sizeof(timeout_ms));
   setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, setsockopt_val(&timeout_ms),
              sizeof(timeout_ms));
 #else
   struct timeval tv;
-  tv.tv_sec = BIALET_SOCKET_TIMEOUT_MS / 1000;
-  tv.tv_usec = (BIALET_SOCKET_TIMEOUT_MS % 1000) * 1000;
+  tv.tv_sec = socket_timeout_ms / 1000;
+  tv.tv_usec = (socket_timeout_ms % 1000) * 1000;
   setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
   setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
 #endif
@@ -743,8 +758,8 @@ static void drain_request_body(bialet_socket_t fd, size_t bytes_remaining) {
     // the 413 path cannot park the only worker behind a peer that sent one byte
     // and stopped.
     long long wait_ms = remaining;
-    if(wait_ms > BIALET_SOCKET_TIMEOUT_MS)
-      wait_ms = BIALET_SOCKET_TIMEOUT_MS;
+    if(wait_ms > socket_timeout_ms)
+      wait_ms = socket_timeout_ms;
     if(!wait_readable(fd, (int)wait_ms))
       break;
     size_t want =
@@ -944,6 +959,7 @@ int start_server(struct BialetConfig* config) {
   }
 #endif
   bialet_config = *config;
+  init_socket_timeout();
   if(server_started_at == 0)
     server_started_at = time(NULL);
 
@@ -1697,7 +1713,7 @@ void handle_client(bialet_socket_t client_socket) {
   // peer that never sends CRLFCRLF parks the single accept loop for however
   // long this budget is, and 30 s per 70-byte request was a cheap outage. The
   // body phase keeps its own total budget below.
-  long long hdr_deadline = monotonic_ms() + BIALET_SOCKET_TIMEOUT_MS;
+  long long hdr_deadline = monotonic_ms() + socket_timeout_ms;
   for(;;) {
     long long remaining = hdr_deadline - monotonic_ms();
     if(remaining <= 0 || total_read >= sizeof(buffer) - 1)
@@ -1843,8 +1859,8 @@ void handle_client(bialet_socket_t client_socket) {
         if(remaining <= 0)
           break;
         int wait_ms = (int)remaining;
-        if(wait_ms > BIALET_SOCKET_TIMEOUT_MS)
-          wait_ms = BIALET_SOCKET_TIMEOUT_MS;
+        if(wait_ms > socket_timeout_ms)
+          wait_ms = socket_timeout_ms;
         if(!wait_readable(client_socket, wait_ms))
           break;
         ssize_t n = recv(client_socket, full_request + total_read,

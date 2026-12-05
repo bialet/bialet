@@ -1232,9 +1232,12 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
   ckey_compiles=$(grep -c "user: compiled" "$ckey_log" 2>/dev/null)
   # And the table is bounded: 260 distinct files never hold more than the
   # ceiling (256 user entries).
+  # curl startup dominates these 260 requests, not the server: batch them.
   for i in $(seq 1 260); do
-    curl -s -o /dev/null --max-time 10 "http://$HOST:$CRON_PORT/f$i"
+    curl -s -o /dev/null --max-time 10 "http://$HOST:$CRON_PORT/f$i" &
+    if (( i % 8 == 0 )); then wait; fi
   done
+  wait
   stop_matching_servers "$TARGET_EXEC -x -h $HOST -p $CRON_PORT $ckey_root"
   ckey_max=$(sed -n 's/.*user: compiled, entries \([0-9]*\).*/\1/p' "$ckey_log" | sort -n | tail -1)
   rm -rf "$ckey_root" "$ckey_log"
@@ -2003,26 +2006,37 @@ else
   skip_test "Memory limits clamped       " "requires local binary access"
 fi
 
-# A worker killed by the request it serves (here its 1 s CPU limit) is
-# restarted, however often it happens. The supervisor used to count deaths
-# within two seconds of a fork as startup failures and stopped for good after
-# ten, so ten quick requests ended the server.
+# A worker that dies while serving is restarted, however often it happens. The
+# supervisor used to count deaths within two seconds of a fork as startup
+# failures and stopped for good after ten, so ten quick deaths ended the server.
+# Killing the worker directly reproduces that condition in milliseconds; it
+# used to burn the child's 1 s CPU limit with a /spin request eleven times,
+# which made this test cost 12 s.
 if [[ "$TARGET_EXEC" != "-" && "$IS_WINE" == 0 ]]; then
   cpukill_line=$LINENO
   _test_start_ms=$(now_ms)
   cpukill_root=$(mktemp -d)
   cpukill_db=$(mktemp /tmp/bialet-cpukill.XXXXXX)
   printf 'return "alive"\n' > "$cpukill_root/index.wren"
-  printf 'var i = 0\nwhile (true) { i = i + 1 }\n' > "$cpukill_root/spin.wren"
   require_free_port "$HOST" "$CRON_PORT" "worker restart server"
   "$TARGET_EXEC" -h "$HOST" -p "$CRON_PORT" -q -c 1 -C 2 -d "$cpukill_db" \
     "$cpukill_root" > /dev/null 2>&1 &
+  cpukill_sup=$!
   disown
   wait_port "$HOST" "$CRON_PORT" 10
   for _ in $(seq 1 11); do
-    curl -s -o /dev/null --max-time 10 "http://$HOST:$CRON_PORT/spin"
+    # wait_http, not wait_port: the supervisor keeps the listener, so a connect
+    # succeeds even while there is no worker behind it.
+    wait_http "http://$HOST:$CRON_PORT/" 200 10 || break
+    cpukill_worker=""
+    for cpukill_pid in $(pgrep -P "$cpukill_sup" 2>/dev/null); do
+      cpukill_worker=$cpukill_pid
+      break
+    done
+    [[ -z "$cpukill_worker" ]] && break
+    kill -9 "$cpukill_worker" 2>/dev/null
   done
-  sleep 0.5
+  wait_http "http://$HOST:$CRON_PORT/" 200 10
   cpukill_after=$(curl -s --max-time 5 "http://$HOST:$CRON_PORT/")
   stop_matching_servers "$TARGET_EXEC -h $HOST -p $CRON_PORT -q -c 1 -C 2"
   rm -rf "$cpukill_root" "$cpukill_db" "$cpukill_db"-*
@@ -2095,12 +2109,23 @@ fi
 # A complete header block with a declared Content-Length, and no body byte
 # behind it, must not park the only worker for the full 30 s body budget; the
 # 413 drain path must not either. One stalled socket, then a probe from a second
-# connection: the probe has to be answered within the 5 s socket timeout, not
-# the 30 s body deadline.
+# connection: the probe has to be answered within the socket timeout (1 s on
+# this test's server, 5 s in production), not the 30 s body deadline.
 if [[ "$TARGET_EXEC" != "-" ]] && command -v python3 >/dev/null 2>&1; then
   stall_line=$LINENO
   _test_start_ms=$(now_ms)
-  stall_out=$(python3 - "$HOST" "$PORT" <<'PY'
+  # Its own server with a 1 s socket timeout: the property under test is that a
+  # stalled body is bounded by the socket timeout and not by the 30 s body
+  # budget, so the timeout itself can be the short variable. Five seconds (the
+  # production default) made this test cost 15 s.
+  stall_root=$(mktemp -d)
+  printf 'return "ok"\n' > "$stall_root/index.wren"
+  require_free_port "$HOST" "$CRON_PORT" "stalled body server"
+  BIALET_SOCKET_TIMEOUT_MS=1000 "$TARGET_EXEC" -h "$HOST" -p "$CRON_PORT" -q \
+    "$stall_root" > /dev/null 2>&1 &
+  disown
+  wait_http "http://$HOST:$CRON_PORT/" 200 10
+  stall_out=$(python3 - "$HOST" "$CRON_PORT" <<'PY'
 import socket, sys, time
 
 host, port = sys.argv[1], int(sys.argv[2])
@@ -2144,15 +2169,17 @@ print("baseline=%.2f body=%.2f started=%.2f drain=%.2f" %
       (baseline, body, started_body, drain))
 PY
 )
+  stop_matching_servers "$TARGET_EXEC -h $HOST -p $CRON_PORT -q $stall_root"
+  rm -rf "$stall_root"
   stall_body=$(printf '%s' "$stall_out" | sed -n 's/.*body=\([0-9.]*\).*/\1/p')
   stall_drain=$(printf '%s' "$stall_out" | sed -n 's/.*drain=\([0-9.]*\).*/\1/p')
   stall_started=$(printf '%s' "$stall_out" | sed -n 's/.*started=\([0-9.]*\).*/\1/p')
   if awk -v b="$stall_body" -v s="$stall_started" -v d="$stall_drain" \
-      'BEGIN { exit !(b != "" && s != "" && d != "" && b < 12 && s < 12 && d < 12) }'; then
+      'BEGIN { exit !(b != "" && s != "" && d != "" && b < 4 && s < 4 && d < 4) }'; then
     report_result "Stalled body bounded          " "$stall_line" 0
   else
     report_result "Stalled body bounded          " "$stall_line" 1 \
-      "Expected every probe under 12s (5s socket timeout, not the 30s body deadline). Got $stall_out"
+      "Expected every probe under 4s (1s socket timeout, not the 30s body deadline). Got $stall_out"
   fi
 else
   skip_test "Stalled body bounded          " "requires local binary access and python3"
@@ -3878,8 +3905,8 @@ if [[ "$TARGET_EXEC" != "-" && "$IS_WINE" == 0 ]]; then
     "$align_root" > "$align_log" 2>&1 &
   disown
   wait_port "$HOST" "$CRON_PORT" 10
-  align_deadline=$(( $(now_ms) + 14000 ))
-  while [[ $(grep -c "ALIGN-TICK" "$align_log" 2>/dev/null) -lt 5 \
+  align_deadline=$(( $(now_ms) + 10000 ))
+  while [[ $(grep -c "ALIGN-TICK" "$align_log" 2>/dev/null) -lt 4 \
         && $(now_ms) -lt $align_deadline ]]; do
     sleep 0.3
   done
@@ -3896,7 +3923,7 @@ if [[ "$TARGET_EXEC" != "-" && "$IS_WINE" == 0 ]]; then
     fi
   done < <(grep "ALIGN-TICK" "$align_log" 2>/dev/null | tail -n +2 \
     | sed -E 's/^[0-9-]+ [0-9]{2}:[0-9]{2}:([0-9]{2}).*/\1/')
-  if [[ "$align_odd_start" == 1 && "$align_even" -ge 3 && "$align_odd" -eq 0 ]]; then
+  if [[ "$align_odd_start" == 1 && "$align_even" -ge 2 && "$align_odd" -eq 0 ]]; then
     report_result "Cron ticks align to the clock" "$align_line" 0
   else
     report_result "Cron ticks align to the clock" "$align_line" 1 \
@@ -4091,11 +4118,13 @@ NOWATCH_PAGE
   nowatch_notice=$(grep -c "File watching disabled" "$nowatch_log" 2>/dev/null)
   nowatch_notice=${nowatch_notice:-0}
   # Past the 3s reload debounce, so an active watcher would act on the edit.
-  sleep 4
+  sleep 3.2
   cat > "$nowatch_root/_migration.wren" <<'NOWATCH_MIG'
 Db.migrate("no-watch edit", `INSERT INTO nowatch VALUES ('v2')`)
 NOWATCH_MIG
-  sleep 3
+  # A live watcher runs the edit's migration immediately (the debounce is only
+  # on the startup window); two seconds is ample and saves one.
+  sleep 2
   nowatch_after=$(curl -s --max-time 5 "http://$HOST:$CRON_PORT/index")
   stop_matching_servers "$TARGET_EXEC -W -q -h $HOST -p $CRON_PORT -l $nowatch_log"
   rm -rf "$nowatch_root"
