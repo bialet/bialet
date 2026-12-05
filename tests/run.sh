@@ -3386,6 +3386,15 @@ run_test "Cached statement still binds " "query-cache" 200 \
 run_test "Cached statement reprepares  " "query-cache-schema" 200 "schema:5"
 run_test "Cached statement reprepares 2" "query-cache-schema" 200 "schema:5"
 
+# Tests - Query.each streams rows
+# Rows arrive one at a time (the list is never built), parameters bind, a query
+# run from inside the block does not disturb the cursor, and a block that
+# aborts leaves nothing behind that breaks the next request.
+run_test "Query.each streams rows     " "query-each" 200 "rows:5|total:15|filtered:2"
+run_test "Query.each abort is cleaned " "query-each-abort" 500
+run_test "Query.each survives an abort" "query-each" 200 "rows:5|total:15|filtered:2"
+run_test "Query.each empty result     " "query-each-empty" 200 "rows:0"
+
 # Tests - forms
 run_test "Post keeps the last value   " "request-contract" "a=1&a=2" 200 "2|7|true"
 

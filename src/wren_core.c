@@ -2994,7 +2994,10 @@ static bool has_embedded_nul(Value v) {
 // placeholder left and corrupt the row. The Wren layer stringifies
 // non-primitives (HtmlNode, Date, ...) via toString before calling in, so a
 // failure here means a caller bypassed that and passed an unsupported type.
-static bool queryPrepare(WrenVM* vm, BialetQuery* query, ObjList* params) {
+// Copies the Wren parameter list into query->parameters (stringifying numbers
+// the way the binder expects). Split from queryPrepare so Query.each can bind
+// without materializing the result set.
+static bool queryBindParams(WrenVM* vm, BialetQuery* query, ObjList* params) {
   Value val;
   if(vm->config.writeFn != NULL) {
     for(int i = 0; i < params->elements.count; i++) {
@@ -3042,10 +3045,15 @@ static bool queryPrepare(WrenVM* vm, BialetQuery* query, ObjList* params) {
         return false;
       }
     }
+  }
+  return true;
+}
+
+static bool queryPrepare(WrenVM* vm, BialetQuery* query, ObjList* params) {
+  if(!queryBindParams(vm, query, params))
+    return false;
+  if(vm->config.writeFn != NULL) {
     vm->config.queryFn(vm, query);
-    // queryFn has no return value; it reports failure by setting the fiber's
-    // error. Without this check the primitive still succeeded, so Db.migrate
-    // recorded a version whose SQL never ran.
     if(wrenHasError(vm->fiber))
       return false;
   }
@@ -3173,6 +3181,132 @@ DEF_PRIMITIVE(query_toString) {
   }
   const char* queryString = AS_CSTRING(args[0]);
   RETURN_VAL(wrenNewString(vm, queryString));
+}
+
+// Streaming form of fetch(). A foreign method cannot call back into the VM
+// (wrenCall asserts fiber->numFrames == 0), so the row loop lives in Wren and
+// these primitives step one row per call. The statements sit in this fixed
+// table rather than in the statement cache: a query run from inside the row
+// block could otherwise evict (and finalize) the statement being iterated.
+#define MAX_QUERY_CURSORS 8
+static sqlite3_stmt* query_cursors[MAX_QUERY_CURSORS];
+
+static void query_cursor_close(int id) {
+  if(id < 0 || id >= MAX_QUERY_CURSORS)
+    return;
+  if(query_cursors[id] != NULL)
+    sqlite3_finalize(query_cursors[id]);
+  query_cursors[id] = NULL;
+}
+
+// Closes every open cursor. A block that aborts skips the Wren-side close, and
+// a statement left alive keeps sqlite3_close_v2() from releasing the handle.
+void bialet_query_cursors_close_all(void) {
+  for(int i = 0; i < MAX_QUERY_CURSORS; i++)
+    query_cursor_close(i);
+}
+
+DEF_PRIMITIVE(query_cursor_open) {
+  if(!is_query_text(args[0])) {
+    vm->fiber->error = wrenStringFormat(vm, "Query must be a string.");
+    return false;
+  }
+  if(has_embedded_nul(args[0])) {
+    vm->fiber->error =
+        wrenStringFormat(vm, "Query text must not contain NUL bytes.");
+    return false;
+  }
+  if(!IS_LIST(args[1])) {
+    vm->fiber->error = wrenStringFormat(vm, "Query parameters must be a list.");
+    return false;
+  }
+  BialetQuery* query = create_bialet_query();
+  if(query == NULL)
+    RETURN_ERROR("Out of memory allocating query");
+  char* qs = strdup(AS_CSTRING(args[0]));
+  if(qs == NULL) {
+    free_bialet_query(query);
+    RETURN_ERROR("Out of memory allocating query string");
+  }
+  query->queryString = qs;
+  if(!queryBindParams(vm, query, AS_LIST(args[1]))) {
+    free_bialet_query(query);
+    return false;
+  }
+  sqlite3_stmt* stmt = bialet_query_open_stream(vm, query);
+  free_bialet_query(query);
+  if(wrenHasError(vm->fiber)) {
+    if(stmt != NULL)
+      sqlite3_finalize(stmt);
+    return false;
+  }
+  int id = -1;
+  for(int i = 0; i < MAX_QUERY_CURSORS; i++) {
+    if(query_cursors[i] == NULL) {
+      id = i;
+      break;
+    }
+  }
+  if(id < 0) {
+    if(stmt != NULL)
+      sqlite3_finalize(stmt);
+    RETURN_ERROR("Too many open Query.each cursors; use fetch() or close them");
+  }
+  // NULL is valid here: the text held no SQL, so next() ends immediately.
+  query_cursors[id] = stmt;
+  RETURN_NUM(id);
+}
+
+DEF_PRIMITIVE(query_cursor_next) {
+  int id = (int)AS_NUM(args[1]);
+  if(id < 0 || id >= MAX_QUERY_CURSORS || query_cursors[id] == NULL)
+    RETURN_NULL;
+  sqlite3_stmt* stmt = query_cursors[id];
+  int           rc = sqlite3_step(stmt);
+  if(rc == SQLITE_DONE) {
+    query_cursor_close(id);
+    RETURN_NULL;
+  }
+  if(rc != SQLITE_ROW) {
+    vm->fiber->error = wrenStringFormat(vm, "SQL Error: @", bialet_sqlite_error());
+    query_cursor_close(id);
+    return false;
+  }
+
+  int colCount = sqlite3_column_count(stmt);
+  if(colCount <= 0) {
+    query_cursor_close(id);
+    RETURN_NULL;
+  }
+  // Same construction as query_fetch: build the Map with direct value APIs and
+  // pause the collector while doing it. Slot juggling here (wrenEnsureSlots +
+  // wrenSetSlotNewMap) left the VM's stack inconsistent and the run failed on
+  // the next API call.
+  size_t saved_next_gc = vm->nextGC;
+  vm->nextGC = SIZE_MAX;
+  ObjMap* row = wrenNewMap(vm);
+  for(int i = 0; i < colCount; i++) {
+    const char* name = sqlite3_column_name(stmt, i);
+    Value       key = wrenNewString(vm, name != NULL ? name : "");
+    // Every non-NULL value is exposed as text, exactly like fetch() does (the
+    // numeric types included; callers use Num.fromString). The length, not
+    // strlen, so a value containing NUL keeps its full length.
+    Value value = NULL_VAL;
+    if(sqlite3_column_type(stmt, i) != SQLITE_NULL) {
+      const unsigned char* text = sqlite3_column_text(stmt, i);
+      int                  bytes = sqlite3_column_bytes(stmt, i);
+      if(text != NULL)
+        value = wrenNewStringLength(vm, (const char*)text, (size_t)bytes);
+    }
+    wrenMapSet(vm, row, key, value);
+  }
+  vm->nextGC = saved_next_gc;
+  RETURN_OBJ(row);
+}
+
+DEF_PRIMITIVE(query_cursor_close_prim) {
+  query_cursor_close((int)AS_NUM(args[1]));
+  RETURN_NULL;
 }
 
 DEF_PRIMITIVE(query_new) {
@@ -3586,6 +3720,9 @@ void wrenInitializeCore(WrenVM* vm) {
   PRIMITIVE(vm->queryClass, "toString", query_toString);
   PRIMITIVE(vm->queryClass, "queryRaw_(_,_)", query_execute);
   PRIMITIVE(vm->queryClass, "fetchRaw_(_,_)", query_fetch);
+  PRIMITIVE(vm->queryClass, "cursorOpen_(_)", query_cursor_open);
+  PRIMITIVE(vm->queryClass, "cursorNext_(_)", query_cursor_next);
+  PRIMITIVE(vm->queryClass, "cursorClose_(_)", query_cursor_close_prim);
 
   vm->listClass = AS_CLASS(wrenFindVariable(vm, coreModule, "List"));
   PRIMITIVE(vm->listClass->obj.classObj, "filled(_,_)", list_filled);

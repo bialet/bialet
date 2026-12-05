@@ -13,6 +13,13 @@
 
 #include "bialet.h"
 #include "server.h"
+#include <sqlite3.h>
+
+/* Prepares [query] outside the statement cache and binds its parameters; used
+ * by Query.each(), which streams rows and may run another query from the row
+ * block. Returns NULL after setting the fiber error, or for text with no SQL. */
+struct WrenVM;
+sqlite3_stmt* bialet_query_open_stream(struct WrenVM* vm, BialetQuery* query);
 
 void bialet_init(struct BialetConfig* config);
 void bialet_cleanup();

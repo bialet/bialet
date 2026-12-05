@@ -971,6 +971,27 @@ class Query {
     return false
   }
   // First methods, return first result as Object
+  // Streams the result set one row at a time. Each row is the same Map that
+  // fetch() returns, but no list of rows is ever built, so a large SELECT uses
+  // memory proportional to one row instead of the whole result. The loop lives
+  // here because a foreign method cannot call back into the VM; the C side
+  // only steps one row per call. A block that aborts leaves its cursor open
+  // until the runtime closes it before the next run.
+  //
+  // Do not write to the same tables from inside the block: the cursor is mid
+  // SELECT on the connection the write would use.
+  each(fn) { each_([], fn) }
+  each(params, fn) { each_(params is List ? params : [params], fn) }
+  each_(params, fn) {
+    var id = cursorOpen_(params)
+    if (id < 0) return
+    var row = cursorNext_(id)
+    while (row != null) {
+      fn.call(row)
+      row = cursorNext_(id)
+    }
+    cursorClose_(id)
+  }
   first_(params) {
     // Only SELECT statements can take a trailing "LIMIT 1". Appending it to an
     // UPDATE/DELETE/INSERT is a syntax error in SQLite >= 3.46 (UPDATE/DELETE

@@ -212,6 +212,11 @@ int  add_result_row(BialetQuery* query, int resultIndex, const char* name,
 int  add_result(BialetQuery* query);
 int  add_parameter(BialetQuery* query, const char* value, BialetQueryType type);
 void free_bialet_query(BialetQuery* query);
+/* Closes every statement a Query.each() left open (an aborting block skips the
+ * Wren-side close). Called when a run ends and before the connection closes. */
+void bialet_query_cursors_close_all(void);
+/* sqlite3_errmsg(db), or a fixed string when no connection is open. */
+const char* bialet_sqlite_error(void);
 /* Releases one materialized result set. query_fetch() converts a result into
  * Wren objects and then calls this, so a large SELECT does not keep the C copy
  * alive for the whole build (the peak is the bigger of the two, not the sum).

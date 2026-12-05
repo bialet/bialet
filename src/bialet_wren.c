@@ -942,10 +942,66 @@ static void stmt_release(sqlite3_stmt* stmt, int cached) {
     sqlite3_finalize(stmt);
 }
 
+// Binds the parameters Query.bindParams_ collected to [stmt]. Returns 0 on
+// success; an unknown type is logged and returns -1. The caller owns [stmt].
+static int bind_query_parameters(const BialetQuery* query, sqlite3_stmt* stmt) {
+  for(int i = 0; i < query->parametersCount; i++) {
+    int bind = i + 1;
+    switch(query->parameters[i].type) {
+      case BIALETQUERYTYPE_STRING:
+        sqlite3_bind_text(stmt, bind, query->parameters[i].value, -1, SQLITE_STATIC);
+        break;
+      case BIALETQUERYTYPE_NUMBER:
+        sqlite3_bind_double(stmt, bind, atof(query->parameters[i].value));
+        break;
+      case BIALETQUERYTYPE_BOOLEAN:
+        sqlite3_bind_int(stmt, bind, atoi(query->parameters[i].value));
+        break;
+      case BIALETQUERYTYPE_NULL:
+        sqlite3_bind_null(stmt, bind);
+        break;
+      default:
+        message(red("Query Error"), "Uknown type on binding parameters");
+        return -1;
+    }
+  }
+  return 0;
+}
+
+// Prepares [query] outside the statement cache and binds its parameters.
+// Query.each streams rows and may run another query from the row block, which
+// could evict this statement from the cache mid-iteration; a private statement
+// cannot be reached by that eviction. Returns NULL after setting the fiber
+// error, or when the text held no SQL.
+sqlite3_stmt* bialet_query_open_stream(WrenVM* vm, BialetQuery* query) {
+  sqlite3_stmt* stmt = NULL;
+  int           rc = sqlite3_prepare_v2(db, query->queryString, -1, &stmt, 0);
+  if(rc != SQLITE_OK) {
+    const char* err = sqlite3_errmsg(db);
+    message(red("Query Error"), err);
+    if(vm != NULL)
+      set_query_error(vm, "Query Error: ", err);
+    return NULL;
+  }
+  if(stmt == NULL)
+    return NULL;
+  if(bind_query_parameters(query, stmt) != 0) {
+    if(vm != NULL)
+      set_query_error(vm, "Query Error: ", "Unknown parameter type");
+    sqlite3_finalize(stmt);
+    return NULL;
+  }
+  return stmt;
+}
+
+const char* bialet_sqlite_error(void) {
+  return db != NULL ? sqlite3_errmsg(db) : "database is not open";
+}
+
 static void query_execute(WrenVM* vm, BialetQuery* query) {
   sqlite3_stmt* stmt;
   const char*   columns[MAX_COLUMNS];
-  int           colType, colCount = 0, rowCount = 0, bindCounter = 0, cached = 0;
+  int           colType, colCount = 0, rowCount = 0, cached = 0;
 
   // Check if the query string contains only whitespace
   const char* str = query->queryString;
@@ -976,27 +1032,9 @@ static void query_execute(WrenVM* vm, BialetQuery* query) {
     return; // nothing executable (comment-only text)
 
   /* Bind parameters */
-  for(int i = 0; i < query->parametersCount; i++) {
-    bindCounter = i + 1;
-    switch(query->parameters[i].type) {
-      case BIALETQUERYTYPE_STRING:
-        sqlite3_bind_text(stmt, bindCounter, query->parameters[i].value, -1,
-                          SQLITE_STATIC);
-        break;
-      case BIALETQUERYTYPE_NUMBER:
-        sqlite3_bind_double(stmt, bindCounter, atof(query->parameters[i].value));
-        break;
-      case BIALETQUERYTYPE_BOOLEAN:
-        sqlite3_bind_int(stmt, bindCounter, atoi(query->parameters[i].value));
-        break;
-      case BIALETQUERYTYPE_NULL:
-        sqlite3_bind_null(stmt, bindCounter);
-        break;
-      default:
-        message(red("Query Error"), "Uknown type on binding parameters");
-        stmt_release(stmt, cached);
-        return;
-    }
+  if(bind_query_parameters(query, stmt) != 0) {
+    stmt_release(stmt, cached);
+    return;
   }
 
   /* Execute statement and fetch results */
@@ -1865,6 +1903,10 @@ struct BialetResponse bialet_run(char* module, char* code, struct HttpMessage* h
 struct BialetResponse bialet_run_file(char* module, char* code,
                                       const struct BialetFileStat* stat,
                                       struct HttpMessage*          hm) {
+  // A Query.each() block that aborted skipped its own close; reclaim it here,
+  // before this run starts a new VM.
+  bialet_query_cursors_close_all();
+
   struct BialetResponse r;
   r.status = HTTP_OK;
   r.header = NULL;
@@ -3592,6 +3634,7 @@ void bialet_init(struct BialetConfig* config) {
 void bialet_cleanup() {
   // Statements first: a live statement keeps sqlite3_close_v2() from
   // releasing the connection.
+  bialet_query_cursors_close_all();
   stmt_cache_clear();
   if(db) {
     // sqlite3_close() fails with SQLITE_BUSY when any statement is still
@@ -3611,6 +3654,7 @@ void bialet_cleanup() {
 // sharing the parent's pre-fork connection with the cron/dmon threads, which
 // SQLite forbids.
 void bialet_reopen_db() {
+  bialet_query_cursors_close_all();
   stmt_cache_clear();
   if(db) {
     sqlite3_close_v2(db);
