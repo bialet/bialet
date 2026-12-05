@@ -4,6 +4,74 @@ Releases 1.2.6–1.2.13 were tagged and published on the
 [releases page](https://github.com/bialet/bialet/releases); this file resumes at
 1.2.14.
 
+## 1.4.0 — 2026-12-05
+
+### Added
+
+- `Query.each(block)` streams a result set one row at a time, handing the block
+  the same `Map` that `fetch()` returns. A large `SELECT` (an export, a
+  backfill, a report) no longer builds the whole list in memory: 200k rows peak
+  at 123 MB instead of 166 MB, and the stream does not grow with the table.
+  Parameters work like every other Query method (`.each(42) { |row| ... }`), and
+  a block that aborts does not leak the cursor. See
+  [Database](docs/database.md#query-object).
+- `bialet -T` runs test files in parallel on POSIX: each worker process gets its
+  own copy of the database, so per-file rollback is preserved. The default is
+  the machine's cores capped at 4; `BIALET_TEST_JOBS` (1..8) overrides it. The
+  output still lists files in directory order. See [Testing](docs/tests.md).
+- `BIALET_CRON_TICK_SECONDS` (test-only) sets a shorter tick period and
+  `BIALET_SOCKET_TIMEOUT_MS` (100..60000, test-only) the accepted-socket
+  timeout, so the suite can prove time-bound behaviour in seconds.
+
+### Changed
+
+- A cron tick now runs in its own process instead of the supervisor. It no
+  longer holds the run lock for its duration, so a tick waiting on an
+  unresponsive host cannot delay the fork that replaces a crashed HTTP worker
+  or a file-watch migration: with a tick blocked in an 8 s `Http` call the
+  replacement answers in ~57 ms, against ~7.7 s before. A crashing or looping
+  tick also cannot take the supervisor down, and a tick in flight is terminated
+  on a normal shutdown. See [Cron](docs/cron.md).
+- Cron ticks are aligned to the wall clock. `sleep(60)` after each tick added
+  the tick's duration to the schedule, so a 20 s tick shifted the phase by a
+  minute every three ticks and `Cron.at(4, 30)` silently missed that minute.
+  A tick that overruns now skips its minute instead of moving every later one.
+- Prepared statements are reused across requests (a bounded, per-process cache
+  keyed by SQL text), which removes the parse and plan cost on every query.
+  SQLite re-prepares them after a schema change; statements are reset and their
+  bindings cleared on each use, and released before the connection closes.
+- `Http` keeps one curl handle per process, so repeated calls to the same host
+  reuse the TCP connection and TLS session instead of paying a handshake each
+  time. Per-call options are reset, so no credential, header or body leaks into
+  the next call.
+- The `Http` call path does less shell work: `String.lower`/`upper` rebuild only
+  the mapped code points, cookie parsing resolves the URL only when a
+  `Set-Cookie` is present, the redirect location is scanned only on a 3xx, and
+  response headers split on the first `:` instead of building and joining lists.
+  Against a keep-alive upstream on the same machine, a call's p50 dropped from
+  167 µs to 111 µs (C echo) and from 316 µs to 207 µs (Python HTTP); the fixed C
+  setup and the response copy also got cheaper. The transport caches the header
+  list by content and hands the response buffers over instead of copying them
+  twice.
+- The test suite is about 28 % faster (116 s to 84 s on this machine): the
+  stalled-body test uses a 1 s socket timeout instead of 5 s, the worker-restart
+  test kills the worker instead of burning its CPU limit eleven times, the
+  `--no-watch` and cron-alignment windows were trimmed, and the cache-key test
+  batches its 260 requests.
+
+### Fixed
+
+- Response headers, URLs, query strings and cookies with more than one
+  multibyte UTF-8 character were truncated: a slice end came from
+  `String.count` (code points) while the start was a byte offset. A header
+  `X-Utf8: ñandú-ñ` came back as `ñandú-`.
+- `make check-examples` no longer leaves the three example servers running on a
+  deleted temporary directory holding their ports; it killed the background
+  subshell instead of the server.
+- The parallel `-T` runner creates each worker's database copy with `mkstemp`
+  (unguessable name, 0600) instead of appending an index to the temp database
+  name and letting SQLite follow whatever was at that path.
+
 ## 1.3.3 — 2026-12-03
 
 ### Changed
