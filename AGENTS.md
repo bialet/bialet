@@ -133,6 +133,10 @@ release.
   not start`. Use `docker run --platform linux/amd64 ...` (emulated, slow) or
   the CI `Windows x86_64` job; say which one, and run the Wine suite when the
   container is already available.
+- **Do not mix build directories.** The Windows crosscompile leaves PE objects
+  in `build/`; a later host `make` reuses them and the link fails with "unknown
+  file type". Run `make clean` before building for the host (or before the
+  pre-commit `make check`) after any container/cross build.
 - **Record the evidence.** Paste the commands and their final summary lines into
   the release notes/PR comment. A claim without the output is not a check.
 - **If any of these fails, do not tag.** Fix, re-run, and only then create the
