@@ -269,12 +269,14 @@ static void cron_run() {
 #endif
 }
 
+#ifndef _WIN32
 // Seconds between cron ticks. 60 in production. The test suite sets
 // BIALET_CRON_TICK_SECONDS to a small value so it can prove the minute-boundary
 // alignment without waiting a real minute; anything outside 1..60 is ignored.
+// Windows has no such loop (cron runs in the serving process), so the variable
+// would be unused there and -Werror rejects that.
 static int cron_tick_seconds = 60;
 
-#ifndef _WIN32
 // Sleeps until the next tick boundary. The old loop ran `sleep(60)` after each
 // tick, so every tick added its own duration to the schedule: a 20 s tick
 // shifted the phase by 20 s a minute, and once the drift crossed a minute the

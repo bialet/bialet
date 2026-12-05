@@ -28,26 +28,22 @@ if ! command -v "$CC" >/dev/null 2>&1; then
   exit 0
 fi
 
-# Header search paths. On macOS these come from Homebrew; on Linux from the
-# mingw sysroot plus the distro's -dev packages. Missing headers make the
-# compile fail loudly, which is the point: an empty path silently accepting
-# everything would defeat the check.
+# Header search paths. Only the cross sysroot: Homebrew's macOS sqlite and
+# OpenSSL headers used to be picked up here, and that made this gate pass on a
+# tree the Windows build rejected (1.4.0 shipped with 'EINTR' undeclared and two
+# -Wformat-truncation errors that only the target headers and -O2 exposed).
 INCLUDES=()
-for pkg in sqlite curl openssl; do
-  prefix="$(brew --prefix "$pkg" 2>/dev/null || true)"
-  if [[ -n "$prefix" ]]; then
-    INCLUDES+=("-I$prefix/include")
-  fi
-done
-for dir in /usr/x86_64-w64-mingw32/include /usr/include; do
+CCDIR="$(dirname "$(command -v "$CC")")"
+for dir in "$CCDIR/../x86_64-w64-mingw32/include" /usr/x86_64-w64-mingw32/include; do
   [[ -d "$dir" ]] && INCLUDES+=("-I$dir")
 done
 
-# Skip instead of failing when the target headers are absent: this check is an
-# optional fast gate, not a release requirement.
-for header in sqlite3.h curl/curl.h openssl/ssl.h; do
-  if ! echo "#include <$header>" | "$CC" -E "${INCLUDES[@]}" - >/dev/null 2>&1; then
-    echo "check_mingw_syntax: Windows $header not found, skipping"
+# Skip loudly instead of passing when the target headers are absent. This is an
+# optional fast gate: a release must run the Docker crosscompile (AGENTS.md).
+for header in sqlite3.h openssl/ssl.h; do
+  if ! echo "#include <$header>" | "$CC" -E ${INCLUDES[@]+"${INCLUDES[@]}"} - >/dev/null 2>&1; then
+    echo "check_mingw_syntax: Windows $header not found -- SKIPPED, not a pass." >&2
+    echo "check_mingw_syntax: the release gate is tools/crosscompile.sh windows (or docker --platform linux/amd64)." >&2
     exit 0
   fi
 done
@@ -55,10 +51,15 @@ done
 # -Wno-deprecated-declarations: a newer OpenSSL header than the one the Windows
 # release links (3.0.x) marks SSL_set1_host deprecated. The deprecation is a
 # property of the local header, not of the Windows build.
-"$CC" -fsyntax-only -std=gnu17 -Wall -Wextra -Werror \
-  -Wno-deprecated-declarations -DHAVE_SSL "${INCLUDES[@]}" \
-  "$ROOT_DIR"/src/*.c
-status=$?
+# -O2 (not -fsyntax-only): -Wformat-truncation only fires with optimization, and
+# it is one of the diagnostics the release sets -Werror on. -c to /dev/null
+# keeps the check to compilation.
+status=0
+for src in "$ROOT_DIR"/src/*.c; do
+  "$CC" -O2 -c -std=gnu17 -Wall -Wextra -Werror \
+    -Wno-deprecated-declarations -DHAVE_SSL ${INCLUDES[@]+"${INCLUDES[@]}"} \
+    "$src" -o /dev/null || status=1
+done
 
 if [[ $status -ne 0 ]]; then
   echo "check_mingw_syntax: Windows syntax check failed" >&2

@@ -3255,6 +3255,7 @@ static void run_test_entry(const char* testsPath, const char* name,
   rec->elapsed_ms = test_monotonic_ms() - testStartMs;
 }
 
+#ifndef _WIN32
 // A child runs every [jobs]-th file starting at [first] and writes one record
 // per file. The record is well under PIPE_BUF, so each write is atomic.
 static void run_test_shard(const char* testsPath, char** files, int first, int jobs,
@@ -3278,23 +3279,32 @@ static void run_test_shard(const char* testsPath, char** files, int first, int j
   }
 }
 
+#ifndef _WIN32
+#endif
+
 // Creates the destination path for a worker's database copy. mkstemp() gives an
 // unguessable name and a 0600 file, so a local user cannot plant a symlink
 // where the copy lands: the old code appended "-N" to the temp database name
 // (listable in /tmp) and sqlite3_open_v2() followed whatever was at that path.
 // Windows never copies: the runner is sequential there.
 static int test_make_copy_path(char* out, size_t size, const char* base, int index) {
-#ifdef _WIN32
-  snprintf(out, size, "%s.%d", base, index);
-  return 1;
-#else
-  snprintf(out, size, "%s.%d.XXXXXX", base, index);
+  // Built by hand, not with "%s.%d.XXXXXX": GCC's -Wformat-truncation treats
+  // the unbounded %s as up to 32 KB and rejects the call under -Werror, which
+  // is exactly the class of diagnostic macOS clang does not see.
+  char   suffix[24];
+  int    n = snprintf(suffix, sizeof(suffix), ".%d.XXXXXX", index);
+  size_t len = strlen(base);
+  if(n < 0 || (size_t)n >= sizeof(suffix))
+    return 0;
+  if(len + (size_t)n + 1 > size)
+    return 0;
+  memcpy(out, base, len);
+  memcpy(out + len, suffix, (size_t)n + 1);
   int fd = mkstemp(out);
   if(fd < 0)
     return 0;
   close(fd);
   return 1;
-#endif
 }
 
 // Copies the parent's connection (migrations already applied, WAL included)
@@ -3338,13 +3348,21 @@ static int test_use_db(const char* path) {
 }
 
 static void test_unlink_copy(const char* path) {
-  char sibling[PATH_MAX + 8];
+  char   sibling[PATH_MAX + 8];
+  size_t len = strlen(path);
   unlink(path);
-  snprintf(sibling, sizeof(sibling), "%s-wal", path);
+  // memcpy, not snprintf("%s-wal"): GCC cannot prove the path fits and rejects
+  // the call under -Werror=format-truncation. PATH_MAX + 8 always fits the
+  // three names, so the guard is belt and braces.
+  if(len + 5 > sizeof(sibling))
+    return;
+  memcpy(sibling, path, len);
+  memcpy(sibling + len, "-wal", 5);
   unlink(sibling);
-  snprintf(sibling, sizeof(sibling), "%s-shm", path);
+  memcpy(sibling + len, "-shm", 5);
   unlink(sibling);
 }
+#endif
 
 // Workers: BIALET_TEST_JOBS when set, otherwise the machine's cores capped at
 // 4 (each worker holds a VM and a database copy, so more is not free).

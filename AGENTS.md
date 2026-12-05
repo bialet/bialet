@@ -96,30 +96,48 @@ files.
 - Documentation built with Sphinx (`docs/`); workflow in
   `.github/workflows/sphinx.yml`
 
-### Before a release: every OS, before the tag
+### Before a release: every OS, before the tag (blocking gate)
 
 The tag is public the moment it is pushed, and the workflow builds it after.
 Every platform the release ships must therefore be built and tested **before**
-the tag, not discovered red by the release run:
+the tag. This gate is not advisory and has no "state it as a gap" escape: a
+platform that cannot be checked locally is a release blocker, not a caveat.
+1.4.0 was tagged after a macOS-only gate and Linux x86_64, Linux arm64, Windows
+and Docker all failed on `-Wformat-truncation`; the tag is public and has no
+release.
 
 - **macOS arm64 (host):** `make clean && make && make check && make check-mingw`.
-- **Linux x86_64:** build with the release flags in a container
-  (`tools/crosscompile.sh linux`, or `docker run ... make`) and run the suite
-  against that binary (`make check` inside the container, or at least
-  `tests/run.sh` plus `bialet -T tests`). Compiling is the minimum: clang on
-  macOS does not diagnose GCC-only diagnostics such as
-  `-Wformat-truncation`, and 1.3.0 was tagged with a scaffold that macOS and
-  Windows accepted and Linux x86_64, Linux arm64 and the Docker job all
-  rejected under `-Werror`.
-- **Windows x86_64:** `make check-mingw` for the syntax gate. The Wine suite
-  (`tests/run.sh ./build/bialet.exe`) needs an **x86_64** Linux: on Apple
-  Silicon a Docker container is `aarch64`, `wine64` accepts the binfmt entry and
-  then cannot load the PE, and the suite reports `server process did not start`.
-  Use `docker run --platform linux/amd64 ...` (emulated, slow) or rely on the
-  CI `Windows x86_64` job, which is the authoritative run; state which one you
-  used.
-- A platform that cannot be run locally is a gap to state plainly in the
-  release summary, never an assumption that it works.
+- **Linux x86_64 (required, same compiler family as the release):**
+  - Start Docker if it is not running (`open -a Docker`, then wait for
+    `docker info`). "Docker is down" blocks the release; do not tag without it.
+  - Build with the release flags in `ubuntu:24.04` (or 22.04, the oldest
+    supported) and run the whole suite there, not just `make`:
+    ```bash
+    docker run --rm -v "$PWD:/src:ro" ubuntu:24.04 bash -c '
+      apt-get update -qq && apt-get install -y -qq build-essential libsqlite3-dev \
+        libcurl4-openssl-dev libssl-dev python3 curl sqlite3 >/dev/null
+      mkdir /w && cp -a /src/. /w && cd /w && make clean && make -j4 && \
+      ./tests/run.sh ./build/bialet 127.0.0.1 7711 && ./build/bialet -T tests'
+    ```
+  - `make clean` is part of the command on purpose: the copy brings the host's
+    `build/` directory with macOS Mach-O objects, and linking them inside the
+    container fails with "file not recognized". Never copy `build/` into the
+    container and expect the host's objects to link.
+  - Why it is mandatory: clang on macOS does not diagnose GCC-only warnings
+    such as `-Wformat-truncation`, and the release sets `-Werror`. Compiling is
+    the minimum; the suite is what proves the binary.
+- **Windows x86_64:** `make check-mingw` for the syntax gate, every time. The
+  Wine suite (`tests/run.sh ./build/bialet.exe`) needs an **x86_64** Linux: on
+  Apple Silicon a Docker container is `aarch64`, `wine64` accepts the binfmt
+  entry and then cannot load the PE, and the suite reports `server process did
+  not start`. Use `docker run --platform linux/amd64 ...` (emulated, slow) or
+  the CI `Windows x86_64` job; say which one, and run the Wine suite when the
+  container is already available.
+- **Record the evidence.** Paste the commands and their final summary lines into
+  the release notes/PR comment. A claim without the output is not a check.
+- **If any of these fails, do not tag.** Fix, re-run, and only then create the
+  tag. The release skill's Phase 2 must refuse to continue when Docker is down
+  or the Linux suite has not run.
 
 ## Performance
 
