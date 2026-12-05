@@ -3278,6 +3278,25 @@ static void run_test_shard(const char* testsPath, char** files, int first, int j
   }
 }
 
+// Creates the destination path for a worker's database copy. mkstemp() gives an
+// unguessable name and a 0600 file, so a local user cannot plant a symlink
+// where the copy lands: the old code appended "-N" to the temp database name
+// (listable in /tmp) and sqlite3_open_v2() followed whatever was at that path.
+// Windows never copies: the runner is sequential there.
+static int test_make_copy_path(char* out, size_t size, const char* base, int index) {
+#ifdef _WIN32
+  snprintf(out, size, "%s.%d", base, index);
+  return 1;
+#else
+  snprintf(out, size, "%s.%d.XXXXXX", base, index);
+  int fd = mkstemp(out);
+  if(fd < 0)
+    return 0;
+  close(fd);
+  return 1;
+#endif
+}
+
 // Copies the parent's connection (migrations already applied, WAL included)
 // into [dst], so a worker can run files against its own file and still roll
 // each one back with a savepoint.
@@ -3456,6 +3475,7 @@ int bialet_run_tests(const char* testDir, const char* rootDir) {
     char  copyPath[MAX_TEST_JOBS][PATH_MAX];
     pid_t pids[MAX_TEST_JOBS];
     int   created = 0;
+    int   copies = 0;
     int   can_parallel = 1;
 
     for(int k = 0; k < jobs; k++) {
@@ -3467,12 +3487,14 @@ int bialet_run_tests(const char* testDir, const char* rootDir) {
     }
     if(can_parallel) {
       for(int k = 0; k < jobs; k++) {
-        snprintf(copyPath[k], sizeof(copyPath[k]), "%s.%d", resolved_db_path, k);
-        test_unlink_copy(copyPath[k]);
-        if(!test_copy_db(copyPath[k])) {
+        if(!test_make_copy_path(copyPath[k], sizeof(copyPath[k]), resolved_db_path,
+                                k) ||
+           !test_copy_db(copyPath[k])) {
+          test_unlink_copy(copyPath[k]);
           can_parallel = 0;
           break;
         }
+        copies++;
       }
     }
 
@@ -3482,6 +3504,8 @@ int bialet_run_tests(const char* testDir, const char* rootDir) {
         close(pipes[k][0]);
         close(pipes[k][1]);
       }
+      for(int k = 0; k < copies; k++)
+        test_unlink_copy(copyPath[k]);
       for(int i = 0; i < testCount; i++) {
         results[i].index = i;
         run_test_entry(testsPath, testFiles[i], initPathPtr, &results[i]);
