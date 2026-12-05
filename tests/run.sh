@@ -2283,6 +2283,7 @@ if [[ "$ECHO_REACHABLE" == 1 ]]; then
   run_test "Http client headers/auth/json " "http-client?target=http://$HOST:$ECHO_PORT" 200 "hello|Basic YWRtaW46c2VjcmV0|v|null"
   run_test "Http handle reuse resets state" "http-reuse?target=http://$HOST:$ECHO_PORT" 200 \
     "Basic YWRtaW46c2VjcmV0|no-auth|hello|no-header|v||done"
+  run_test "Http header keeps UTF-8      " "http-utf8?target=http://$HOST:$ECHO_PORT" 200 "ñandú-ñ"
   run_test "Http bearer token option    " "http-options?which=token&target=http://$HOST:$ECHO_PORT" 200 "Bearer secret-token"
   run_test "Http form-encoded option    " "http-options?which=form&target=http://$HOST:$ECHO_PORT" 200 "v1=hello world"
   run_test "Http cookie jar round-trip  " "http-options?which=cookie&target=http://$HOST:$ECHO_PORT&other=http://localhost:$ECHO_PORT" 200 "session=abc123"

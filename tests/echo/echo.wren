@@ -8,6 +8,7 @@
 //   mode=cookie    -> returns the Cookie header received
 //   mode=form      -> echoes back the "k" and "v" form fields
 //   mode=echo      -> returns the "msg" query parameter
+//   mode=utf8      -> sets a UTF-8 header, returns "ok"
 var mode = Request.get("mode")
 
 if (mode == "header") return Request.header("x-echo") || "no-header"
@@ -69,6 +70,10 @@ if (mode == "redirect-set") {
 if (mode == "form") return "%(Request.post("k") || "no-k")=%(Request.post("v") || "no-v")"
 if (mode == "echo") return Request.get("msg") || "empty"
 
+if (mode == "utf8") {
+  Response.header("X-Utf8", "ñandú-ñ")
+  return "ok"
+}
 if (Request.isPost) return "POST"
 if (Request.method == "PUT") return "PUT"
 if (Request.method == "DELETE") return "DELETE"

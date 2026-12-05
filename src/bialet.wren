@@ -25,7 +25,7 @@ class Request {
     var uriSeparator = __fullUri.indexOf("?")
     if (uriSeparator > 0) {
       __uri = __fullUri[0...uriSeparator]
-      __get = parseQuery(__fullUri[uriSeparator+1...__fullUri.count])
+      __get = parseQuery(__fullUri[uriSeparator+1...__fullUri.byteCount_])
     } else {
       __uri = __fullUri
     }
@@ -77,7 +77,7 @@ class Request {
     for (pair in encoded.split("&")) {
       var eq = pair.indexOf("=")
       if (eq < 0) continue
-      all[Util.urlDecode(pair[0...eq])] = Util.urlDecode(pair[eq + 1...pair.count])
+      all[Util.urlDecode(pair[0...eq])] = Util.urlDecode(pair[eq + 1...pair.byteCount_])
     }
     return all
   }
@@ -1496,7 +1496,7 @@ class Http {
           continue
         }
         var headerName = line[0...sep].trim().lower
-        var headerValue = line[sep + 1...line.count].trim().lower
+        var headerValue = line[sep + 1...line.byteCount_].trim().lower
         // A line with no field name is not a header; storing it under "" made
         // headers(null) return upstream-controlled text.
         if (headerName != "") _headers[headerName] = headerValue
@@ -1583,7 +1583,7 @@ class Http {
       var sep = line.indexOf(":")
       if (sep <= 0) continue
       if (line[0...sep].trim().lower != "location") continue
-      found = line[sep + 1...line.count].trim()
+      found = line[sep + 1...line.byteCount_].trim()
     }
     return found
   }
@@ -1676,7 +1676,7 @@ class Http {
         if (c["s"] && !secure) continue
         var cp = c["p"]
         // RFC 6265 path-match: exact, or a prefix ending on a '/' boundary.
-        var pathMatches = path == cp || (path.startsWith(cp) && (cp.endsWith("/") || path[cp.count] == "/"))
+        var pathMatches = path == cp || (path.startsWith(cp) && (cp.endsWith("/") || path[cp.byteCount_] == "/"))
         if (!pathMatches) continue
         if (c["e"] > 0 && now >= c["e"]) continue
         matched.add("%(entry.key)=%(c["v"])")
@@ -1708,7 +1708,7 @@ class Http {
         scope = urlScope_(url)
         reqHost = scope["host"]
       }
-      var value = line[sep + 1...line.count].trim()
+      var value = line[sep + 1...line.byteCount_].trim()
       var parts = value.split(";")
       var kv = parts[0].split("=")
       if (kv.count < 2) continue
@@ -1718,7 +1718,7 @@ class Http {
         var attr = parts[i].trim()
         var eq = attr.indexOf("=")
         var attrName = (eq >= 0 ? attr[0...eq] : attr).trim().lower
-        var attrValue = eq >= 0 ? attr[eq + 1...attr.count].trim() : ""
+        var attrValue = eq >= 0 ? attr[eq + 1...attr.byteCount_].trim() : ""
         if (attrName == "domain") {
           // Deliberately ignored: see the note above storeCookies. The cookie
           // stays keyed on the responder instead of widening to a suffix.
@@ -1742,7 +1742,7 @@ class Http {
     var schemeEnd = url.indexOf("://")
     if (schemeEnd > 0) {
       scheme = url[0...schemeEnd].lower
-      rest = url[schemeEnd + 3...url.count]
+      rest = url[schemeEnd + 3...url.byteCount_]
     }
     // RFC 3986: the fragment is not part of the authority, path or query, and
     // the authority ends at the first '/', '?' or '#'. libcurl parses the URL
@@ -1759,7 +1759,7 @@ class Http {
       }
     }
     var authority = rest[0...end]
-    var path = end < rest.count ? rest[end...rest.count] : "/"
+    var path = end < rest.count ? rest[end...rest.byteCount_] : "/"
     if (path[0] == "?") path = "/" + path
     var queryStart = path.indexOf("?")
     if (queryStart >= 0) path = path[0...queryStart]
@@ -1768,7 +1768,7 @@ class Http {
     // lastIndexOf, so walk forward).
     var at = authority.indexOf("@")
     while (at >= 0) {
-      authority = authority[at + 1...authority.count]
+      authority = authority[at + 1...authority.byteCount_]
       at = authority.indexOf("@")
     }
     authority = authority.lower
@@ -1778,14 +1778,14 @@ class Http {
       var close = host.indexOf("]")
       if (close >= 0) {
         if (close + 1 < authority.count && authority[close + 1] == ":") {
-          port = authority[close + 2...authority.count]
+          port = authority[close + 2...authority.byteCount_]
         }
         host = authority[0...close + 1]
       }
     } else {
       var colon = host.indexOf(":")
       if (colon >= 0) {
-        port = host[colon + 1...host.count]
+        port = host[colon + 1...host.byteCount_]
         host = host[0...colon]
       }
     }
@@ -1800,8 +1800,8 @@ class Http {
   static requestAuthority_(absolute) {
     var rest = absolute
     var schemeEnd = absolute.indexOf("://")
-    if (schemeEnd > 0) rest = absolute[schemeEnd + 3...absolute.count]
-    if (rest.startsWith("//")) rest = rest[2...rest.count]
+    if (schemeEnd > 0) rest = absolute[schemeEnd + 3...absolute.byteCount_]
+    if (rest.startsWith("//")) rest = rest[2...rest.byteCount_]
     var end = rest.count
     for (i in 0...rest.count) {
       var c = rest[i]
