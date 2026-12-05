@@ -4,7 +4,7 @@ Releases 1.2.6–1.2.13 were tagged and published on the
 [releases page](https://github.com/bialet/bialet/releases); this file resumes at
 1.2.14.
 
-## 1.4.0 — 2026-12-05
+## 1.4.1 — 2026-12-05
 
 ### Added
 
@@ -61,6 +61,15 @@ Releases 1.2.6–1.2.13 were tagged and published on the
 
 ### Fixed
 
+- 1.4.0 was tagged but never published: Linux x86_64, Linux arm64, Windows and
+  the Docker image all rejected GCC-only diagnostics in the new test runner
+  under `-Werror` (`-Wformat-truncation` from `snprintf("%s...")` into
+  `PATH_MAX` buffers, and POSIX-only symbols compiled for Windows), while macOS
+  passed. This is the first 1.4 release. The local MinGW gate that reported a
+  pass is fixed too: it used the host's (macOS) sqlite and OpenSSL headers and
+  `-fsyntax-only`, so it saw neither the target headers nor optimization
+  warnings. It now compiles with the cross sysroot at `-O2` and reports a
+  missing header as skipped, not as a pass.
 - Response headers, URLs, query strings and cookies with more than one
   multibyte UTF-8 character were truncated: a slice end came from
   `String.count` (code points) while the start was a byte offset. A header
