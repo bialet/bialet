@@ -3751,6 +3751,53 @@ else
   skip_test "Cron jobs execute           " "requires local binary access"
 fi
 
+# Tests - A cron tick's writes reach the database
+# On POSIX a tick runs in its own process with its own SQLite connection, so a
+# route (another connection, another process) must see what the tick wrote.
+# This also covers the snapshot under the supervisor's lock: the tick runs the
+# source it was handed, and the insert has to commit before the reply is read.
+if [[ "$TARGET_EXEC" != "-" ]]; then
+  cron_db_line=$LINENO
+  _test_start_ms=$(now_ms)
+  cron_db_root=$(mktemp -d)
+  cron_db_log=/tmp/tests-cron-db.log
+  rm -f "$cron_db_log"
+  cat > "$cron_db_root/_migration.wren" <<'WREN'
+Db.migrate("cron_probe", `CREATE TABLE IF NOT EXISTS cron_probe (v INTEGER)`)
+WREN
+  cat > "$cron_db_root/_cron.wren" <<'WREN'
+Cron.every(1) { |d|
+  `INSERT INTO cron_probe (v) VALUES (1)`.query()
+  System.print("CRON-DB-WRITE")
+}
+WREN
+  cat > "$cron_db_root/index.wren" <<'WREN'
+var row = `SELECT COUNT(*) AS n FROM cron_probe`.first()
+return "CRON-DB-COUNT=%(row["n"])"
+WREN
+  require_free_port "$HOST" "$CRON_PORT" "cron database server"
+  "$TARGET_EXEC" -h "$HOST" -p "$CRON_PORT" -l "$cron_db_log" \
+    "$cron_db_root" > /dev/null 2>&1 &
+  disown
+  wait_port "$HOST" "$CRON_PORT" 10
+  cron_db_deadline=$(( $(now_ms) + 20000 ))
+  while [[ $(now_ms) -lt $cron_db_deadline ]]; do
+    grep -q "CRON-DB-WRITE" "$cron_db_log" 2>/dev/null && break
+    sleep 0.5
+  done
+  cron_db_body=$(curl -s --max-time 5 "http://$HOST:$CRON_PORT/")
+  stop_matching_servers "$TARGET_EXEC -h $HOST -p $CRON_PORT -l $cron_db_log"
+  rm -rf "$cron_db_root"
+  if [[ "$cron_db_body" == "CRON-DB-COUNT=1" ]]; then
+    report_result "Cron tick writes reach the DB" "$cron_db_line" 0
+  else
+    report_result "Cron tick writes reach the DB" "$cron_db_line" 1 \
+      "expected CRON-DB-COUNT=1, got '$cron_db_body' (log: $cron_db_log)"
+  fi
+else
+  skip_test "Cron tick writes reach the DB" "requires local binary access"
+fi
+
 # Tests - Cron does not delay the server at startup
 # The cron thread used to be created before the fork loop. A tick holds
 # run_mutex for its whole run and atfork_prepare waits on that same mutex, so
@@ -3791,13 +3838,11 @@ else
   skip_test "Cron does not delay server  " "requires local POSIX binary access"
 fi
 
-# Tests - A delayed fork is logged
-# The start-up fix does not remove the lock itself: a tick in flight when the
-# HTTP child dies still delays the fork that replaces it by the length of the
-# tick. That is the residual case, and it used to be silent -- the supervisor
-# sat in fork() with no log line at all. It must now warn with the measured
-# wait. The tick holds run_mutex for 8 s; the child is killed with its 1 s CPU
-# limit while the tick is spinning, so the replacement fork has to wait.
+# Tests - A cron tick does not delay a restart
+# On POSIX a tick runs in its own process, so a tick in flight when the HTTP
+# child dies must not delay the fork that replaces it. It used to run in the
+# supervisor holding run_mutex for the whole tick (Http calls included), and
+# atfork_prepare takes that same mutex: the replacement waited for the tick.
 if [[ "$TARGET_EXEC" != "-" && "$IS_WINE" == 0 ]]; then
   fork_warn_line=$LINENO
   _test_start_ms=$(now_ms)
@@ -3818,33 +3863,38 @@ CRON_EOF
     "$fork_warn_root" > /dev/null 2>&1 &
   disown
   wait_http "http://$HOST:$CRON_PORT/" 200 20
-  # The marker means the tick owns run_mutex; killing the child now cannot
-  # race with the tick not having started yet.
+  # Wait for the tick to be inside its 8 s spin before killing the worker, so
+  # the replacement fork lands while the tick is still running.
   fork_warn_spinning=0
   for _ in $(seq 1 50); do
     grep -q "CRON-SPIN-START" "$fork_warn_log" 2>/dev/null && fork_warn_spinning=1 && break
     sleep 0.2
   done
+  # The infinite loop burns the worker's 1 s CPU limit and the supervisor
+  # replaces it; with the tick in the supervisor that fork waited for the spin.
   curl -s -o /dev/null --max-time 10 "http://$HOST:$CRON_PORT/spin"
-  fork_warn_seen=0
-  for _ in $(seq 1 100); do
-    grep -E -q "fork delayed [0-9]+ ?ms by a background run" "$fork_warn_log" 2>/dev/null \
-      && fork_warn_seen=1 && break
-    sleep 0.2
-  done
   fork_warn_after=""
-  wait_http "http://$HOST:$CRON_PORT/" 200 20
-  fork_warn_after=$(curl -s --max-time 5 "http://$HOST:$CRON_PORT/" 2>/dev/null)
+  fork_warn_restart_ms=-1
+  fork_warn_start=$(now_ms)
+  for _ in $(seq 1 100); do
+    fork_warn_after=$(curl -s --max-time 5 "http://$HOST:$CRON_PORT/" 2>/dev/null)
+    if [[ "$fork_warn_after" == "alive" ]]; then
+      fork_warn_restart_ms=$(( $(now_ms) - fork_warn_start ))
+      break
+    fi
+    sleep 0.1
+  done
   stop_matching_servers "$TARGET_EXEC -h $HOST -p $CRON_PORT -c 1 -C 2 -l $fork_warn_log"
   rm -rf "$fork_warn_root"
-  if [[ "$fork_warn_spinning" == 1 && "$fork_warn_seen" == 1 && "$fork_warn_after" == "alive" ]]; then
-    report_result "Delayed fork is logged     " "$fork_warn_line" 0
+  if [[ "$fork_warn_spinning" == 1 && "$fork_warn_after" == "alive" \
+     && "$fork_warn_restart_ms" -ge 0 && "$fork_warn_restart_ms" -lt 3000 ]]; then
+    report_result "Cron tick does not delay restart" "$fork_warn_line" 0
   else
-    report_result "Delayed fork is logged     " "$fork_warn_line" 1 \
-      "spinning:$fork_warn_spinning warned:$fork_warn_seen served:$fork_warn_after (log: $fork_warn_log)"
+    report_result "Cron tick does not delay restart" "$fork_warn_line" 1 \
+      "spinning:$fork_warn_spinning served:'$fork_warn_after' restart_ms:$fork_warn_restart_ms (log: $fork_warn_log)"
   fi
 else
-  skip_test "Delayed fork is logged     " "requires local POSIX binary access"
+  skip_test "Cron tick does not delay restart" "requires local POSIX binary access"
 fi
 
 # Tests - bialet dev

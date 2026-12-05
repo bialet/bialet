@@ -97,18 +97,23 @@ static volatile sig_atomic_t keep_running = 1;
 // forever, which `kill -TERM <pid>` reproduces (an interactive Ctrl-C hid it,
 // because the terminal signals the whole process group).
 static volatile sig_atomic_t http_child_pid = 0;
+// PID of the process running the current cron tick, so a tick in flight is
+// terminated with the supervisor instead of outliving it and writing to the
+// database after "Server stopped".
+static volatile sig_atomic_t cron_tick_pid = 0;
 static int                   cron_installed = 0;
 static char*                 cron_code = 0;
 
-// run_mutex serializes every background bialet_run against the shared SQLite
-// handle: cron ticks, migrations, and file-watch-triggered runs all go through
-// the single parent-process connection. The cron thread and the dmon
-// (file-watch) thread must not drive the global sqlite3* concurrently, and the
-// pthread_atfork prepare handler takes the same lock so a fork() cannot land
-// while a background thread is inside SQLite/Wren. cron_code/cron_installed are
-// also written by the dmon thread and read by the cron thread; the mutex
-// prevents torn reads and use-after-free when a cron file is replaced while a
-// cron tick is running.
+// run_mutex serializes the supervisor's background bialet_run calls against the
+// shared SQLite handle: migrations and file-watch-triggered runs go through the
+// single parent-process connection, and the dmon (file-watch) thread must not
+// drive the global sqlite3* while the atfork prepare handler is snapshotting
+// it. The prepare handler takes the same lock so a fork() cannot land while a
+// migration is inside SQLite/Wren. cron_code/cron_installed are written by the
+// dmon thread and read by the cron thread; the mutex prevents torn reads and
+// use-after-free when a cron file is replaced while a tick is being copied.
+// On POSIX a cron tick runs in its own process (see cron_run), so it neither
+// holds this lock nor touches the supervisor's connection.
 #ifndef _WIN32
 static pthread_mutex_t run_mutex = PTHREAD_MUTEX_INITIALIZER;
 #endif
@@ -196,13 +201,71 @@ static void install_cron() {
 
 static void cron_run() {
 #ifndef _WIN32
+  // A tick runs in its own process. Running it in the supervisor held
+  // run_mutex for the whole tick, Http calls included, and atfork_prepare
+  // takes the same mutex: a tick waiting on an unresponsive host delayed the
+  // fork that replaces a dead HTTP worker by the tick's duration. The child
+  // re-opens the database, so its writes go through WAL exactly like the
+  // worker's, and a crashing or looping tick can no longer take the
+  // supervisor, a migration or the next tick down with it.
+  if(!keep_running)
+    return;
+  // install_cron() frees the old source as soon as the file changes, so the
+  // copy has to be taken under the lock and outlive the fork.
+  char* code = NULL;
   pthread_mutex_lock(&run_mutex);
-#endif
+  if(cron_installed && cron_code != NULL)
+    code = strdup(cron_code);
+  pthread_mutex_unlock(&run_mutex);
+  if(code == NULL)
+    return;
+
+  // Leave nothing buffered in the parent: the child flushes its own output
+  // before _exit() and must not echo lines the parent has not written yet.
+  fflush(stdout);
+  pid_t pid = fork();
+  if(pid < 0) {
+    free(code);
+    message(red("Error"), "Could not fork the cron tick");
+    return;
+  }
+  if(pid == 0) {
+    cron_tick_pid = 0;
+    // The child inherited the supervisor's SIGINT/SIGTERM handler, which would
+    // turn a shutdown signal into a no-op here (it only clears keep_running)
+    // and could kill http_child_pid, a pid that may already belong to something
+    // else. Restore the default action so the supervisor can stop a tick.
+    signal(SIGINT, SIG_DFL);
+    signal(SIGTERM, SIG_DFL);
+    http_child_pid = 0;
+    // The child inherits the listening socket; keeping it would hold the port
+    // bound if the supervisor is killed while the tick runs.
+    server_close_listener();
+    bialet_reopen_db();
+    bialet_run_discard("cron", code, NULL);
+    bialet_cleanup();
+    fflush(stdout);
+    _exit(0);
+  }
+  cron_tick_pid = (sig_atomic_t)pid;
+  int   status = 0;
+  pid_t waited;
+  do {
+    waited = waitpid(pid, &status, 0);
+  } while(waited < 0 && errno == EINTR && keep_running);
+  if(waited < 0) {
+    // Shutting down: the signal handler forwarded the signal to the tick. Wait
+    // for it so it cannot write to the database after the supervisor is gone.
+    kill(pid, SIGTERM);
+    while(waitpid(pid, &status, 0) < 0 && errno == EINTR) {
+    }
+  }
+  cron_tick_pid = 0;
+  free(code);
+#else
   if(cron_installed && cron_code) {
     bialet_run_discard("cron", cron_code, NULL);
   }
-#ifndef _WIN32
-  pthread_mutex_unlock(&run_mutex);
 #endif
 }
 
@@ -216,23 +279,24 @@ void* cron_thread(void* arg) {
 }
 
 #ifndef _WIN32
-// The Linux parent forks the HTTP child while the cron and dmon threads may be
-// inside SQLite/Wren. The child inherits copies of whatever mutexes those
-// threads hold (locked forever, since the owner thread does not exist in the
-// child) and torn heap. Taking run_mutex before fork and releasing it in both
-// parent and child guarantees no background bialet_run is in flight at fork
-// time, so the child's bialet_reopen_db() and later request handling never
-// touch a locked SQLite handle.
+// The supervisor forks the HTTP child (and each cron tick) while the dmon
+// thread may be inside SQLite/Wren. The child inherits copies of whatever
+// mutexes that thread holds (locked forever, since the owner thread does not
+// exist in the child) and torn heap. Taking run_mutex before fork and releasing
+// it in both parent and child guarantees no background bialet_run is in flight
+// at fork time, so the child's bialet_reopen_db() and later work never touch a
+// locked SQLite handle.
 // tz_lock too (after run_mutex, the order a Date call takes them in): a
 // thread logging at the moment of fork() would otherwise leave the child
 // with a held lock and no thread to release it.
-// How long the last fork() waited for run_mutex. Only the thread that forks
-// writes it (the supervisor's main thread), so no lock is needed.
-static long fork_lock_wait_ms = 0;
+// How long the last fork() in this thread waited for run_mutex. Both the main
+// thread (worker replacement) and the cron thread (tick) fork, so the
+// measurement is per-thread.
+static _Thread_local long fork_lock_wait_ms = 0;
 
 // Warning threshold for that wait. A healthy fork sees a few microseconds. A
-// cron tick that makes an outbound Http call holds run_mutex for seconds, and
-// the supervisor only learns about it by hanging in fork(), with no log line at
+// file-watch migration holds run_mutex while its Wren code runs, and the
+// supervisor only learns about it by hanging in fork(), with no log line at
 // all -- which is how "the app takes minutes to come up" gets misread as a slow
 // boot. Logging from the prepare handler would take the stdio lock while a
 // background run may be using it, so the parent logs the measurement after
@@ -264,10 +328,9 @@ static void atfork_parent(void) {
     char wait[32];
     snprintf(wait, sizeof(wait), "%ld", fork_lock_wait_ms);
     message(yellow("Warning"), "fork delayed", wait,
-            "ms by a background run (a cron tick or a file-watch migration "
-            "holds the lock while its Wren code runs; keep cron jobs short, "
-            "move long network work out of the tick or give its Http calls a "
-            "small timeout)");
+            "ms by a background run (a file-watch migration holds the lock "
+            "while its Wren code runs; a migration that makes network calls "
+            "should give them a small timeout)");
   }
 }
 
@@ -398,14 +461,18 @@ static void open_browser(const char* url) {
 // message() -> malloc/localtime/fprintf/fflush; none of those are on the POSIX
 // async-signal-safe list, so a signal arriving inside an allocation or an
 // flush could deadlock or corrupt state. Only the flag is set here (and kill(),
-// which is async-signal-safe, to forward shutdown to the HTTP child); the
-// socket is closed on the normal path once the poll loop observes the flag.
+// which is async-signal-safe, to forward shutdown to the HTTP child and to the
+// cron tick in flight); the socket is closed on the normal path once the poll
+// loop observes the flag.
 void sigint_handler(int signum) {
   keep_running = 0;
 #ifndef _WIN32
   pid_t child = (pid_t)http_child_pid;
   if(child > 0)
     kill(child, signum);
+  pid_t tick = (pid_t)cron_tick_pid;
+  if(tick > 0 && tick != child)
+    kill(tick, signum);
 #else
   (void)signum;
 #endif
@@ -944,10 +1011,10 @@ int main(int argc, char* argv[]) {
   int       cron_started = 0;
 
   // The cron thread is started in the parent branch below, once the HTTP child
-  // reports ready, not here. A cron tick holds run_mutex for its whole run and
-  // atfork_prepare takes the same mutex, so creating it before fork() let the
-  // first tick -- a restart always runs the whole cron file once -- hold the
-  // lock across fork() and leave the server without a child until the tick
+  // reports ready, not here. A tick forks its own process and that fork goes
+  // through atfork_prepare, so creating the thread before the first fork() let
+  // the first tick -- a restart always runs the whole cron file once -- take
+  // run_mutex across fork() and leave the server without a child until the tick
   // finished. See tests/run.sh, "Cron does not delay the server".
   if(!bialet_config.no_watch) {
     dmon_init();
@@ -1030,10 +1097,10 @@ int main(int argc, char* argv[]) {
       close(ready[0]);
       int child_started = ready_read == 1;
       // Start the supervisor threads now: the child has its own database
-      // connection and is about to serve, so the first cron tick cannot hold
-      // run_mutex across the fork that creates it (see the comment where
-      // cron_tid is declared). Only the first pass starts them; a restarted
-      // child inherits a supervisor whose cron keeps running.
+      // connection and is about to serve, so the first tick's fork cannot land
+      // in the middle of the fork that creates the worker (see the comment
+      // where cron_tid is declared). Only the first pass starts them; a
+      // restarted child inherits a supervisor whose cron keeps running.
       if(!cron_started) {
         pthread_create(&cron_tid, NULL, cron_thread, NULL);
         cron_started = 1;

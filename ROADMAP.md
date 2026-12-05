@@ -79,17 +79,17 @@ See [Editor Support](docs/editor-support.md).
       `HtmlNode`) is skipped, shifting every later column left and silently
       corrupting the row. Stringify non-primitive params (via `toString`) or
       error loudly instead of dropping them.
-- [ ] **Cron ticks hold the run lock across outbound I/O** — `cron_run()`
-      holds `run_mutex` for the whole tick, `Http` calls included, and
-      `atfork_prepare()` waits on that same mutex. A tick in flight when the
-      HTTP worker dies therefore delays the fork that replaces it by the
-      tick's duration — minutes when a job verifies several unresponsive
-      hosts at the default 20 s timeout. 1.2.30 removed the startup stall
-      (the cron thread now starts after the worker reports ready) and logs a
-      wait over 100 ms, but the lock itself is still held across network I/O.
-      Narrowing it to the `bialet_run_discard()` call is not enough, because
-      that is where the user code runs: the real fixes are running ticks in
-      their own process or releasing the lock around `Http`.
+- [x] **Cron ticks hold the run lock across outbound I/O** — the fix is the
+      one this item called for: on POSIX every tick runs in its own process,
+      forked by the supervisor, with its own SQLite connection and no lock. A
+      tick in flight when the HTTP worker dies no longer delays the fork that
+      replaces it (measured: immediate, instead of the tick's remaining
+      duration), and a tick that crashes, loops or blocks in `Http` can no
+      longer hold the supervisor, a migration or the next tick. The writes go
+      through WAL like a request's, and a tick in flight is terminated with the
+      supervisor. Windows is unchanged because it has no `fork()`. Startup
+      ordering from 1.2.30 stays: the first tick still runs right after the
+      worker reports ready.
 
 ## Security follow-ups
 

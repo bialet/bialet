@@ -1048,9 +1048,18 @@ int start_server(struct BialetConfig* config) {
 
 void stop_server() {
   if(server_fd != BIALET_INVALID_SOCKET) {
+    server_close_listener();
+    message(magenta("Server stopped"));
+  }
+}
+
+// Closes the listening socket without the "Server stopped" line. A forked
+// child that does not serve (the cron tick) inherits the descriptor and closes
+// it here, so it cannot keep the port bound while the supervisor is gone.
+void server_close_listener() {
+  if(server_fd != BIALET_INVALID_SOCKET) {
     socket_close(server_fd);
     server_fd = BIALET_INVALID_SOCKET;
-    message(magenta("Server stopped"));
   }
 }
 

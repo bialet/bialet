@@ -60,29 +60,34 @@ Cron.at(4, 30, 1) { |d| System.log("Runs at 04:30 every Monday") }
 
 ## Where a tick runs
 
-On POSIX, the cron file runs in the **supervisor**, the parent process that
-forks the HTTP process and restarts it if it dies. The whole cron file is
-evaluated once on every start, so `Cron.every(1)` always has a first tick
-during boot.
+On POSIX, every tick runs in its **own process**. The supervisor that forks the
+HTTP process forks a child, the child re-opens the database (SQLite cannot
+share a connection across `fork()`), evaluates the whole cron file once and
+exits. That isolation is the point:
 
-A tick and a start or restart share one lock: the supervisor holds it for the
-length of a tick and takes it again before `fork()`. A tick that is still
-running therefore delays the server (or the replacement of a crashed HTTP
-process) by its own duration. The process stays up and the port keeps
-listening, so the kernel accepts connections and they are answered only when
-the tick finishes — it looks like a slow boot, not like a crash. When the wait
-exceeds 100 ms the supervisor logs it:
+- A tick in flight never delays the HTTP process. If the server dies while a
+  tick is waiting on an unresponsive host, the replacement starts at once, and
+  file-watch migrations keep running.
+- A tick that crashes or loops no longer takes the server, the migrations or a
+  restart down with it. A tick that never returns stops the ticks: the next one
+  waits for it until the server restarts.
+- Its writes go to the same database through WAL, exactly like a request's. A
+  normal shutdown (SIGINT/SIGTERM) terminates a tick in flight, so it cannot
+  write after "Server stopped", and a transaction it had open is rolled back.
 
-```
-Warning fork delayed 6240ms by a background run (a cron tick or a file-watch
-migration holds the lock while its Wren code runs; ...)
-```
+The whole cron file is evaluated once on every start, so `Cron.every(1)` always
+has a first tick during boot.
+
+A fork that waits more than 100 ms for the database lock still logs
+`Warning fork delayed ...`. Now only a file-watch migration can cause it: it
+holds the lock while its Wren code runs.
 
 > **Pitfall:** a cron job that does network I/O has a duration you do not
 > control. `Http` calls default to `timeout: 20000` and
 > `connectTimeout: 2000` (see [HTTP Calls](http-calls.md)), so a tick that
-> contacts N unresponsive hosts can keep a fresh server from answering for
-> N × 20 s.
+> contacts N unresponsive hosts takes up to N × 20 s. No request waits for it,
+> but the next tick of that job does: a tick still running when the next minute
+> arrives means that minute is skipped.
 
 Keep cron jobs short. Do one bounded unit of work per tick, set a small
 `timeout`/`connectTimeout` on every outbound `Http` call, and leave the long

@@ -16,6 +16,7 @@
 int  start_server(struct BialetConfig* config);
 int  server_poll(int delay);
 void stop_server();
+void server_close_listener();
 void custom_error(int status, struct BialetResponse* response);
 
 struct String {
