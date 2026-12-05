@@ -42,6 +42,7 @@
 #include <signal.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#include <sys/wait.h>
 #include <unistd.h>
 #ifndef NAME_MAX
 #define NAME_MAX 255
@@ -3204,6 +3205,157 @@ static int test_savepoint_rollback(void) {
   return 1;
 }
 
+// ---------------------------------------------------------------------------
+// Test runner: one file per unit, sequential or one process per worker.
+// ---------------------------------------------------------------------------
+#define MAX_TEST_JOBS 8
+
+typedef struct {
+  int       index;
+  int       result; // TestResult
+  int       line;
+  long long elapsed_ms;
+  char      msg[TEST_FAIL_MSG_LEN];
+} TestRecord;
+
+static void apply_sqlite_pragmas(void);
+static char resolved_db_path[PATH_MAX];
+
+// Runs one file inside its savepoint and fills [rec]. Nothing is printed here:
+// the parent keeps the output in file order whichever runner was used.
+static void run_test_entry(const char* testsPath, const char* name,
+                           const char* initPath, TestRecord* rec) {
+  char testPath[MAX_MODULE_LEN * 2];
+  snprintf(testPath, sizeof(testPath), "%s/%s", testsPath, name);
+  rec->line = 0;
+  rec->msg[0] = '\0';
+  long long testStartMs = test_monotonic_ms();
+
+  // No clock or PRNG seed survives from a previous file; _init.wren runs
+  // inside the savepoint below and opts back in if it wants to.
+  bialet_test_reset_hooks();
+  int savepoint_ok = test_savepoint_begin();
+
+  int previous_savepoint_active = test_savepoint_active;
+  test_savepoint_active = 1;
+  TestResult result =
+      run_test_file(testPath, initPath, &rec->line, rec->msg, sizeof(rec->msg));
+  test_savepoint_active = previous_savepoint_active;
+
+  if(savepoint_ok && !test_savepoint_rollback())
+    savepoint_ok = 0;
+  // Running the file outside the promised boundary must not read as a clean
+  // pass in the summary, even though the file's own assertions may hold.
+  if(!savepoint_ok && result != TEST_RESULT_FAIL) {
+    result = TEST_RESULT_FAIL;
+    rec->line = 0;
+    snprintf(rec->msg, sizeof(rec->msg), "database isolation failed (see stderr)");
+  }
+  rec->result = (int)result;
+  rec->elapsed_ms = test_monotonic_ms() - testStartMs;
+}
+
+// A child runs every [jobs]-th file starting at [first] and writes one record
+// per file. The record is well under PIPE_BUF, so each write is atomic.
+static void run_test_shard(const char* testsPath, char** files, int first, int jobs,
+                           int testCount, const char* initPath, int fd) {
+  for(int i = first; i < testCount; i += jobs) {
+    TestRecord rec;
+    memset(&rec, 0, sizeof(rec));
+    rec.index = i;
+    run_test_entry(testsPath, files[i], initPath, &rec);
+    const char* p = (const char*)&rec;
+    size_t      left = sizeof(rec);
+    while(left > 0) {
+      ssize_t n = write(fd, p, left);
+      if(n < 0 && errno == EINTR)
+        continue;
+      if(n <= 0)
+        break;
+      p += n;
+      left -= (size_t)n;
+    }
+  }
+}
+
+// Copies the parent's connection (migrations already applied, WAL included)
+// into [dst], so a worker can run files against its own file and still roll
+// each one back with a savepoint.
+static int test_copy_db(const char* dst) {
+  sqlite3* out = NULL;
+  if(sqlite3_open_v2(dst, &out, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, NULL) !=
+     SQLITE_OK) {
+    sqlite3_close_v2(out);
+    return 0;
+  }
+  sqlite3_backup* bk = sqlite3_backup_init(out, "main", db, "main");
+  if(bk == NULL) {
+    sqlite3_close_v2(out);
+    return 0;
+  }
+  int rc = sqlite3_backup_step(bk, -1);
+  sqlite3_backup_finish(bk);
+  int ok = rc == SQLITE_DONE;
+  sqlite3_close_v2(out);
+  return ok;
+}
+
+// Points this process at its own database copy.
+static int test_use_db(const char* path) {
+  bialet_query_cursors_close_all();
+  stmt_cache_clear();
+  if(db != NULL) {
+    sqlite3_close_v2(db);
+    db = NULL;
+  }
+  if(sqlite3_open_v2(path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, NULL) !=
+     SQLITE_OK) {
+    message(red("SQL Error"), "Can't open the test database copy",
+            sqlite3_errmsg(db));
+    return 0;
+  }
+  apply_sqlite_pragmas();
+  return 1;
+}
+
+static void test_unlink_copy(const char* path) {
+  char sibling[PATH_MAX + 8];
+  unlink(path);
+  snprintf(sibling, sizeof(sibling), "%s-wal", path);
+  unlink(sibling);
+  snprintf(sibling, sizeof(sibling), "%s-shm", path);
+  unlink(sibling);
+}
+
+// Workers: BIALET_TEST_JOBS when set, otherwise the machine's cores capped at
+// 4 (each worker holds a VM and a database copy, so more is not free).
+static int test_jobs(int testCount) {
+#ifdef _WIN32
+  // No fork(): the runner stays sequential there, whatever the environment
+  // says. The parallel block below is POSIX-only.
+  (void)testCount;
+  return 1;
+#else
+  int         jobs = 0;
+  const char* env = getenv("BIALET_TEST_JOBS");
+  if(env != NULL) {
+    jobs = atoi(env);
+  } else {
+    long cores = sysconf(_SC_NPROCESSORS_ONLN);
+    jobs = cores > 0 ? (int)cores : 1;
+    if(jobs > 4)
+      jobs = 4;
+  }
+  if(jobs < 1)
+    jobs = 1;
+  if(jobs > MAX_TEST_JOBS)
+    jobs = MAX_TEST_JOBS;
+  if(jobs > testCount)
+    jobs = testCount;
+  return jobs;
+#endif
+}
+
 int bialet_run_tests(const char* testDir, const char* rootDir) {
   (void)rootDir;
   long long startMs = test_monotonic_ms();
@@ -3276,53 +3428,141 @@ int bialet_run_tests(const char* testDir, const char* rootDir) {
   snprintf(initPath, sizeof(initPath), "%s/%s", testsPath, TEST_INIT_FILE);
   char* initPathPtr = (stat(initPath, &st) == 0) ? initPath : NULL;
 
-  int         passed = 0;
-  int         failed = 0;
-  int         skipped = 0;
-  int         isolation_failed = 0;
-  TestFailure failures[MAX_TEST_FILES];
+  // One record per file; the output below is printed in file order whichever
+  // runner produced it. Both arrays are heap-allocated: a hundred files of
+  // records and failure details exceed what belongs on the stack.
+  TestRecord*  results = (TestRecord*)calloc((size_t)testCount, sizeof(TestRecord));
+  TestFailure* failures =
+      (TestFailure*)calloc((size_t)testCount, sizeof(TestFailure));
+  if(results == NULL || failures == NULL) {
+    fprintf(stderr, "Error: out of memory allocating test results\n");
+    free(results);
+    free(failures);
+    for(int i = 0; i < testCount; i++)
+      free(testFiles[i]);
+    return 1;
+  }
 
-  // The message() sink for -q is installed by the caller (main.c) before
-  // migrate(), so it already covers this run; the summary below goes straight
-  // to stdout and is unaffected.
+  int jobs = test_jobs(testCount);
 
-  // Run each test file
+  if(jobs <= 1) {
+    for(int i = 0; i < testCount; i++) {
+      results[i].index = i;
+      run_test_entry(testsPath, testFiles[i], initPathPtr, &results[i]);
+    }
+  } else {
+#ifndef _WIN32
+    int   pipes[MAX_TEST_JOBS][2];
+    char  copyPath[MAX_TEST_JOBS][PATH_MAX];
+    pid_t pids[MAX_TEST_JOBS];
+    int   created = 0;
+    int   can_parallel = 1;
+
+    for(int k = 0; k < jobs; k++) {
+      if(pipe(pipes[k]) != 0) {
+        can_parallel = 0;
+        break;
+      }
+      created++;
+    }
+    if(can_parallel) {
+      for(int k = 0; k < jobs; k++) {
+        snprintf(copyPath[k], sizeof(copyPath[k]), "%s.%d", resolved_db_path, k);
+        test_unlink_copy(copyPath[k]);
+        if(!test_copy_db(copyPath[k])) {
+          can_parallel = 0;
+          break;
+        }
+      }
+    }
+
+    if(!can_parallel) {
+      // One worker is always correct; do not fail the run over a fork limit.
+      for(int k = 0; k < created; k++) {
+        close(pipes[k][0]);
+        close(pipes[k][1]);
+      }
+      for(int i = 0; i < testCount; i++) {
+        results[i].index = i;
+        run_test_entry(testsPath, testFiles[i], initPathPtr, &results[i]);
+      }
+    } else {
+      for(int k = 0; k < jobs; k++) {
+        pid_t pid = fork();
+        if(pid == 0) {
+          // Only this worker's write end survives, or EOF never arrives.
+          for(int m = 0; m < jobs; m++) {
+            if(m != k) {
+              close(pipes[m][0]);
+              close(pipes[m][1]);
+            }
+          }
+          close(pipes[k][0]);
+          int ok = test_use_db(copyPath[k]);
+          if(ok)
+            run_test_shard(testsPath, testFiles, k, jobs, testCount, initPathPtr,
+                           pipes[k][1]);
+          close(pipes[k][1]);
+          test_unlink_copy(copyPath[k]);
+          _exit(ok ? 0 : 1);
+        }
+        if(pid < 0) {
+          pids[k] = 0;
+          continue;
+        }
+        pids[k] = pid;
+      }
+      for(int k = 0; k < jobs; k++)
+        close(pipes[k][1]);
+
+      int reported[MAX_TEST_FILES] = {0};
+      for(int k = 0; k < jobs; k++) {
+        TestRecord rec;
+        for(;;) {
+          size_t got = 0;
+          while(got < sizeof(rec)) {
+            ssize_t n = read(pipes[k][0], ((char*)&rec) + got, sizeof(rec) - got);
+            if(n < 0 && errno == EINTR)
+              continue;
+            if(n <= 0)
+              break;
+            got += (size_t)n;
+          }
+          if(got != sizeof(rec))
+            break;
+          if(rec.index >= 0 && rec.index < testCount) {
+            results[rec.index] = rec;
+            reported[rec.index] = 1;
+          }
+        }
+        close(pipes[k][0]);
+      }
+      for(int k = 0; k < jobs; k++) {
+        int status = 0;
+        if(pids[k] > 0)
+          waitpid(pids[k], &status, 0);
+        test_unlink_copy(copyPath[k]);
+      }
+      // A worker that died before writing (a crash, a fork limit) must show as
+      // a failed file, never as a silent pass.
+      for(int i = 0; i < testCount; i++) {
+        if(!reported[i]) {
+          results[i].index = i;
+          results[i].result = TEST_RESULT_FAIL;
+          snprintf(results[i].msg, sizeof(results[i].msg),
+                   "worker exited before reporting this file");
+        }
+      }
+    }
+#endif
+  }
+
+  int passed = 0;
+  int failed = 0;
+  int skipped = 0;
   for(int i = 0; i < testCount; i++) {
-    char testPath[MAX_MODULE_LEN * 2];
-    snprintf(testPath, sizeof(testPath), "%s/%s", testsPath, testFiles[i]);
-
-    int       line = 0;
-    char      msg[TEST_FAIL_MSG_LEN];
-    long long testStartMs = test_monotonic_ms();
-
-    // No clock or PRNG seed survives from a previous file; _init.wren runs
-    // inside the savepoint below and opts back in if it wants to.
-    bialet_test_reset_hooks();
-    int savepoint_ok = test_savepoint_begin();
-    if(!savepoint_ok)
-      isolation_failed = 1;
-
-    int previous_savepoint_active = test_savepoint_active;
-    test_savepoint_active = 1;
-    TestResult result =
-        run_test_file(testPath, initPathPtr, &line, msg, sizeof(msg));
-    test_savepoint_active = previous_savepoint_active;
-
-    if(savepoint_ok && !test_savepoint_rollback()) {
-      isolation_failed = 1;
-      savepoint_ok = 0;
-    }
-    // Running the file outside the promised boundary must not read as a clean
-    // pass in the summary, even though the file's own assertions may hold. A
-    // real assertion failure keeps its message; PASS/SKIP become a failure.
-    if(!savepoint_ok && result != TEST_RESULT_FAIL) {
-      result = TEST_RESULT_FAIL;
-      line = 0;
-      snprintf(msg, sizeof(msg), "database isolation failed (see stderr)");
-    }
-
-    long long testElapsedMs = test_monotonic_ms() - testStartMs;
-
+    TestResult result = (TestResult)results[i].result;
+    long long  testElapsedMs = results[i].elapsed_ms;
     switch(result) {
       case TEST_RESULT_PASS:
         passed++;
@@ -3343,17 +3583,18 @@ int bialet_run_tests(const char* testDir, const char* rootDir) {
       case TEST_RESULT_FAIL:
         snprintf(failures[failed].name, sizeof(failures[failed].name), "%s",
                  testFiles[i]);
-        failures[failed].line = line;
-        snprintf(failures[failed].msg, sizeof(failures[failed].msg), "%s", msg);
+        failures[failed].line = results[i].line;
+        snprintf(failures[failed].msg, sizeof(failures[failed].msg), "%s",
+                 results[i].msg);
         failed++;
         if(!quiet) {
           printf("  ");
           print_colored("✗", TEST_COLOR_RED);
-          printf(" %s (%lldms)\n      %s\n", testFiles[i], testElapsedMs, msg);
+          printf(" %s (%lldms)\n      %s\n", testFiles[i], testElapsedMs,
+                 results[i].msg);
         }
         break;
     }
-
     free(testFiles[i]);
   }
 
@@ -3388,10 +3629,10 @@ int bialet_run_tests(const char* testDir, const char* rootDir) {
     printf("Elapsed Time: %lldms\n", elapsedMs);
   }
 
-  return (failed > 0 || isolation_failed) ? 1 : 0;
+  free(results);
+  free(failures);
+  return failed > 0 ? 1 : 0;
 }
-static char resolved_db_path[PATH_MAX];
-
 // Runs a statement and reports failure. Every sqlite3_exec below previously
 // discarded its return code, so a pragma that did not apply -- WAL mode on a
 // filesystem that cannot support it, for instance -- left the database running

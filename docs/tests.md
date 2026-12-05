@@ -14,6 +14,13 @@ bialet -T docs/examples      # Run tests in specific directory
 bialet -T -q                 # Quiet mode: no colors, minimal output (for CI)
 ```
 
+Test files run in parallel on POSIX: each worker is a process with its own copy
+of the database, so every file keeps the per-file rollback it had when the run
+was sequential. The default is the machine's cores, capped at 4; set
+`BIALET_TEST_JOBS` to change it (`BIALET_TEST_JOBS=1` runs one file at a time,
+`8` allows up to 8 workers). The output still lists the files in directory
+order, not completion order.
+
 ## Writing Your First Test
 
 A test file is a plain Wren script. Statements run top to bottom; there are no

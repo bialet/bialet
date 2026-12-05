@@ -2561,6 +2561,39 @@ else
   skip_test "Test runner output paths    " "requires local binary access"
 fi
 
+# -T runs files in parallel workers on POSIX, each against its own copy of the
+# database. Every file here creates the same table, inserts one row and asserts
+# it sees exactly one: a shared database would let later files see more.
+if [[ "$TARGET_EXEC" != "-" && "$IS_WINE" == 0 ]]; then
+  tpar_line=$LINENO
+  _test_start_ms=$(now_ms)
+  tpar_root=$(mktemp -d)
+  mkdir -p "$tpar_root/_tests"
+  for tpar_name_file in a b c d e f g h; do
+    {
+      printf '`CREATE TABLE IF NOT EXISTS t_par (v TEXT)`.query()\n'
+      printf '`INSERT INTO t_par (v) VALUES (?)`.query("%s")\n' "$tpar_name_file"
+      printf 'Test.assert(`SELECT COUNT(*) FROM t_par`.toNum == 1, "isolated %s")\n' \
+        "$tpar_name_file"
+    } > "$tpar_root/_tests/$tpar_name_file.wren"
+  done
+  tpar_exe=$(realpath "$TARGET_EXEC")
+  tpar_parent=$(dirname "$tpar_root")
+  tpar_name=$(basename "$tpar_root")
+  tpar_out=$(cd "$tpar_parent" && BIALET_TEST_JOBS=4 "$tpar_exe" -T "$tpar_name" 2>&1)
+  tpar_code=$?
+  rm -rf "$tpar_root"
+  if [[ "$tpar_code" == 0 && "$tpar_out" == *"Total Tests: 8"* \
+     && "$tpar_out" == *"Passed Tests: 8"* ]]; then
+    report_result "Test runner isolates workers" "$tpar_line" 0
+  else
+    report_result "Test runner isolates workers" "$tpar_line" 1 \
+      "exit:$tpar_code $(printf '%s' "$tpar_out" | tail -4 | tr '\n' ' ')"
+  fi
+else
+  skip_test "Test runner isolates workers" "requires local POSIX binary access"
+fi
+
 # The -T surface beyond pass/fail reporting. Each test file is its own module
 # (relative imports resolve from _tests/ and _init.wren's top-level vars stay
 # visible), each file runs inside a database savepoint so state cannot leak into
