@@ -98,6 +98,21 @@ and cron still run once at startup; editing `_migration.wren` or `_cron.wren`
 then requires a restart to take effect. See
 [Editing migrations without applying them](usage.md#editing-migrations-without-applying-them).
 
+### Sites with no database
+
+A static site or a prototype with no data of its own should not leave a
+`_db.sqlite3` in the project. `--no-db` points the database at a throwaway file
+in the system temp directory and removes it on exit, so nothing appears in the
+app tree and every restart starts clean:
+
+```bash
+bialet dev --no-db /path/to/site
+```
+
+SQL still works for the duration of the run — migrations, cron, sessions and
+uploads included — so a page can create a throwaway table and read it back
+while the server lives. See [Options](usage.md#options) for the details.
+
 ## Limitations
 
 - **Polling, not push.** There's a 1-second delay between saving a file and

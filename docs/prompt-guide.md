@@ -1096,6 +1096,7 @@ alike — and then avoid the defaults a model reaches for:
 bialet              # runs the current directory on 127.0.0.1:7001
 bialet -p 7001 .    # explicit port and directory
 bialet --no-watch . # no file watcher: no live reload, no migration-on-save
+bialet dev --no-db . # static site: throwaway database, removed on exit
 bialet -t index.wren              # validate syntax and backtick SQL, run nothing
 bialet -t app/main.wren /my/app   # validate with app context (for _app/ imports)
 bialet -T                         # run the test suite in _tests/
