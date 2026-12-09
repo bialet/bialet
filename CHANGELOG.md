@@ -4,6 +4,20 @@ Releases 1.2.6–1.2.13 were tagged and published on the
 [releases page](https://github.com/bialet/bialet/releases); this file resumes at
 1.2.14.
 
+## 1.4.2 — 2026-12-09
+
+### Added
+
+- `-n` / `--no-db` serves a tree without putting a database in it. The database
+  becomes a throwaway file in the system temp directory, unlinked on exit, so a
+  static site or a local preview never leaves a `_db.sqlite3` behind. SQL keeps
+  working for the duration of the run, migrations and cron included. It cannot
+  be an in-memory database: the supervisor opens the database, then forks the
+  HTTP worker and every cron tick, and each one reconnects by path, so each
+  process would get a separate empty copy. Combine it with `dev` for live
+  reload: `bialet dev --no-db /path/to/site`. See
+  [Options](docs/usage.md#options).
+
 ## 1.4.1 — 2026-12-05
 
 ### Added
