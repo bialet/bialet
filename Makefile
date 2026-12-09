@@ -305,4 +305,49 @@ static:
 	@exit 1
 endif
 
-.PHONY: all clean wren_files check-wren-inc install uninstall check check-examples check-mingw check-release-links html static install-hooks coverage
+# Fully static musl build — what Alpine and every other musl distribution needs.
+# `make static` above is only fully static on MinGW: on glibc it statically
+# links sqlite/curl/OpenSSL but the result still asks the loader for
+# /lib64/ld-linux-x86-64.so.2, which musl systems do not have, and it pulls in
+# fifteen shared libraries. Alpine ships static archives for every one of these
+# dependencies, so link all of them in and publish the result as a separate
+# archive. Requires a musl target: the target refuses to run on glibc, where
+# -static would just produce a static-glibc binary under a misleading name.
+# Alpine's curl headers also matter: 3.22 ships curl 8.14, which type-checks
+# curl_easy_setopt and rejects the enum arguments src/http_call.c passes under
+# -Werror; 3.25 ships 8.23, which does not. Build on 3.25 (or newer).
+#
+# Inside an Alpine container (3.25 verified):
+#   apk add build-base sqlite-dev sqlite-static curl-dev curl-static \
+#           openssl-dev openssl-libs-static zlib-dev zlib-static \
+#           libidn2-static libunistring-static nghttp2-static brotli-static \
+#           zstd-static libpsl-static c-ares-dev
+#   make static-musl
+MUSL_TARGET := $(shell $(CC) -dumpmachine 2>/dev/null)
+# curl-config --static-libs lists libcurl.a plus its own deps (c-ares, nghttp2,
+# idn2, psl, ssl, crypto, zstd, brotli, z). OpenSSL is already in that list on
+# Alpine, and repeating -lssl -lcrypto costs nothing. Two archives behind those
+# names are missing from curl-config's output: libidn2.a needs libunistring
+# (uc_* symbols) and libbrotlidec.a needs libbrotlicommon. Link both when the
+# build host has them — Alpine does, under `libunistring-static` and
+# `brotli-static`. Override MUSL_LIBS wholesale if a distribution names or
+# orders them differently.
+MUSL_TRANSITIVE_LIBS := unistring brotlicommon
+MUSL_EXTRA_LIBS ?= $(foreach lib,$(MUSL_TRANSITIVE_LIBS),\
+    $(if $(wildcard $(shell $(CC) -print-file-name=lib$(lib).a)),-l$(lib)))
+MUSL_LIBS ?= $(MIMALLOC_LIBS) -lm -lpthread -lsqlite3 \
+             $(shell curl-config --static-libs 2>/dev/null) $(SSL_LIBS) \
+             $(MUSL_EXTRA_LIBS)
+
+ifneq (,$(findstring musl,$(MUSL_TARGET)))
+static-musl: $(OBJS)
+	$(CC) -static $(CFLAGS) $(OBJS) -o $(BUILD_DIR)/$(TARGET_EXEC) \
+		$(MUSL_LIBS) $(EXTRA_LDFLAGS)
+else
+static-musl:
+	@echo "static-musl needs a musl toolchain; $(CC) targets '$(MUSL_TARGET)'."
+	@echo "Build it in Alpine (see the comment above the target in the Makefile)."
+	@exit 1
+endif
+
+.PHONY: all clean wren_files check-wren-inc install uninstall check check-examples check-mingw check-release-links html static static-musl install-hooks coverage

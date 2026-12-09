@@ -171,6 +171,101 @@ jobs:
           kill $SERVER_PID
           echo "$BODY" | grep -q 'bialet-smoke' && echo "HTTP smoke test passed"
 
+  # ── Linux x86_64, musl (static) ─────────────────────────────────
+  # The glibc archive above is dynamically linked to fifteen shared libraries
+  # and to the glibc loader, so it cannot start on Alpine or any other musl
+  # system: /lib64/ld-linux-x86-64.so.2 does not exist there. This job builds
+  # the same source against musl with every dependency linked in, and publishes
+  # it as a separate `-musl` archive. `scripts/install.sh` picks it when `ldd`
+  # reports musl, so `curl -fsSL https://get.bialet.dev | sh` works on Alpine.
+  #
+  # Alpine is pinned to a release, not `edge`: edge's libpsl.a is built with
+  # LTO bytecode from an older GCC, and linking it with edge's GCC aborts with
+  # "bytecode stream ... generated with LTO version 14.0 instead of 15.1". A
+  # static binary built on a release runs on edge, so there is nothing to gain
+  # from the moving tag.
+  #
+  # 3.25, not 3.22: 3.22 ships curl 8.14, whose headers type-check
+  # curl_easy_setopt and reject an untyped enum with -Werror (this code passes
+  # CURL_IPRESOLVE_V4 and CURL_HTTP_VERSION_2TLS). curl 8.23 in 3.25 dropped
+  # that check, so the same source builds unchanged — which is also why the
+  # Dockerfile's `alpine:latest` image keeps building.
+  #
+  # Docker is used instead of `container:` because actions/checkout needs node,
+  # which the Alpine image does not ship.
+  build-linux-musl:
+    name: Linux x86_64 (musl, static)
+    needs: guard
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build (static, musl)
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          docker run --rm \
+            -e REF_NAME="${REF_NAME}" \
+            -v "$PWD:/src:ro" -v "$PWD/dist:/out" \
+            alpine:3.25 sh -c '
+              set -e
+              apk add --no-cache --quiet build-base \
+                sqlite-dev sqlite-static \
+                curl-dev curl-static \
+                openssl-dev openssl-libs-static \
+                zlib-dev zlib-static \
+                libidn2-static libunistring-static \
+                nghttp2-static brotli-static zstd-static \
+                libpsl-static c-ares-dev \
+                tar file
+              # copy: make would otherwise drop .o files into the read-only mount
+              mkdir /w
+              tar -C /src -cf - . | tar -C /w -xf -
+              cd /w
+              # clean before building: a checkout never ships build/, but a
+              # stale object from another platform would fail the link with
+              # "file format not recognized"
+              make clean
+              make -j"$(nproc)" static-musl
+              # `-static` links static-pie by default on this toolchain, and
+              # `file` reports that as "static-pie linked", not "statically"
+              file build/bialet | grep -qE "statically linked|static-pie linked"
+              tar czf "/out/bialet-${REF_NAME}-linux-x86_64-musl.tar.gz" \
+                -C build bialet
+            '
+
+      # The build container is not the target. Prove the archive starts on a
+      # musl system that has nothing installed but the base image, which is
+      # exactly the failure the glibc archive produces there.
+      - name: Smoke test on Alpine
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$PWD/dist:/dist:ro" alpine:edge sh -c '
+            set -e
+            tar xzf /dist/*.tar.gz -C /tmp
+            /tmp/bialet -v
+            apk add --no-cache --quiet curl
+            mkdir -p /app
+            printf "<h1>bialet-musl-smoke</h1>" > /app/index.html
+            /tmp/bialet -h 127.0.0.1 -p 7111 -l /tmp/log /app > /dev/null 2>&1 &
+            # retry instead of a fixed sleep: a cold emulated/alpine boot can
+            # take longer than a second to bind the port
+            for _ in $(seq 1 50); do
+              curl -fsS http://127.0.0.1:7111/ 2>/dev/null \
+                | grep -q bialet-musl-smoke && break
+              sleep 0.2
+            done
+            curl -fsS http://127.0.0.1:7111/ | grep -q bialet-musl-smoke
+            echo "musl smoke test passed"
+          '
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: bialet-linux-musl
+          path: dist/
+
   # ── Linux arm64 ──────────────────────────────────────────────────
   # Runs on the 22.04 arm64 image directly: the release binaries are built for
   # 22.04, and a `container: ubuntu:22.04` would be a mutable tag the action
@@ -388,6 +483,7 @@ jobs:
     needs:
       - build-linux
       - smoke-test-linux
+      - build-linux-musl
       - build-linux-arm64
       - build-macos-arm64
       - build-windows
