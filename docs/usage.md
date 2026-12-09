@@ -59,6 +59,7 @@ bialet --port=8080 /path/to/app
 | `-v`, `--version`       | Print the version and exit                                                  | None                                         |
 | `-l`, `--log`           | Log file location                                                           | `stdout`                                     |
 | `-d`, `--db`            | SQLite database file location                                               | `_db.sqlite3`                                |
+| `-n`, `--no-db`         | Use a throwaway database in the system temp directory, removed on exit: no `_db.sqlite3` in the app tree | Disabled |
 | `-w`, `--wal`           | Enable SQLite [Write-Ahead logging mode](https://www.sqlite.org/wal.html)   | Disabled                                     |
 | `-i`, `--ignore`        | Ignored files: comma-separated globs; replaces the default list             | `README*,AGENTS*,LICENSE*,*.json,*.yml,*.yaml,*.exe` |
 | `-m`, `--mem-soft`      | Memory soft limit (MB)                                                      | `128`                                        |
@@ -89,6 +90,19 @@ usage text instead of being silently ignored.
 > root is served, so a database or a log file with a public name there is
 > downloadable by any client. Bialet refuses to start and exits with status 11.
 > The public `.well-known/` directory counts as public here too.
+
+> ℹ️ `--no-db` is for apps that have no data of their own: a static site, a local
+> preview. It does not use an in-memory database — the supervisor opens the
+> database, then forks the HTTP worker and every cron tick, and each one
+> reconnects by path, so an in-memory database would be a separate empty copy in
+> every process. Bialet uses a real SQLite file in the system temp directory and
+> unlinks it on exit. SQL still works for the duration of the run, migrations
+> included. A hard kill (`SIGKILL`, a crash) leaves that temp file behind. With
+> live reload, for a static site:
+>
+> ```bash
+> bialet dev --no-db /path/to/site
+> ```
 
 > ⚠️ Pitfall: the `-l` file records request targets, query strings included,
 > so Bialet creates it readable by its owner only (`0600`). An existing file

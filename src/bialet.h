@@ -100,6 +100,12 @@ struct BialetConfig {
    * and cron still run once at startup. */
   int no_watch;
 
+  /* -n / --no-db: serve with a throwaway SQLite file in the system temp
+   * directory, unlinked on exit, instead of the app's database. Nothing is
+   * created in the app tree. Still a real file: the forked HTTP worker and each
+   * cron tick reconnect by path, so :memory: would give each one its own copy. */
+  int no_db;
+
   /* Memory limits in MB (-m/-M) and CPU-time limits in seconds (-c/-C) of
    * CPU time, not a percentage. The CPU pair feeds RLIMIT_CPU: the soft limit
    * raises SIGXCPU, the hard one SIGKILL, and the supervisor restarts the

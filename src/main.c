@@ -619,6 +619,38 @@ static void compute_mem_limit(struct rlimit* mem_limit) {
 }
 #endif
 
+// Creates the throwaway SQLite file used by -T and --no-db in the system temp
+// directory and returns 1 with [out] filled. mkstemp()/GetTempFileNameA()
+// create the file atomically with exclusive semantics, so a local attacker
+// cannot pre-place a symlink at a predictable name and redirect the writes.
+static int create_temp_db(char* out, size_t out_size) {
+#ifndef _WIN32
+  int n = snprintf(out, out_size, "/tmp/bialet_test_XXXXXX");
+  if(n < 0 || n >= (int)out_size)
+    return 0;
+  int fd = mkstemp(out);
+  if(fd < 0)
+    return 0;
+  close(fd);
+  return 1;
+#else
+  char win_temp[MAX_PATH];
+  if(out_size < MAX_PATH || GetTempPathA(sizeof(win_temp), win_temp) == 0)
+    return 0;
+  return GetTempFileNameA(win_temp, "bialet", 0, out) != 0;
+#endif
+}
+
+// Path of the --no-db database, with an atexit handler that removes it. File
+// scope so the handler can reach it. Registered before bialet_cleanup(): atexit
+// runs handlers in reverse order, and on Windows an open file cannot be
+// unlinked, so the connection has to be closed first.
+static char ephemeral_db_path[PATH_MAX];
+static void remove_ephemeral_db(void) {
+  if(ephemeral_db_path[0] != '\0')
+    unlink(ephemeral_db_path);
+}
+
 int main(int argc, char* argv[]) {
   char*            code = NULL;
   const char*      validate_file = NULL;
@@ -697,6 +729,7 @@ int main(int argc, char* argv[]) {
   bialet_config.validate_only = 0;       // OFF unless -t/check
   bialet_config.bytecode_cache = 0;      // OFF unless -x / --cache
   bialet_config.no_watch = 0;            // OFF unless --no-watch
+  bialet_config.no_db = 0;               // OFF unless -n / --no-db
 
   /* Parse args */
   cli_parse(argc, argv, &bialet_config, &cli_opts);
@@ -737,38 +770,32 @@ int main(int argc, char* argv[]) {
   char temp_db_path[PATH_MAX];
   if(run_tests) {
     bialet_config.enable_tests = 1;
-#ifndef _WIN32
-    // mkstemp() creates the file atomically with O_EXCL, so a local attacker
-    // cannot pre-place a symlink at a predictable PID-based path and redirect
-    // the test DB writes onto an arbitrary victim file.
-    snprintf(temp_db_path, sizeof(temp_db_path), "/tmp/bialet_test_XXXXXX");
-    int temp_db_fd = mkstemp(temp_db_path);
-    if(temp_db_fd < 0) {
-      perror("mkstemp");
+    if(!create_temp_db(temp_db_path, sizeof(temp_db_path))) {
+      perror("temporary database");
       exit(EXIT_FAILURE);
     }
-    close(temp_db_fd);
-#else
-    // GetTempFileNameA creates the file with exclusive (CREATE_NEW) semantics
-    // in the system temp directory and retries on collisions, the Windows
-    // equivalent of mkstemp/O_EXCL. The old PID-based path was predictable and
-    // let a local attacker pre-place a junction at it.
-    char win_temp[MAX_PATH];
-    if(GetTempPathA(sizeof(win_temp), win_temp) == 0) {
-      perror("GetTempPathA");
-      exit(EXIT_FAILURE);
-    }
-    if(GetTempFileNameA(win_temp, "bialet", 0, temp_db_path) == 0) {
-      perror("GetTempFileNameA");
-      exit(EXIT_FAILURE);
-    }
-#endif
     bialet_config.db_path = temp_db_path;
 
     // If test_dir was specified, set it as root_dir for resolution
     if(test_dir != NULL) {
       bialet_config.root_dir = (char*)test_dir;
     }
+  }
+
+  // --no-db: the app has no data of its own, so it should not leave a database
+  // in the served tree. A literal :memory: database cannot be used here: the
+  // supervisor opens the database, then forks the HTTP worker and every cron
+  // tick, and each one reconnects by path (SQLite forbids sharing a connection
+  // across fork), so each process would get a separate, empty copy. A throwaway
+  // file in the system temp directory behaves exactly like the app's database
+  // and is unlinked on exit. -t parses SQL against :memory: and needs no file.
+  if(bialet_config.no_db && !run_tests && !(validate_file != NULL && code == NULL)) {
+    if(!create_temp_db(ephemeral_db_path, sizeof(ephemeral_db_path))) {
+      perror("temporary database");
+      exit(EXIT_FAILURE);
+    }
+    bialet_config.db_path = ephemeral_db_path;
+    atexit(remove_ephemeral_db);
   }
 
   // Cap the request-body size at the smaller of the configured max post size
@@ -1034,6 +1061,9 @@ int main(int argc, char* argv[]) {
   }
 
   welcome(port);
+  if(ephemeral_db_path[0] != '\0' && !bialet_config.quiet)
+    message(yellow("Database"), "throwaway in", ephemeral_db_path,
+            "(removed on exit)");
   trigger_reload_files(NULL);
   if(bialet_config.no_watch)
     message(yellow("Watch"), "File watching disabled; live reload and "
@@ -1105,6 +1135,11 @@ int main(int argc, char* argv[]) {
       // a connection across fork(); open our own fresh connection so the HTTP
       // child never touches the shared pre-fork handle.
       bialet_reopen_db();
+      // The throwaway database from --no-db belongs to the supervisor, which
+      // unlinks it on the way out. This child inherited the atexit handler; if
+      // it unlinked the file, the next worker would create an empty database at
+      // that path and start with no schema.
+      ephemeral_db_path[0] = '\0';
       // The worker is the only place a request runs, so it is also the only
       // place a warm VM can be handed to one. Each later response retires its
       // VM and pre-boots the next one outside the request's latency.

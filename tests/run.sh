@@ -99,6 +99,52 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
       "expected index.wren + _tests/index.wren, no _db.sqlite3, a passing check and -T, and a refusal on the second run"
   fi
   rm -rf "$init_root"
+  # Tests - --no-db. Serving a static tree must not put a database in it, while
+  # SQL still works for the duration of the run: the database is a throwaway
+  # file in the system temp directory, unlinked on a clean exit.
+  nodb_line=$LINENO
+  nodb_root=$(mktemp -d)
+  nodb_log=$(mktemp)
+  printf '<p>static</p>' > "$nodb_root/index.html"
+  cat > "$nodb_root/probe.wren" <<'WREN'
+`CREATE TABLE IF NOT EXISTS nodb_probe (x INTEGER)`.query()
+`INSERT INTO nodb_probe (x) VALUES (7)`.query()
+var n = `SELECT COUNT(*) FROM nodb_probe`.toNum
+return "NODBDB|%(n)"
+WREN
+  require_free_port "$HOST" "$CRON_PORT" "no-db server"
+  "$TARGET_EXEC" -h "$HOST" -p "$CRON_PORT" --no-db "$nodb_root" > "$nodb_log" 2>&1 &
+  nodb_pid=$!
+  disown
+  wait_port "$HOST" "$CRON_PORT" 10
+  nodb_static=$(curl -s --max-time 5 "http://$HOST:$CRON_PORT/index.html")
+  nodb_probe=$(curl -s --max-time 5 "http://$HOST:$CRON_PORT/probe")
+  nodb_tmpdb=$(sed -n 's/.*throwaway in \([^ ]*\) .*/\1/p' "$nodb_log" | head -1)
+  # SIGTERM, not the suite's SIGKILL: the unlink runs from atexit, so a hard
+  # kill would leave the temp file behind on purpose (documented behavior).
+  kill -TERM "$nodb_pid" 2>/dev/null
+  for _ in $(seq 1 50); do
+    kill -0 "$nodb_pid" 2>/dev/null || break
+    sleep 0.1
+  done
+  kill -KILL "$nodb_pid" 2>/dev/null
+  wait "$nodb_pid" 2>/dev/null
+  nodb_tmpdb_left=0
+  # Wine's signal/exit handling is not POSIX-faithful; the unlink is asserted on
+  # the real platforms, where the documented clean-exit path runs.
+  if [[ "$IS_WINE" == 0 ]] && [[ -n "$nodb_tmpdb" ]] && [[ -e "$nodb_tmpdb" ]]; then
+    nodb_tmpdb_left=1
+  fi
+  if [[ "$nodb_static" == "<p>static</p>" && "$nodb_probe" == "NODBDB|1" \
+     && ! -e "$nodb_root/_db.sqlite3" && -n "$nodb_tmpdb" \
+     && "$nodb_tmpdb_left" == 0 ]]; then
+    report_result "--no-db keeps the app tree clean" "$nodb_line" 0
+  else
+    report_result "--no-db keeps the app tree clean" "$nodb_line" 1 \
+      "static='$nodb_static' probe='$nodb_probe' tmpdb='$nodb_tmpdb' left=$nodb_tmpdb_left root='$(ls "$nodb_root" | tr '\n' ' ')'"
+  fi
+  rm -rf "$nodb_root"
+  rm -f "$nodb_log"
   test_syntax "get/set as member names pass    " "syntax_ok_get.wren" 0
   test_syntax "getter + method with args pass " "syntax_ok_member_overload.wren" 0
   test_syntax_msg "get keyword names the getter  " "syntax_err_get_keyword.wren" 1 "Wren has no 'get' declaration. Write the getter as 'isDueToday { ... }' or the method as 'isDueToday() { ... }'."

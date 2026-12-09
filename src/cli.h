@@ -76,6 +76,9 @@ void cli_print_version(void);
   "stdout)\n"                                                                       \
   "  -d, --db FILE         SQLite database file location          (default: "       \
   "_db.sqlite3)\n"                                                                  \
+  "  -n, --no-db           Use a throwaway database in the system temp "            \
+  "directory, removed\n"                                                            \
+  "                        on exit; nothing is written to the app tree\n"           \
   "  -w, --wal             Enable SQLite Write-Ahead logging mode\n"                \
   "  -i, --ignore LIST     Ignored files: comma-separated list of glob "            \
   "expressions\n"                                                                   \
