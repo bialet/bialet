@@ -711,11 +711,14 @@ For how to run and configure the `bialet` binary, see
 ## Install Script
 
 The easiest way to install Bialet on supported platforms (macOS ARM, Ubuntu
-x86_64, Ubuntu ARM) is with the install script:
+x86_64, Ubuntu ARM, Alpine x86_64) is with the install script:
 
 ```bash
 curl -fsSL https://get.bialet.dev | sh
 ```
+
+On a musl system the script downloads the static `-musl` archive instead of the
+glibc one, which cannot start there (see [Releases](#releases)).
 
 ## Docker
 
@@ -838,8 +841,17 @@ Pre-built binaries for all supported platforms are available on the
 | -------------- | ------------------------------------------------------------------------ |
 | macOS ARM64    | [bialet-{{release_tag}}-macos-arm64.tar.gz]({{release_macos_arm64_url}}) |
 | Linux x86_64   | [bialet-{{release_tag}}-linux-x86_64.tar.gz]({{release_linux_x64_url}})  |
+| Linux x86_64, musl | [bialet-{{release_tag}}-linux-x86_64-musl.tar.gz]({{release_linux_x64_musl_url}}) |
 | Linux ARM64    | [bialet-{{release_tag}}-linux-arm64.tar.gz]({{release_linux_arm64_url}}) |
 | Windows x86_64 | [bialet-{{release_tag}}-windows-x86_64.zip]({{release_windows_url}})     |
+
+The `-musl` archive is built for Alpine and other musl distributions, and it is
+the only one that runs there: the regular Linux archives are linked against
+glibc and against fifteen shared libraries, so on a musl system the loader path
+in them (`/lib64/ld-linux-x86-64.so.2`) does not exist and the binary never
+starts. The musl archive is fully static — no SQLite, libcurl or OpenSSL
+package needed on the target. It is published for `x86_64` only; 32-bit x86 and
+musl ARM64 have to build from source.
 
 Download the archive for your platform, extract it, and place the binary
 (`bialet` on macOS/Linux, `bialet.exe` on Windows) in your `PATH`:
@@ -872,6 +884,11 @@ cd bialet
 make
 make install
 ```
+
+On a musl system, build the static binary instead: `make static-musl` links
+SQLite, libcurl and OpenSSL in, so the result needs nothing from the target.
+Alpine packages the static archives it needs (`sqlite-static`, `curl-static`,
+`openssl-libs-static` and the rest, listed in the Makefile).
 
 For per-OS dependencies, cross-compiling (including Windows), the full list of
 `make` targets, and the development workflow, see
@@ -2673,6 +2690,10 @@ To change the name of the database, set the `-d` option.
 For production, enable Write-Ahead Logging with the `-w` flag to allow
 concurrent reads and writes without blocking. See the
 [Deployment Guide](sqlite-wal-mode-production) for details.
+
+To keep the database out of the app tree — a static site, a local preview — start
+with `-n` / `--no-db`. Bialet uses a throwaway file in the system temp directory
+and unlinks it on exit. See [Options](usage.md#options).
 
 **There is no integration with other databases at the moment.**
 
@@ -8431,6 +8452,7 @@ bialet --port=8080 /path/to/app
 | `-v`, `--version`       | Print the version and exit                                                  | None                                         |
 | `-l`, `--log`           | Log file location                                                           | `stdout`                                     |
 | `-d`, `--db`            | SQLite database file location                                               | `_db.sqlite3`                                |
+| `-n`, `--no-db`         | Use a throwaway database in the system temp directory, removed on exit: no `_db.sqlite3` in the app tree | Disabled |
 | `-w`, `--wal`           | Enable SQLite [Write-Ahead logging mode](https://www.sqlite.org/wal.html)   | Disabled                                     |
 | `-i`, `--ignore`        | Ignored files: comma-separated globs; replaces the default list             | `README*,AGENTS*,LICENSE*,*.json,*.yml,*.yaml,*.exe` |
 | `-m`, `--mem-soft`      | Memory soft limit (MB)                                                      | `128`                                        |
@@ -8461,6 +8483,19 @@ usage text instead of being silently ignored.
 > root is served, so a database or a log file with a public name there is
 > downloadable by any client. Bialet refuses to start and exits with status 11.
 > The public `.well-known/` directory counts as public here too.
+
+> ℹ️ `--no-db` is for apps that have no data of their own: a static site, a local
+> preview. It does not use an in-memory database — the supervisor opens the
+> database, then forks the HTTP worker and every cron tick, and each one
+> reconnects by path, so an in-memory database would be a separate empty copy in
+> every process. Bialet uses a real SQLite file in the system temp directory and
+> unlinks it on exit. SQL still works for the duration of the run, migrations
+> included. A hard kill (`SIGKILL`, a crash) leaves that temp file behind. With
+> live reload, for a static site:
+>
+> ```bash
+> bialet dev --no-db /path/to/site
+> ```
 
 > ⚠️ Pitfall: the `-l` file records request targets, query strings included,
 > so Bialet creates it readable by its owner only (`0600`). An existing file
@@ -8874,6 +8909,21 @@ their file is saved. Pages are still recompiled on the next request (unless
 and cron still run once at startup; editing `_migration.wren` or `_cron.wren`
 then requires a restart to take effect. See
 [Editing migrations without applying them](usage.md#editing-migrations-without-applying-them).
+
+### Sites with no database
+
+A static site or a prototype with no data of its own should not leave a
+`_db.sqlite3` in the project. `--no-db` points the database at a throwaway file
+in the system temp directory and removes it on exit, so nothing appears in the
+app tree and every restart starts clean:
+
+```bash
+bialet dev --no-db /path/to/site
+```
+
+SQL still works for the duration of the run — migrations, cron, sessions and
+uploads included — so a page can create a throwaway table and read it back
+while the server lives. See [Options](usage.md#options) for the details.
 
 ## Limitations
 
@@ -15506,6 +15556,7 @@ copy your files, and the database comes along.
 Pre-built binaries for:
 - macOS ARM (Apple Silicon)
 - Linux x86_64
+- Linux x86_64, static musl build (Alpine and other musl distributions)
 - Linux ARM64
 - Windows x86_64
 

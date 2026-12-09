@@ -58,7 +58,7 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'live-reload';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=73b30de8"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=125ada9c"></script>
     <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
@@ -67,7 +67,7 @@
     <link rel="prev" title="Command Line Usage" href="usage.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.1" />
+  <meta name="docsearch:version" content="1.4.2" />
   </head>
   
   
@@ -444,6 +444,7 @@
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#script-injection">Script injection</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#the-livereload-endpoint">The <code class="docutils literal notranslate"><span class="pre">/_livereload</span></code> endpoint</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#file-watching">File watching</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#sites-with-no-database">Sites with no database</a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#limitations">Limitations</a></li>
@@ -541,6 +542,19 @@ and cron still run once at startup; editing <code class="docutils literal notran
 then requires a restart to take effect. See
 <a class="reference internal" href="usage.html#editing-migrations-without-applying-them"><span class="std std-ref">Editing migrations without applying them</span></a>.</p>
 </section>
+<section id="sites-with-no-database">
+<h3>Sites with no database<a class="headerlink" href="#sites-with-no-database" title="Link to this heading">#</a></h3>
+<p>A static site or a prototype with no data of its own should not leave a
+<code class="docutils literal notranslate"><span class="pre">_db.sqlite3</span></code> in the project. <code class="docutils literal notranslate"><span class="pre">--no-db</span></code> points the database at a throwaway file
+in the system temp directory and removes it on exit, so nothing appears in the
+app tree and every restart starts clean:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>bialet<span class="w"> </span>dev<span class="w"> </span>--no-db<span class="w"> </span>/path/to/site
+</pre></div>
+</div>
+<p>SQL still works for the duration of the run — migrations, cron, sessions and
+uploads included — so a page can create a throwaway table and read it back
+while the server lives. See <a class="reference internal" href="usage.html#options"><span class="std std-ref">Options</span></a> for the details.</p>
+</section>
 </section>
 <section id="limitations">
 <h2>Limitations<a class="headerlink" href="#limitations" title="Link to this heading">#</a></h2>
@@ -613,6 +627,7 @@ becomes publicly accessible. Only enable it in development.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#script-injection">Script injection</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#the-livereload-endpoint">The <code class="docutils literal notranslate"><span class="pre">/_livereload</span></code> endpoint</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#file-watching">File watching</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#sites-with-no-database">Sites with no database</a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#limitations">Limitations</a></li>

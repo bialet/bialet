@@ -14,6 +14,10 @@ For production, enable Write-Ahead Logging with the `-w` flag to allow
 concurrent reads and writes without blocking. See the
 [Deployment Guide](sqlite-wal-mode-production) for details.
 
+To keep the database out of the app tree — a static site, a local preview — start
+with `-n` / `--no-db`. Bialet uses a throwaway file in the system temp directory
+and unlinks it on exit. See [Options](usage.md#options).
+
 **There is no integration with other databases at the moment.**
 
 ## Query Object

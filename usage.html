@@ -58,7 +58,7 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'usage';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=73b30de8"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=125ada9c"></script>
     <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
@@ -67,7 +67,7 @@
     <link rel="prev" title="Configuration" href="configuration.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.1" />
+  <meta name="docsearch:version" content="1.4.2" />
   </head>
   
   
@@ -559,55 +559,59 @@ bialet<span class="w"> </span>--port<span class="o">=</span><span class="m">8080
 <td><p>SQLite database file location</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">_db.sqlite3</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-w</span></code>, <code class="docutils literal notranslate"><span class="pre">--wal</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-n</span></code>, <code class="docutils literal notranslate"><span class="pre">--no-db</span></code></p></td>
+<td><p>Use a throwaway database in the system temp directory, removed on exit: no <code class="docutils literal notranslate"><span class="pre">_db.sqlite3</span></code> in the app tree</p></td>
+<td><p>Disabled</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-w</span></code>, <code class="docutils literal notranslate"><span class="pre">--wal</span></code></p></td>
 <td><p>Enable SQLite <a class="reference external" href="https://www.sqlite.org/wal.html">Write-Ahead logging mode</a></p></td>
 <td><p>Disabled</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-i</span></code>, <code class="docutils literal notranslate"><span class="pre">--ignore</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-i</span></code>, <code class="docutils literal notranslate"><span class="pre">--ignore</span></code></p></td>
 <td><p>Ignored files: comma-separated globs; replaces the default list</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">README*,AGENTS*,LICENSE*,*.json,*.yml,*.yaml,*.exe</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-m</span></code>, <code class="docutils literal notranslate"><span class="pre">--mem-soft</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-m</span></code>, <code class="docutils literal notranslate"><span class="pre">--mem-soft</span></code></p></td>
 <td><p>Memory soft limit (MB)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">128</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-M</span></code>, <code class="docutils literal notranslate"><span class="pre">--mem-hard</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-M</span></code>, <code class="docutils literal notranslate"><span class="pre">--mem-hard</span></code></p></td>
 <td><p>Memory hard limit (MB)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">256</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-c</span></code>, <code class="docutils literal notranslate"><span class="pre">--cpu-soft</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-c</span></code>, <code class="docutils literal notranslate"><span class="pre">--cpu-soft</span></code></p></td>
 <td><p>CPU time soft limit (seconds)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">3600</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-C</span></code>, <code class="docutils literal notranslate"><span class="pre">--cpu-hard</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-C</span></code>, <code class="docutils literal notranslate"><span class="pre">--cpu-hard</span></code></p></td>
 <td><p>CPU time hard limit (seconds)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">7200</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-b</span></code>, <code class="docutils literal notranslate"><span class="pre">--max-post</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-b</span></code>, <code class="docutils literal notranslate"><span class="pre">--max-post</span></code></p></td>
 <td><p>Max request body (KB)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">128</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-u</span></code>, <code class="docutils literal notranslate"><span class="pre">--max-upload-size</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-u</span></code>, <code class="docutils literal notranslate"><span class="pre">--max-upload-size</span></code></p></td>
 <td><p>Max per-file upload (bytes; <code class="docutils literal notranslate"><span class="pre">K</span></code>/<code class="docutils literal notranslate"><span class="pre">M</span></code>/<code class="docutils literal notranslate"><span class="pre">G</span></code> suffix scales it, e.g. <code class="docutils literal notranslate"><span class="pre">4MB</span></code>)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">4</span> <span class="pre">MB</span></code> (see note below)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-f</span></code>, <code class="docutils literal notranslate"><span class="pre">--foreign-keys</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-f</span></code>, <code class="docutils literal notranslate"><span class="pre">--foreign-keys</span></code></p></td>
 <td><p>SQLite foreign keys: <code class="docutils literal notranslate"><span class="pre">on</span></code> or <code class="docutils literal notranslate"><span class="pre">off</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">on</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-s</span></code>, <code class="docutils literal notranslate"><span class="pre">--synchronous</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-s</span></code>, <code class="docutils literal notranslate"><span class="pre">--synchronous</span></code></p></td>
 <td><p>SQLite synchronous: <code class="docutils literal notranslate"><span class="pre">off</span></code>, <code class="docutils literal notranslate"><span class="pre">normal</span></code>, <code class="docutils literal notranslate"><span class="pre">full</span></code>, or <code class="docutils literal notranslate"><span class="pre">extra</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">normal</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-k</span></code>, <code class="docutils literal notranslate"><span class="pre">--secret-key-file</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-k</span></code>, <code class="docutils literal notranslate"><span class="pre">--secret-key-file</span></code></p></td>
 <td><p>AES-256 key for <code class="docutils literal notranslate"><span class="pre">Config.encrypt</span></code> / <code class="docutils literal notranslate"><span class="pre">Config.decrypt</span></code>: 64 hex chars or a passphrase, outside the app root</p></td>
 <td><p>None</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-q</span></code>, <code class="docutils literal notranslate"><span class="pre">--quiet</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-q</span></code>, <code class="docutils literal notranslate"><span class="pre">--quiet</span></code></p></td>
 <td><p>Quiet: no browser auto-open, no colored output; with <code class="docutils literal notranslate"><span class="pre">-T</span></code>, no migration or log output</p></td>
 <td><p>Disabled</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-W</span></code>, <code class="docutils literal notranslate"><span class="pre">--no-watch</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-W</span></code>, <code class="docutils literal notranslate"><span class="pre">--no-watch</span></code></p></td>
 <td><p>Disable file watching: no live reload, and migrations/cron are not re-run when their file is saved</p></td>
 <td><p>Disabled (watcher on)</p></td>
 </tr>
@@ -631,6 +635,19 @@ name (starting with <code class="docutils literal notranslate"><span class="pre"
 root is served, so a database or a log file with a public name there is
 downloadable by any client. Bialet refuses to start and exits with status 11.
 The public <code class="docutils literal notranslate"><span class="pre">.well-known/</span></code> directory counts as public here too.</p>
+</div></blockquote>
+<blockquote>
+<div><p>ℹ️ <code class="docutils literal notranslate"><span class="pre">--no-db</span></code> is for apps that have no data of their own: a static site, a local
+preview. It does not use an in-memory database — the supervisor opens the
+database, then forks the HTTP worker and every cron tick, and each one
+reconnects by path, so an in-memory database would be a separate empty copy in
+every process. Bialet uses a real SQLite file in the system temp directory and
+unlinks it on exit. SQL still works for the duration of the run, migrations
+included. A hard kill (<code class="docutils literal notranslate"><span class="pre">SIGKILL</span></code>, a crash) leaves that temp file behind. With
+live reload, for a static site:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>bialet<span class="w"> </span>dev<span class="w"> </span>--no-db<span class="w"> </span>/path/to/site
+</pre></div>
+</div>
 </div></blockquote>
 <blockquote>
 <div><p>⚠️ Pitfall: the <code class="docutils literal notranslate"><span class="pre">-l</span></code> file records request targets, query strings included,
@@ -682,7 +699,7 @@ of multipart framing. With defaults that is about <strong>120 KB</strong>, not 4
 <h3>Version<a class="headerlink" href="#version" title="Link to this heading">#</a></h3>
 <p>Print the installed version and exit:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>bialet<span class="w"> </span>-v
-<span class="c1"># bialet 1.4.1</span>
+<span class="c1"># bialet 1.4.2</span>
 </pre></div>
 </div>
 </section>
@@ -854,7 +871,7 @@ compilation errors. Useful for CI/CD pipelines and pre-commit hooks.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>curl<span class="w"> </span>-s<span class="w"> </span>http://127.0.0.1:7001/_health
 </pre></div>
 </div>
-<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="nt">"status"</span><span class="p">:</span><span class="s2">"ok"</span><span class="p">,</span><span class="nt">"version"</span><span class="p">:</span><span class="s2">"1.4.1"</span><span class="p">,</span><span class="nt">"uptime_seconds"</span><span class="p">:</span><span class="mi">42</span><span class="p">,</span><span class="nt">"database"</span><span class="p">:</span><span class="s2">"ok"</span><span class="p">}</span>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="nt">"status"</span><span class="p">:</span><span class="s2">"ok"</span><span class="p">,</span><span class="nt">"version"</span><span class="p">:</span><span class="s2">"1.4.2"</span><span class="p">,</span><span class="nt">"uptime_seconds"</span><span class="p">:</span><span class="mi">42</span><span class="p">,</span><span class="nt">"database"</span><span class="p">:</span><span class="s2">"ok"</span><span class="p">}</span>
 </pre></div>
 </div>
 <p>The response is <code class="docutils literal notranslate"><span class="pre">200</span></code> when a trivial database query succeeds and <code class="docutils literal notranslate"><span class="pre">503</span></code> with

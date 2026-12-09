@@ -6,11 +6,14 @@ For how to run and configure the `bialet` binary, see
 ## Install Script
 
 The easiest way to install Bialet on supported platforms (macOS ARM, Ubuntu
-x86_64, Ubuntu ARM) is with the install script:
+x86_64, Ubuntu ARM, Alpine x86_64) is with the install script:
 
 ```bash
 curl -fsSL https://get.bialet.dev | sh
 ```
+
+On a musl system the script downloads the static `-musl` archive instead of the
+glibc one, which cannot start there (see [Releases](#releases)).
 
 ## Docker
 
@@ -133,8 +136,17 @@ Pre-built binaries for all supported platforms are available on the
 | -------------- | ------------------------------------------------------------------------ |
 | macOS ARM64    | [bialet-{{release_tag}}-macos-arm64.tar.gz]({{release_macos_arm64_url}}) |
 | Linux x86_64   | [bialet-{{release_tag}}-linux-x86_64.tar.gz]({{release_linux_x64_url}})  |
+| Linux x86_64, musl | [bialet-{{release_tag}}-linux-x86_64-musl.tar.gz]({{release_linux_x64_musl_url}}) |
 | Linux ARM64    | [bialet-{{release_tag}}-linux-arm64.tar.gz]({{release_linux_arm64_url}}) |
 | Windows x86_64 | [bialet-{{release_tag}}-windows-x86_64.zip]({{release_windows_url}})     |
+
+The `-musl` archive is built for Alpine and other musl distributions, and it is
+the only one that runs there: the regular Linux archives are linked against
+glibc and against fifteen shared libraries, so on a musl system the loader path
+in them (`/lib64/ld-linux-x86-64.so.2`) does not exist and the binary never
+starts. The musl archive is fully static — no SQLite, libcurl or OpenSSL
+package needed on the target. It is published for `x86_64` only; 32-bit x86 and
+musl ARM64 have to build from source.
 
 Download the archive for your platform, extract it, and place the binary
 (`bialet` on macOS/Linux, `bialet.exe` on Windows) in your `PATH`:
@@ -167,6 +179,11 @@ cd bialet
 make
 make install
 ```
+
+On a musl system, build the static binary instead: `make static-musl` links
+SQLite, libcurl and OpenSSL in, so the result needs nothing from the target.
+Alpine packages the static archives it needs (`sqlite-static`, `curl-static`,
+`openssl-libs-static` and the rest, listed in the Makefile).
 
 For per-OS dependencies, cross-compiling (including Windows), the full list of
 `make` targets, and the development workflow, see

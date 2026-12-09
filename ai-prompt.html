@@ -58,7 +58,7 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'ai-prompt';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=73b30de8"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=125ada9c"></script>
     <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
@@ -66,7 +66,7 @@
     <link rel="prev" title="FAQ" href="faq.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.1" />
+  <meta name="docsearch:version" content="1.4.2" />
   </head>
   
   
@@ -1592,6 +1592,7 @@ alike — and then avoid the defaults a model reaches for:
 bialet<span class="w">              </span><span class="c1"># runs the current directory on 127.0.0.1:7001</span>
 bialet<span class="w"> </span>-p<span class="w"> </span><span class="m">7001</span><span class="w"> </span>.<span class="w">    </span><span class="c1"># explicit port and directory</span>
 bialet<span class="w"> </span>--no-watch<span class="w"> </span>.<span class="w"> </span><span class="c1"># no file watcher: no live reload, no migration-on-save</span>
+bialet<span class="w"> </span>dev<span class="w"> </span>--no-db<span class="w"> </span>.<span class="w"> </span><span class="c1"># static site: throwaway database, removed on exit</span>
 bialet<span class="w"> </span>-t<span class="w"> </span>index.wren<span class="w">              </span><span class="c1"># validate syntax and backtick SQL, run nothing</span>
 bialet<span class="w"> </span>-t<span class="w"> </span>app/main.wren<span class="w"> </span>/my/app<span class="w">   </span><span class="c1"># validate with app context (for _app/ imports)</span>
 bialet<span class="w"> </span>-T<span class="w">                         </span><span class="c1"># run the test suite in _tests/</span>
