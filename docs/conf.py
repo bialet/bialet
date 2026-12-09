@@ -54,6 +54,8 @@ _release_base = f'https://github.com/bialet/bialet/releases/download/{_release_t
 _release_urls = {
     'linux_arm64': f'{_release_base}/bialet-{_release_tag}-linux-arm64.tar.gz',
     'linux_x64': f'{_release_base}/bialet-{_release_tag}-linux-x86_64.tar.gz',
+    'linux_x64_musl':
+        f'{_release_base}/bialet-{_release_tag}-linux-x86_64-musl.tar.gz',
     'macos_arm64': f'{_release_base}/bialet-{_release_tag}-macos-arm64.tar.gz',
     'windows': f'{_release_base}/bialet-{_release_tag}-windows-x86_64.zip',
 }
@@ -67,6 +69,7 @@ _substitutions = {
     'release_base_url': _release_base,
     'release_linux_arm64_url': _release_urls['linux_arm64'],
     'release_linux_x64_url': _release_urls['linux_x64'],
+    'release_linux_x64_musl_url': _release_urls['linux_x64_musl'],
     'release_macos_arm64_url': _release_urls['macos_arm64'],
     'release_windows_url': _release_urls['windows'],
 }

@@ -65,7 +65,7 @@ stayed this simple."**
   or `docker-compose.yml`. Static builds and a Windows cross-compile exist in
   the Makefile.
 - **Install:** `curl -fsSL https://get.bialet.dev | sh` (macOS ARM, Ubuntu
-  x86_64, Ubuntu ARM) or a per-platform release archive.
+  x86_64, Ubuntu ARM, Alpine x86_64) or a per-platform release archive.
 - **Documentation site:** Sphinx (`sphinx_book_theme`, MyST Markdown) built
   from `docs/` into `build/html`, published at `bialet.dev`. Sources are
   `.md`/`.rst`; the theme palette is overridden through

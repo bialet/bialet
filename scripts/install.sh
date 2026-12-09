@@ -35,8 +35,30 @@ esac
 case "$ARCH" in
   x86_64|amd64)  ARCH_NORM="x86_64" ;;
   aarch64|arm64) ARCH_NORM="arm64" ;;
+  i386|i486|i586|i686) ARCH_NORM="386" ;;
   *)              abort "Unsupported architecture: $ARCH" ;;
 esac
+
+# ── Detect the C library ───────────────────────────────────────
+# The glibc archives ask the loader for /lib64/ld-linux-*.so.2 and depend on
+# fifteen shared libraries, so they cannot run on a musl system at all (Alpine,
+# postmarketOS, Void-musl): the installed binary dies on the missing
+# interpreter. Those platforms get a separate fully static archive, published
+# with a `-musl` suffix.
+LIBC="glibc"
+if [ "$PLATFORM" = "linux" ]; then
+  if ldd --version 2>&1 | grep -qi musl \
+     || ls /lib/ld-musl-*.so.1 >/dev/null 2>&1; then
+    LIBC="musl"
+  fi
+fi
+
+# Only x86_64 is published for musl. Say so before downloading glibc bytes that
+# install cleanly and then fail to start.
+if [ "$LIBC" = "musl" ] && [ "$ARCH_NORM" != "x86_64" ]; then
+  abort "No musl build is published for $ARCH_NORM (only linux-x86_64-musl).\
+ Build from source: git clone https://github.com/$REPO && cd bialet && make"
+fi
 
 # ── Detect package manager ─────────────────────────────────────
 detect_package_manager() {
@@ -141,14 +163,18 @@ esac
 green "==> Latest version: ${TAG#v}"
 
 # ── Download ───────────────────────────────────────────────────
-TARNAME="${BIN_NAME}-${TAG}-${PLATFORM}-${ARCH_NORM}.tar.gz"
+# The musl archive only exists for x86_64, so the suffix stays empty elsewhere.
+ASSET_SUFFIX=""
+[ "$LIBC" = "musl" ] && ASSET_SUFFIX="-musl"
+
+TARNAME="${BIN_NAME}-${TAG}-${PLATFORM}-${ARCH_NORM}${ASSET_SUFFIX}.tar.gz"
 DOWNLOAD_URL="https://github.com/$REPO/releases/download/$TAG/$TARNAME"
 
 TMPDIR="$(mktemp -d)"
 trap 'rm -rf "$TMPDIR"' EXIT
 
 echo "==> Downloading $TARNAME..."
-curl -fsSLf "$DOWNLOAD_URL" -o "$TMPDIR/$TARNAME" || abort "Download failed. Check that release $TAG exists."
+curl -fsSLf "$DOWNLOAD_URL" -o "$TMPDIR/$TARNAME" || abort "Download failed. Check that release $TAG publishes $TARNAME."
 
 # ── Verify checksum ────────────────────────────────────────────
 # Releases from 1.2.12 publish SHA256SUMS next to the archives. A missing

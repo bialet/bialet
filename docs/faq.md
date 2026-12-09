@@ -86,6 +86,7 @@ copy your files, and the database comes along.
 Pre-built binaries for:
 - macOS ARM (Apple Silicon)
 - Linux x86_64
+- Linux x86_64, static musl build (Alpine and other musl distributions)
 - Linux ARM64
 - Windows x86_64
 

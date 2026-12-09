@@ -100,7 +100,7 @@ sudo apt install bialet
 ```
 
 Prebuilt binaries and an install script are available for macOS ARM,
-Ubuntu x86_64, and Ubuntu ARM64.
+Ubuntu x86_64, Ubuntu ARM64, and Alpine x86_64.
 
 ```bash
 curl -fsSL https://get.bialet.dev | sh

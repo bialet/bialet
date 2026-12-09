@@ -17,6 +17,19 @@ Releases 1.2.6–1.2.13 were tagged and published on the
   process would get a separate empty copy. Combine it with `dev` for live
   reload: `bialet dev --no-db /path/to/site`. See
   [Options](docs/usage.md#options).
+- A static musl build: `make static-musl` (Alpine 3.25) links SQLite,
+  libcurl and OpenSSL in, and the release workflow publishes it as
+  `bialet-vX-linux-x86_64-musl.tar.gz`. The install script picks that archive
+  when `ldd` reports musl, so `curl -fsSL https://get.bialet.dev | sh` now works
+  on Alpine: the regular Linux archive is linked against glibc and asks the
+  loader for `/lib64/ld-linux-x86-64.so.2`, which musl systems do not have. See
+  [Installation](docs/installation.md#releases).
+
+### Fixed
+
+- The install script aborted with "Unsupported architecture" on 32-bit x86
+  instead of naming the architecture, and had no musl path at all; `i386`/
+  `i686` now map to the `386` archive name.
 
 ## 1.4.1 — 2026-12-05
 
