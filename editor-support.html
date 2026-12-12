@@ -11,10 +11,10 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://bialet.dev/editor-support.html" />
 <meta property="og:site_name" content="Bialet" />
-<meta property="og:description" content="Both plugins live in the bialet/bialet.vim repository. VS Code: Install from the marketplace. The extension is still basic (syntax highlighting only) — more features(autocomplete, snippets, etc.) a..." />
+<meta property="og:description" content="The editor plugins live in the bialet/bialet.vim repository. VS Code: Install from the marketplace. The extension is still basic (syntax highlighting only) — more features(autocomplete, snippets, e..." />
 <meta property="og:image" content="https://bialet.dev/_static/og-image.png" />
 <meta property="og:image:alt" content="Bialet" />
-<meta name="description" content="Both plugins live in the bialet/bialet.vim repository. VS Code: Install from the marketplace. The extension is still basic (syntax highlighting only) — more features(autocomplete, snippets, etc.) a..." />
+<meta name="description" content="The editor plugins live in the bialet/bialet.vim repository. VS Code: Install from the marketplace. The extension is still basic (syntax highlighting only) — more features(autocomplete, snippets, e..." />
 
     <title>Editor Support &#8212; Bialet</title>
   
@@ -441,6 +441,7 @@
                 <ul class="visible nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#vs-code">VS Code</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#vim-neovim">Vim / Neovim</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#lite-xl">Lite XL</a></li>
 </ul>
             </nav>
         </div>
@@ -454,7 +455,7 @@
                   
   <section id="editor-support">
 <h1>Editor Support<a class="headerlink" href="#editor-support" title="Link to this heading">#</a></h1>
-<p>Both plugins live in the
+<p>The editor plugins live in the
 <a class="reference external" href="https://github.com/bialet/bialet.vim"><code class="docutils literal notranslate"><span class="pre">bialet/bialet.vim</span></code></a> repository.</p>
 <section id="vs-code">
 <h2>VS Code<a class="headerlink" href="#vs-code" title="Link to this heading">#</a></h2>
@@ -471,6 +472,23 @@
 </pre></div>
 </div>
 <p><img alt="Neovim syntax highlighting" src="_images/neovim.png" /></p>
+</section>
+<section id="lite-xl">
+<h2>Lite XL<a class="headerlink" href="#lite-xl" title="Link to this heading">#</a></h2>
+<p>From a clone of the repository, copy the plugin into your Lite XL plugins
+directory:</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>cp<span class="w"> </span>lite-xl/language_bialet.lua<span class="w"> </span>~/.config/lite-xl/plugins/
+</pre></div>
+</div>
+<p>Restart Lite XL, or run <code class="docutils literal notranslate"><span class="pre">Core:</span> <span class="pre">Restart</span></code> from the command palette. The plugin
+highlights <code class="docutils literal notranslate"><span class="pre">.wren</span></code> and <code class="docutils literal notranslate"><span class="pre">.bialet</span></code> files with the Bialet syntax and loads after
+Lite XL’s built-in Wren syntax, so it takes precedence for <code class="docutils literal notranslate"><span class="pre">.wren</span></code> files.</p>
+<p>If you use the <a class="reference external" href="https://github.com/lite-xl/lite-xl-lsp">Lite XL LSP plugin</a>, also
+copy <code class="docutils literal notranslate"><span class="pre">lite-xl/bialet_lsp.lua</span></code>. It registers <code class="docutils literal notranslate"><span class="pre">bialet-lsp</span></code> for both extensions and
+does nothing when the LSP plugin is not installed:</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>cp<span class="w"> </span>lite-xl/bialet_lsp.lua<span class="w"> </span>~/.config/lite-xl/plugins/
+</pre></div>
+</div>
 <p>For how to run and configure the <code class="docutils literal notranslate"><span class="pre">bialet</span></code> binary, see
 <a class="reference internal" href="usage.html"><span class="std std-doc">Command Line Usage</span></a>.</p>
 </section>
@@ -524,6 +542,7 @@
     <ul class="visible nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#vs-code">VS Code</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#vim-neovim">Vim / Neovim</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#lite-xl">Lite XL</a></li>
 </ul>
   </nav></div>
 
