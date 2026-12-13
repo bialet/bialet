@@ -4,6 +4,20 @@ Releases 1.2.6–1.2.13 were tagged and published on the
 [releases page](https://github.com/bialet/bialet/releases); this file resumes at
 1.2.14.
 
+## 1.4.3 — 2026-12-12
+
+### Changed
+
+- The default ignore list no longer hardcodes `README*` and `AGENTS*`. Every
+  Markdown file in the app root whose name starts with an uppercase letter is
+  ignored instead — `README.md`, `AGENTS.md`, `CHANGELOG.md`, `PRODUCT.md` and
+  the rest of a repository's own docs — while nested Markdown such as
+  `docs/guide.md` is served normally. The check is a first-byte and `.md`
+  suffix test on the basename plus a "direct child of the root" test on the
+  path, so ordinary static requests do not pay for a glob scan. The rule is
+  built in: `-i` replaces the list but cannot disable it. The list now defaults
+  to `LICENSE*,*.json,*.yml,*.yaml,*.exe`.
+
 ## 1.4.2 — 2026-12-09
 
 ### Added
