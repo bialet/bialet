@@ -7,12 +7,17 @@ name: CI
 # commits. A pull request from anyone else therefore went green with no checks
 # actually executed.
 #
+# It covers the three things that can break silently: the pinned actions, the
+# Linux build and suite on the oldest and current LTS, and the Windows syntax
+# gate. The Windows job is a compile-only gate (-c, never a link); the PE
+# binary is built and run under Wine only by release.yml on a tag.
+#
 # The job names below are the required status checks on main (see
 # CONTRIBUTING.md). Renaming a job silently drops the requirement, so keep the
 # two in sync.
 #
-# This runs `make check`, the same target the pre-commit hook runs, so there is
-# one definition of "the suite" instead of two that drift.
+# The Linux jobs run `make check`, the same target the pre-commit hook runs, so
+# there is one definition of "the suite" instead of two that drift.
 
 on:
   push:
@@ -73,3 +78,34 @@ jobs:
         env:
           CC: ${{ matrix.cc }}
         run: make clean && make -j"$(nproc)" && make check
+
+  # The Windows release is cross-compiled; nothing in the pull request path
+  # compiled a single line for _WIN32, so a Windows-only break (LLP64 `long`,
+  # unguarded POSIX calls, -Wformat-truncation) reached the tag. This job runs
+  # the same fast gate a dev machine runs (make check-mingw) with --require, so
+  # an uninstalled toolchain or a missing header fails the job instead
+  # of skipping green. It compiles with -c and never links, so it installs
+  # headers only; release.yml builds the libraries for the real binary.
+  windows-syntax:
+    name: Windows syntax (MinGW)
+    needs: lockfile
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install MinGW toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-mingw-w64-x86-64-posix \
+            build-essential curl unzip perl
+
+      # Headers only: the gate compiles, it does not link. tools/mingw_headers.sh
+      # downloads the same pinned SQLite/OpenSSL sources and sha256 digests
+      # release.yml uses and installs just the include/ tree.
+      - name: Install Windows headers
+        run: ./tools/mingw_headers.sh
+
+      - name: Compile every source for _WIN32
+        run: make check-mingw MINGW_CHECK_ARGS=--require

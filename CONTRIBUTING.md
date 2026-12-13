@@ -382,7 +382,8 @@ make html
 
 Five GitHub Actions workflows:
 - **ci.yml** (CI): on every pull request and every push to `main`: builds with
-  gcc 11, gcc 13, and clang, then runs `make check`. The job names are the
+  gcc 11, gcc 13, and clang, then runs `make check`, and compiles every source
+  for `_WIN32` with MinGW (`Windows syntax (MinGW)`). The job names are the
   required status checks on `main`, so renaming a job also means updating the
   branch protection rule
 - **release.yml**: on version tags (`v*`): a guard job first refuses a tag that

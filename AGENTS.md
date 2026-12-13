@@ -181,10 +181,17 @@ make clean && CC=x86_64-w64-mingw32-gcc make static
 ```
 
 Fast syntax gate (no Windows host, no Docker): `make check-mingw` runs the
-MinGW compiler over every source with `-fsyntax-only`. It skips cleanly when
-mingw-w64 or the SQLite/curl/OpenSSL target headers are absent, and it catches
+MinGW compiler over every source with `-c` (it never links). It skips cleanly
+when mingw-w64 or the SQLite/OpenSSL target headers are absent, and it catches
 `_WIN32` compile breakage (LLP64 `long` assumptions, unguarded POSIX calls,
 socket/format types) long before a release. It does not replace the Wine run.
+
+A skip is usable on a laptop and useless in CI, so the workflow runs
+`make check-mingw MINGW_CHECK_ARGS=--require`, which fails instead of skipping.
+`tools/mingw_headers.sh` installs the pinned SQLite (`sqlite3.h`) and OpenSSL
+(generated headers only) targets into `/usr/x86_64-w64-mingw32` for that job;
+it is headers-only on purpose, while `release.yml` still builds the libraries
+for the actual binary.
 
 Run the suite under Wine by registering a binfmt handler so PE executables run
 directly (needs root), then remove it when done:
