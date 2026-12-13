@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Read the documentation
+    url: https://bialet.dev
+    about: Installation, routing, database, deployment, and the full reference.
+  - name: Ask a question
+    url: https://github.com/bialet/bialet/discussions
+    about: For "how do I" and "is this the right approach", use Discussions.
+  - name: Report a vulnerability
+    url: https://github.com/bialet/bialet/security/advisories/new
+    about: Privately, never in a public issue. See SECURITY.md.
