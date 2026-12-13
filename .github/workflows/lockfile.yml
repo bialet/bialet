@@ -9,9 +9,13 @@ name: Lockfile
 # After adding or changing an action in a workflow, run `gh actions-lock` and
 # commit the updated lockfile.
 
-# workflow_call lets the release workflow run the same check as a job that
-# every build and publish job depends on.
-on: [push, pull_request, workflow_dispatch, workflow_call]
+# workflow_call lets ci.yml and release.yml run the same check as a job that
+# every build and publish job depends on. There is deliberately no push or
+# pull_request trigger: both callers already start it, and a third copy would
+# report the same result under a second check name.
+on:
+  workflow_call:
+  workflow_dispatch:
 
 permissions: {}
 
