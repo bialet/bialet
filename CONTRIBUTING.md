@@ -366,7 +366,11 @@ sphinx-build -M html . ../build/
 
 ## CI/CD
 
-Four GitHub Actions workflows:
+Five GitHub Actions workflows:
+- **ci.yml** (CI) — on every pull request and every push to `main`: builds with
+  gcc 11, gcc 13, and clang, then runs `make check`. The job names are the
+  required status checks on `main`, so renaming a job also means updating the
+  branch protection rule
 - **release.yml** — on version tags (`v*`): a guard job first refuses a tag that
   is not on `main` or whose version does not match `BIALET_VERSION`; then it
   builds platform binaries (Linux x86_64, Linux x86_64 static musl, Linux
@@ -396,13 +400,27 @@ Four GitHub Actions workflows:
 4. Link any related issues
 5. CI must pass before merge
 
+`main` is protected: the `CI` checks are required, and force-pushes and branch
+deletion are blocked. A maintainer can still push directly for a trivial fix,
+but anything touching C, the Wren bindings, or a test should go through a pull
+request so the checks run on it.
+
+The repository's expectations for behavior are in
+[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+
 ## Reporting Issues
 
 - Search [existing issues](https://github.com/bialet/bialet/issues) first
 - Include steps to reproduce, expected behavior, and actual behavior
 - Include your OS and Bialet version (`bialet` with no args shows version)
+- The issue templates ask for these; a bug report without a reproduction gets
+  closed with a request for one
+
+Security problems never go in a public issue. See
+[SECURITY.md](SECURITY.md) for private reporting and for what is in scope.
 
 ## Questions?
 
-Open a [GitHub Discussion](https://github.com/bialet/bialet/discussions)
-or an issue with the question label.
+Open a [GitHub Discussion](https://github.com/bialet/bialet/discussions). Blank
+issues are disabled, so "how do I" questions land there instead of in the
+tracker.
