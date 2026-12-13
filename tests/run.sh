@@ -1033,12 +1033,17 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
   errpage_line=$LINENO
   _test_start_ms=$(now_ms)
   errpage_root=$(mktemp -d)
-  printf 'return <div><h1>WREN-404-PAGE</h1></div>\n' > "$errpage_root/404.wren"
+  # The 404 page runs without an HttpMessage; its headers must still be
+  # emitted (the extraction used to be gated on the request message, which
+  # dropped Set-Cookie and the default Cache-Control: no-store).
+  printf 'Response.header("X-Err-Page", "yes")\nResponse.header("Set-Cookie", "err=1; Path=/; HttpOnly")\nreturn <div><h1>WREN-404-PAGE</h1></div>\n' > "$errpage_root/404.wren"
   printf 'Response.status(418)\nreturn <div><h1>WREN-500-PAGE</h1></div>\n' > "$errpage_root/500.wren"
   printf 'return "ok"\n' > "$errpage_root/index.wren"
   printf 'var value = null\nreturn value.get("missing")\n' > "$errpage_root/boom.wren"
   start_test_server CRON_PORT - -h "$HOST" "$errpage_root"
   errpage_404=$(curl -s -o /tmp/bialet-errpage-404 -w "%{http_code}" \
+    "http://$HOST:$CRON_PORT/missing-page")
+  errpage_404_head=$(curl -s -D - -o /dev/null \
     "http://$HOST:$CRON_PORT/missing-page")
   errpage_500=$(curl -s -o /tmp/bialet-errpage-500 -w "%{http_code}" \
     "http://$HOST:$CRON_PORT/boom")
@@ -1046,16 +1051,71 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
   rm -rf "$errpage_root"
   if [[ "$errpage_404" == "404" ]] \
      && grep -q "WREN-404-PAGE" /tmp/bialet-errpage-404 2>/dev/null \
+     && [[ "$errpage_404_head" == *"X-Err-Page: yes"* ]] \
+     && [[ "$errpage_404_head" == *"Cache-Control: no-store"* ]] \
+     && [[ "$errpage_404_head" == *"Set-Cookie: err=1"* ]] \
      && [[ "$errpage_500" == "418" ]] \
      && grep -q "WREN-500-PAGE" /tmp/bialet-errpage-500 2>/dev/null; then
     report_result "Wren error pages keep status" "$errpage_line" 0
   else
     report_result "Wren error pages keep status" "$errpage_line" 1 \
-      "Expected 404/WREN-404-PAGE and 418/WREN-500-PAGE. Got $errpage_404:'$(cat /tmp/bialet-errpage-404 2>/dev/null | head -c 80)' $errpage_500:'$(cat /tmp/bialet-errpage-500 2>/dev/null | head -c 80)'"
+      "Expected 404/WREN-404-PAGE with X-Err-Page and no-store, and 418/WREN-500-PAGE. Got $errpage_404:'$(cat /tmp/bialet-errpage-404 2>/dev/null | head -c 80)' $errpage_500:'$(cat /tmp/bialet-errpage-500 2>/dev/null | head -c 80)' head:'$(printf '%s' "$errpage_404_head" | tr '\n' '|')'"
   fi
   rm -f /tmp/bialet-errpage-404 /tmp/bialet-errpage-500
 else
   skip_test "Wren error pages keep status" "requires local binary access"
+fi
+
+# A non-ASCII folder route: the request URI is bytes, and the route prefix was
+# removed with a code-point count used as a byte offset, shifting every
+# Request.route() segment.
+if [[ "$TARGET_EXEC" != "-" ]] && [[ "$IS_WINE" == 0 ]]; then
+  routeb_line=$LINENO
+  _test_start_ms=$(now_ms)
+  routeb_root=$(mktemp -d /tmp/bialet-routeb.XXXXXX)
+  mkdir -p "$routeb_root/日"
+  printf 'return "r0=%%(Request.route(0)) r1=%%(Request.route(1))"\n' \
+    > "$routeb_root/日.wren"
+  routeb_log=$(mktemp /tmp/bialet-routeb-log.XXXXXX)
+  routeb_port=""
+  start_test_server routeb_port "$routeb_log" -h "$HOST" \
+    -d "$routeb_root/_db.sqlite3" "$routeb_root"
+  routeb_body=""
+  if [[ -n "$routeb_port" ]] && command -v python3 >/dev/null 2>&1; then
+    routeb_body=$(python3 - "$HOST" "$routeb_port" <<'PY'
+import socket
+import sys
+
+host, port = sys.argv[1], int(sys.argv[2])
+s = socket.create_connection((host, port), 10)
+s.settimeout(10)
+s.sendall('GET /日/uno/dos HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n'
+          .encode('utf-8'))
+data = b''
+try:
+    while True:
+        chunk = s.recv(4096)
+        if not chunk:
+            break
+        data += chunk
+except OSError:
+    pass
+s.close()
+body = data.split(b'\r\n\r\n', 1)[1] if b'\r\n\r\n' in data else b''
+print(body.decode('utf-8', 'replace'))
+PY
+)
+  fi
+  stop_matching_servers "$TARGET_EXEC.*-d $routeb_root"
+  rm -rf "$routeb_root" "$routeb_log"
+  if [[ "$routeb_body" == "r0=uno r1=dos" ]]; then
+    report_result "UTF-8 folder route segments " "$routeb_line" 0
+  else
+    report_result "UTF-8 folder route segments " "$routeb_line" 1 \
+      "Expected r0=uno r1=dos, got '$routeb_body'"
+  fi
+else
+  skip_test "UTF-8 folder route segments " "requires local binary access"
 fi
 
 # User-file caching is opt-in (-x); the framework module is cached either way.
@@ -1840,6 +1900,52 @@ else
     "Expected the row to stay temporary until .save. Got '$mp_persist'"
 fi
 
+# A live worker's lease must survive its 120 s deadline. The request-start
+# sweep used to delete every expired lease row regardless of owner, which left
+# evict_oldest_temp_upload unable to see that the owner was still alive; a
+# full pool then deleted an upload another handler had already accepted. Seed
+# a lease owned by pid 1 (always alive) with an expired deadline, make one
+# request, and check that the sweep kept it.
+if [[ "$TARGET_EXEC" != "-" ]] && [[ "$IS_WINE" != 1 ]] &&
+   command -v sqlite3 >/dev/null 2>&1; then
+  lease_line=$LINENO
+  _test_start_ms=$(now_ms)
+  lease_db="$(dirname "$0")/_db.sqlite3"
+  lease_seeded=0
+  sqlite3 "$lease_db" "
+    CREATE TABLE IF NOT EXISTS BIALET_FILES (id INTEGER PRIMARY KEY, name TEXT,
+      originalFileName TEXT, type TEXT, size INTEGER, file BLOB,
+      isTemp INTEGER DEFAULT 1, createdAt DATETIME DEFAULT CURRENT_TIMESTAMP);
+    CREATE TABLE IF NOT EXISTS BIALET_UPLOAD_LEASES
+      (fileId INTEGER PRIMARY KEY, owner INTEGER, expiresAt INTEGER);
+    DELETE FROM BIALET_UPLOAD_LEASES
+      WHERE expiresAt <= CAST(strftime('%s', 'now') AS INTEGER);
+    INSERT OR REPLACE INTO BIALET_FILES (id, name, isTemp, size, file, createdAt)
+      VALUES (999999, 'lease-probe', 1, 0, X'', datetime('now', '-1 day'));
+    INSERT OR REPLACE INTO BIALET_UPLOAD_LEASES (fileId, owner, expiresAt)
+      VALUES (999999, 1, 0);" >/dev/null 2>&1 && lease_seeded=1
+  if [[ "$lease_seeded" == 1 ]]; then
+    lease_probe="$(mktemp /tmp/bialet-lease-probe.XXXXXX)"
+    printf 'x' > "$lease_probe"
+    curl -s -o /dev/null --max-time 10 -F "form_file_name=@$lease_probe" \
+      "http://$HOST:$PORT/upload"
+    rm -f "$lease_probe"
+  fi
+  lease_kept=$(sqlite3 "$lease_db" \
+    "SELECT COUNT(*) FROM BIALET_UPLOAD_LEASES WHERE fileId = 999999" 2>/dev/null)
+  sqlite3 "$lease_db" "
+    DELETE FROM BIALET_UPLOAD_LEASES WHERE fileId = 999999;
+    DELETE FROM BIALET_FILES WHERE id = 999999;" >/dev/null 2>&1
+  if [[ "$lease_seeded" == 1 && "$lease_kept" == "1" ]]; then
+    report_result "Live-owner expired lease kept" "$lease_line" 0
+  else
+    report_result "Live-owner expired lease kept" "$lease_line" 1 \
+      "Expected the sweep to keep a live owner's expired lease. Got '$lease_kept'"
+  fi
+else
+  skip_test "Live-owner expired lease kept" "requires sqlite3 and a non-Wine target"
+fi
+
 # A large upload (5 MB) next to a text field, on a server with the limits
 # raised: the field must survive and the upload must not fail on memory.
 if [[ "$TARGET_EXEC" != "-" ]]; then
@@ -2556,6 +2662,53 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
   fi
 else
   skip_test "Database path guards        " "requires local binary access"
+fi
+
+# A -d whose last component is a symlink to a path outside the root is the
+# normal "data on a volume" layout. O_EXCL|O_NOFOLLOW cannot pre-create through
+# the link, so the target and its -wal/-shm used to be created 0644 and were
+# readable by every local user. They must be 0600.
+if [[ "$TARGET_EXEC" != "-" ]] && [[ "$IS_WINE" == 0 ]] &&
+   command -v python3 >/dev/null 2>&1; then
+  dbmode_line=$LINENO
+  _test_start_ms=$(now_ms)
+  dbmode_data=$(mktemp -d /tmp/bialet-dbmode.XXXXXX)
+  dbmode_root=$(mktemp -d /tmp/bialet-dbmode-root.XXXXXX)
+  ln -s "$dbmode_data/data.sqlite3" "$dbmode_data/link.sqlite3"
+  printf '<p>ok</p>\n' > "$dbmode_root/index.html"
+  dbmode_log=$(mktemp /tmp/bialet-dbmode-log.XXXXXX)
+  dbmode_port=""
+  start_test_server dbmode_port "$dbmode_log" -h "$HOST" -w \
+    -d "$dbmode_data/link.sqlite3" "$dbmode_root"
+  if [[ -n "$dbmode_port" ]]; then
+    curl -s -o /dev/null --max-time 10 "http://$HOST:$dbmode_port/"
+  fi
+  dbmode_out=$(python3 - "$dbmode_data" <<'PY'
+import os
+import stat
+import sys
+
+base = sys.argv[1]
+open_files = []
+for name in ("data.sqlite3", "data.sqlite3-wal", "data.sqlite3-shm"):
+    path = os.path.join(base, name)
+    if os.path.exists(path):
+        mode = stat.S_IMODE(os.stat(path).st_mode)
+        if mode & 0o077:
+            open_files.append("%s:%o" % (name, mode))
+print("|".join(open_files) if open_files else "private")
+PY
+)
+  stop_matching_servers "$TARGET_EXEC.*-d $dbmode_data"
+  rm -rf "$dbmode_data" "$dbmode_root" "$dbmode_log"
+  if [[ "$dbmode_out" == "private" ]]; then
+    report_result "Symlinked database is private" "$dbmode_line" 0
+  else
+    report_result "Symlinked database is private" "$dbmode_line" 1 \
+      "Expected 0600 for the database and its WAL, got '$dbmode_out'"
+  fi
+else
+  skip_test "Symlinked database is private" "requires local binary access and python3"
 fi
 
 # The -T runner's own surface. A failing test file must be reported with its
@@ -3387,6 +3540,16 @@ fi
 # (tested above).
 run_test "Ignored root README is 404  " "README.md"         404 "custom-404-page"
 run_test "Ignored root CHANGELOG is 404" "CHANGELOG.md"     404 "custom-404-page"
+# The rule must classify the entry the filesystem opens, not the request
+# spelling. On a case-insensitive root /readme.md opens README.md (404) and
+# /NOTES.MD opens the lowercase notes.md that is served on purpose (200).
+if [[ -f "$(dirname "$0")/readme.md" ]]; then
+  run_test "Folded root README is 404   " "readme.md"       404 "custom-404-page"
+  run_test "Folded lowercase md is served" "NOTES.MD"      200 "lowercase-root-markdown"
+else
+  skip_test "Folded root README is 404   " "needs a case-insensitive served root"
+  skip_test "Folded lowercase md is served" "needs a case-insensitive served root"
+fi
 run_test "Lowercase root md is served " "notes.md"          200 "lowercase-root-markdown"
 run_test "Nested README is served     " "ignored/README.md" 200 "readme-ignored"
 run_test "Nested AGENTS is served     " "ignored/AGENTS.md" 200 "agents-ignored"
@@ -3394,6 +3557,51 @@ run_test "Ignored LICENSE is 404      " "ignored/LICENSE"   404 "custom-404-page
 run_test "Ignored json is 404         " "ignored/data.json" 404 "custom-404-page"
 run_test "Ignored yml is 404          " "ignored/conf.yml"  404 "custom-404-page"
 run_test "Ignored yaml is 404         " "ignored/conf.yaml" 404 "custom-404-page"
+
+# Util.stripControlChars used to scan bytes but rebuild with String.[i], which
+# indexes a *byte* offset and decodes the code point there. The UTF-8 decoder
+# accepts overlong forms, so C0 80 became a real NUL, and the C side copied the
+# header block with strlen(), dropping every header after it (including the
+# framework's own Connection and Content-Length). Rebuild byte-wise instead.
+if [[ "$TARGET_EXEC" != "-" ]] && command -v python3 >/dev/null 2>&1; then
+  ctrlhdr_line=$LINENO
+  _test_start_ms=$(now_ms)
+  ctrlhdr_out=$(python3 - "$HOST" "$PORT" <<'PY'
+import socket, sys
+
+host, port = sys.argv[1], int(sys.argv[2])
+
+s = socket.create_connection((host, port), 10)
+s.settimeout(20)
+s.sendall(b'GET /header-control?v=%01%C0%80 HTTP/1.1\r\nHost: x\r\n'
+          b'Connection: close\r\n\r\n')
+data = b''
+try:
+    while True:
+        chunk = s.recv(4096)
+        if not chunk:
+            break
+        data += chunk
+except OSError:
+    pass
+s.close()
+head = data.split(b'\r\n\r\n', 1)[0].lower()
+print('ctype:%s|nosniff:%s|nostore:%s|nul:%s' % (
+    'yes' if b'content-type:' in head else 'no',
+    'yes' if b'x-content-type-options: nosniff' in head else 'no',
+    'yes' if b'cache-control: no-store' in head else 'no',
+    'yes' if b'\x00' in head else 'no'))
+PY
+)
+  if [[ "$ctrlhdr_out" == "ctype:yes|nosniff:yes|nostore:yes|nul:no" ]]; then
+    report_result "Control bytes keep headers  " "$ctrlhdr_line" 0
+  else
+    report_result "Control bytes keep headers  " "$ctrlhdr_line" 1 \
+      "Expected intact headers, got '$ctrlhdr_out'"
+  fi
+else
+  skip_test "Control bytes keep headers  " "requires local binary access and python3"
+fi
 
 # Tests - error pages and recovery
 run_test "Runtime error uses 500 page " "throw"           500 "custom-500-page"

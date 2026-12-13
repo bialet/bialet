@@ -1619,8 +1619,11 @@ static int resolve_within_root(const char* path, char* resolved) {
   if(realpath_n(path, resolved, PATH_SIZE) == NULL)
     return 0;
   size_t root_len = strlen(bialet_config.full_root_dir);
+  // A root of "/" already ends in the separator, so resolved[root_len] is the
+  // first character of the file name and the test below would refuse every
+  // path beneath it.
   if(strncmp(resolved, bialet_config.full_root_dir, root_len) != 0 ||
-     (resolved[root_len] != '/' && resolved[root_len] != '\\' &&
+     (root_len != 1 && resolved[root_len] != '/' && resolved[root_len] != '\\' &&
       resolved[root_len] != '\0')) {
     return 0;
   }
@@ -1657,12 +1660,9 @@ static int glob_match(const char* pattern, size_t plen, const char* name) {
   return i == plen;
 }
 
-// True when [name] is project Markdown: an ASCII uppercase initial and a ".md"
-// suffix. The suffix is compared case-insensitively because a case-insensitive
-// file system opens "NOTES.MD" as notes.md. Two byte tests before strlen, so an
-// ordinary asset bails out immediately.
-static int is_uppercase_markdown_name(const char* name) {
-  if(name == NULL || name[0] < 'A' || name[0] > 'Z')
+// True when [name] ends in ".md", compared case-insensitively.
+static int is_markdown_name(const char* name) {
+  if(name == NULL)
     return 0;
   size_t len = strlen(name);
   if(len < 4)
@@ -1670,6 +1670,16 @@ static int is_uppercase_markdown_name(const char* name) {
   const char* ext = name + len - 3;
   return ext[0] == '.' && (ext[1] == 'm' || ext[1] == 'M') &&
          (ext[2] == 'd' || ext[2] == 'D');
+}
+
+// True when [name] is project Markdown: an ASCII uppercase initial and a ".md"
+// suffix. The suffix is compared case-insensitively because a case-insensitive
+// file system opens "NOTES.MD" as notes.md. Two byte tests before strlen, so an
+// ordinary asset bails out immediately.
+static int is_uppercase_markdown_name(const char* name) {
+  if(name == NULL || name[0] < 'A' || name[0] > 'Z')
+    return 0;
+  return is_markdown_name(name);
 }
 
 // True when [path] is a direct child of the app root, with no subdirectory in
@@ -1693,10 +1703,22 @@ static int path_is_in_root_dir(const char* path) {
 // covered: Markdown inside a subdirectory is content the app chose to expose.
 // This is a built-in rule, not part of the -i/--ignore list, so replacing that
 // list cannot expose the project's own notes.
+//
+// The decision is made on the name the file system will actually open. On a
+// case-insensitive volume "/readme.md" opens README.md while the request
+// spelling starts lowercase, and "/NOTES.MD" opens the lowercase notes.md that
+// is served on purpose. Windows already canonicalizes the path above; on POSIX
+// realpath(3) returns the on-disk case, so reuse resolve_within_root. Only a
+// root-level .md candidate pays for the lookup.
 static int is_ignored_root_markdown(const char* path, const char* name) {
-  if(!is_uppercase_markdown_name(name))
+  if(!is_markdown_name(name) || !path_is_in_root_dir(path))
     return 0;
-  return path_is_in_root_dir(path);
+#ifndef _WIN32
+  char canonical_path[PATH_SIZE];
+  if(resolve_within_root(path, canonical_path))
+    return is_uppercase_markdown_name(path_basename(canonical_path));
+#endif
+  return is_uppercase_markdown_name(name);
 }
 
 // Returns 1 when [name] matches one of the comma-separated glob patterns in
@@ -2465,7 +2487,10 @@ void custom_error(int status, struct BialetResponse* response) {
   // Response.useErrorFallback path in bialet_run swaps a real response for a
   // fallback page); release them before overwriting so they are not leaked.
   free_response_owned(response);
-  response->header = BIALET_HEADERS;
+  // Error responses are per-request and must not be cached by a shared
+  // proxy; BIALET_HEADERS is also the static .html header, so keep no-store
+  // local to this path.
+  response->header = BIALET_HEADERS "Cache-Control: no-store\r\n";
   response->header_owned = 0;
   response->status = status;
   char        path[PATH_SIZE];
@@ -2504,7 +2529,7 @@ void custom_error(int status, struct BialetResponse* response) {
                   wren_response.status = status;
                 *response = wren_response;
                 if(!response->header) {
-                  response->header = BIALET_HEADERS;
+                  response->header = BIALET_HEADERS "Cache-Control: no-store\r\n";
                   response->header_owned = 0;
                 }
                 return;

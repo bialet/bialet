@@ -29,7 +29,7 @@ class Request {
     } else {
       __uri = __fullUri
     }
-    var routeRest = (route.count > 0 && __uri.startsWith(route)) ? __uri[route.count..-1] : __uri
+    var routeRest = (route.count > 0 && __uri.startsWith(route)) ? __uri[route.byteCount_..-1] : __uri
     __segments = routeRest.trimStart("/").split("/")
     var startBody = false
     var headerName
@@ -753,11 +753,15 @@ class Util {
       }
     }
     if (clean) return value
+    // Rebuild from the same unit the scan used. String.[i] indexes a byte
+    // offset and decodes the code point there; the decoder accepts overlong
+    // forms, so value[i] turned C0 80 into a real NUL (and C0 8D/C0 8A into
+    // CR/LF) and corrupted any multi-byte character next to a control byte.
     var sanitized = []
     for (i in 0...value.byteCount_) {
       var byte = value.byteAt_(i)
       if (byte >= 32 && byte != 127) {
-        sanitized.add(value[i])
+        sanitized.add(String.fromByte(byte))
       }
     }
     return sanitized.join("")
@@ -1613,7 +1617,7 @@ class Http {
     }
     var path = scope["path"]
     var dir = "/"
-    for (i in 0...path.count) {
+    for (i in 0...path.byteCount_) {
       if (path[i] == "/") dir = path[0...i + 1]
     }
     var hash = loc.indexOf("#")
@@ -1750,8 +1754,8 @@ class Http {
     // host the transport will actually contact.
     var hash = rest.indexOf("#")
     if (hash >= 0) rest = rest[0...hash]
-    var end = rest.count
-    for (i in 0...rest.count) {
+    var end = rest.byteCount_
+    for (i in 0...rest.byteCount_) {
       var c = rest[i]
       if (c == "/" || c == "?") {
         end = i
@@ -1759,7 +1763,7 @@ class Http {
       }
     }
     var authority = rest[0...end]
-    var path = end < rest.count ? rest[end...rest.byteCount_] : "/"
+    var path = end < rest.byteCount_ ? rest[end...rest.byteCount_] : "/"
     if (path[0] == "?") path = "/" + path
     var queryStart = path.indexOf("?")
     if (queryStart >= 0) path = path[0...queryStart]

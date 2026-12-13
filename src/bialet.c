@@ -59,9 +59,15 @@ char* realpath_n(const char* path, char* resolved, size_t resolved_size) {
   }
 
   wchar_t* p = wide;
-  if(wcsncmp(p, L"\\\\?\\UNC\\", 8) == 0)
-    p += 8;
-  else if(wcsncmp(p, L"\\\\?\\", 4) == 0)
+  if(wcsncmp(p, L"\\\\?\\UNC\\", 8) == 0) {
+    // "\\?\UNC\server\share" -> "\\server\share". Dropping the eight-character
+    // prefix also dropped the leading separators, leaving "server\share": a
+    // drive-relative path that names nothing, so a UNC app root or key path
+    // failed to resolve.
+    p[0] = L'\\';
+    p[1] = L'\\';
+    memmove(p + 2, p + 8, (wcslen(p + 8) + 1) * sizeof(wchar_t));
+  } else if(wcsncmp(p, L"\\\\?\\", 4) == 0)
     p += 4;
 
   if(WideCharToMultiByte(CP_UTF8, 0, p, -1, resolved, (int)resolved_size, NULL,
