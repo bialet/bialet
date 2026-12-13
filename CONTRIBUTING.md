@@ -382,10 +382,13 @@ make html
 
 Five GitHub Actions workflows:
 - **ci.yml** (CI): on every pull request and every push to `main`: builds with
-  gcc 11, gcc 13, and clang, then runs `make check`, and compiles every source
-  for `_WIN32` with MinGW (`Windows syntax (MinGW)`). The job names are the
-  required status checks on `main`, so renaming a job also means updating the
-  branch protection rule
+  gcc 11, gcc 13, and clang, then runs `make check`; compiles every source for
+  `_WIN32` with MinGW (`Windows syntax (MinGW)`); compiles the tree against musl
+  in the Alpine image the release ships (`Linux musl (Alpine)`); and runs the
+  suite on `ubuntu-22.04-arm` (`Test (gcc, ubuntu-22.04-arm)`). Those last three
+  cover the artifacts `make check` never builds, which used to fail only after
+  the tag. The job names are the required status checks on `main`, so renaming a
+  job also means updating the branch protection rule
 - **release.yml**: on version tags (`v*`): a guard job first refuses a tag that
   is not on `main` or whose version does not match `BIALET_VERSION`; then it
   builds platform binaries (Linux x86_64, Linux x86_64 static musl, Linux
