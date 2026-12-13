@@ -21,7 +21,8 @@ Run the published [`bialet/bialet`](https://hub.docker.com/r/bialet/bialet) imag
 with [Docker](https://docs.docker.com/):
 
 ```bash
-docker run -t -p 7001:7001 -v "$PWD":/var/www bialet/bialet
+docker run -t -p 127.0.0.1:7001:7001 --user "$(id -u):$(id -g)" \
+  -v "$PWD":/var/www bialet/bialet
 ```
 
 The `-t` flag allocates a pseudo-TTY so the server logs are colored. Drop it for
@@ -34,7 +35,8 @@ The image serves the directory mounted at `/var/www`.
 To serve a different directory, mount it at `/var/www`:
 
 ```bash
-docker run -t -p 7001:7001 -v /path/to/app:/var/www bialet/bialet
+docker run -t -p 127.0.0.1:7001:7001 --user "$(id -u):$(id -g)" \
+  -v /path/to/app:/var/www bialet/bialet
 ```
 
 ### Changing the Default Port
@@ -43,7 +45,8 @@ The application listens on port `7001` inside the container. Use `-p` to expose
 a different host port:
 
 ```bash
-docker run -t -p 8080:7001 -v "$PWD":/var/www bialet/bialet
+docker run -t -p 127.0.0.1:8080:7001 --user "$(id -u):$(id -g)" \
+  -v "$PWD":/var/www bialet/bialet
 ```
 
 ## Debian and Ubuntu
@@ -158,16 +161,21 @@ Each release publishes a `SHA256SUMS` file next to the archives. To check a
 download by hand:
 
 ```bash
+archive=bialet-{{release_tag}}-linux-x86_64.tar.gz
 curl -fsSLO https://github.com/bialet/bialet/releases/download/{{release_tag}}/SHA256SUMS
-sha256sum --check --ignore-missing SHA256SUMS   # shasum -a 256 -c on macOS
+grep -E "[[:space:]]$archive$" SHA256SUMS > "$archive.sha256"
+[ -s "$archive.sha256" ] || { echo "no checksum for $archive" >&2; exit 1; }
+sha256sum -c "$archive.sha256"   # shasum -a 256 -c on macOS
 ```
 
+Do not use `--ignore-missing`. An archive that is absent from `SHA256SUMS`
+would then pass the check.
+
 The install script does this automatically. It refuses an archive whose
-checksum does not match, and it refuses a release that publishes no
-`SHA256SUMS` at all. Newer releases also carry a GitHub build-provenance
-attestation. When `gh` is installed the script verifies it against the
-repository, and `BIALET_REQUIRE_ATTESTATION=1` makes an unverifiable archive
-fatal.
+checksum does not match. It also refuses a release that publishes no
+`SHA256SUMS` at all. Newer releases carry a GitHub build-provenance
+attestation. When `gh` is installed, the script verifies it against the
+repository. `BIALET_REQUIRE_ATTESTATION=1` makes an unverifiable archive fatal.
 
 ## Building from Source
 

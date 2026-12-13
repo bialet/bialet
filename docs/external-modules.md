@@ -244,6 +244,11 @@ if (Request.isPost) {
 > deploy. Only wire this up for modules you own or fully trust, and never
 > for third-party libraries pinned to `main` for convenience.
 
+> ⚠️ Pitfall: a module imported over `http://` is fetched and compiled
+> without TLS. Anyone on the network path can replace it with code that runs
+> with your app's database, file and network authority. Use `https://`, or
+> `gh:` (which is HTTPS), for every module you did not write on the same host.
+
 ## GitHub URL Format
 
 `gh:owner/repo/path@branch` is internally converted to:

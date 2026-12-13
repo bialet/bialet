@@ -2,7 +2,10 @@ services:
   bialet:
     build:
       context: .
+    # Publish on loopback only: the container speaks plaintext HTTP, and the
+    # reverse proxy on the host is the intended entry point. Change the host
+    # part of the mapping only if you terminate TLS another way.
     ports:
-      - ${BIALET_PORT:-7001}:7001
+      - 127.0.0.1:${BIALET_PORT:-7001}:7001
     volumes:
       - ${BIALET_DIR:-.}:/var/www

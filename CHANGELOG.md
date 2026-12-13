@@ -4,6 +4,54 @@ Releases 1.2.6–1.2.13 were tagged and published on the
 [releases page](https://github.com/bialet/bialet/releases); this file resumes at
 1.2.14.
 
+## 1.4.4 — 2026-12-13
+
+### Fixed
+
+- A response header value that mixed a control byte with an overlong UTF-8
+  sequence could truncate the whole header block. The sanitizer rebuilt the
+  value with a byte subscript, so `C0 80` became a real NUL, and the C side
+  copied the block with `strlen()`, dropping `Content-Type`,
+  `X-Content-Type-Options` and `Cache-Control` for that response. The value is
+  now rebuilt byte by byte and the block is copied by length; a NUL is refused
+  instead of truncating the head.
+- An upload lease is no longer deleted when its 120 s deadline passes while the
+  owning worker is still alive. The request-start sweep removed every expired
+  lease, so once the temporary pool was full another worker could evict a part
+  the first handler had already accepted and was still reading.
+- `Query.each()` binds String parameters with `SQLITE_TRANSIENT`. The streaming
+  path frees the query object before SQLite reads a bound value, so a static
+  pointer made SQLite compare or store freed heap bytes.
+- A `<status>.wren` error page's `Response` headers and cookies now reach the
+  client. The header was read only for a request-backed run and then cleared
+  for the error-page run, so `Set-Cookie`, `WWW-Authenticate` and the default
+  `Cache-Control: no-store` were replaced by a header block with neither.
+- A case-folded request for root-level Markdown (`/readme.md` for `README.md`)
+  is refused on a case-insensitive filesystem, and an uppercase spelling of a
+  lowercase file (`/NOTES.MD` for `notes.md`) is served. The rule classifies the
+  on-disk name instead of the request spelling on every platform.
+- A folder route whose name contains non-ASCII characters removes its prefix by
+  byte count, so `Request.route()` segments are no longer shifted.
+- A database reached through a symlinked `-d` (the usual data-on-a-volume
+  layout) is created 0600 like a direct path; the database and its `-wal`/`-shm`
+  are chmodded to 0600 after opening, so a different local user cannot read the
+  pages.
+- A UNC app root or `--secret-key-file` path keeps its leading separators on
+  Windows, and an app root of `/` no longer refuses every path.
+- `Http.urlScope_` and the redirect directory scan use byte offsets, so a raw
+  UTF-8 host or path cannot be truncated into the wrong origin.
+
+### Changed
+
+- The multi-worker Caddy sample in the deployment guide overwrites
+  `X-Forwarded-For`, like the nginx and Apache samples already did.
+- The reference systemd unit runs as an unprivileged user with
+  `NoNewPrivileges`, `ProtectSystem`, `ProtectHome` and a private `/tmp`; the
+  Docker examples publish on loopback and pass `--user`, and `docker-compose.yml`
+  defaults to a loopback publish.
+- The external-modules page warns that an `http://` import is fetched without
+  TLS and runs with app authority.
+
 ## 1.4.3 — 2026-12-12
 
 ### Changed

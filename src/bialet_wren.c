@@ -154,6 +154,9 @@ static void temp_upload_usage(sqlite3_int64* bytes, sqlite3_int64* rows) {
 // bounds how long the rows of a process that died are kept before they become
 // reclaimable. The deadline never lets eviction take a live owner's row.
 #define UPLOAD_LEASE_SECONDS 120
+// How many expired leases one request reclaims. Bounds the per-request work a
+// backlog of dead owners can impose on the single worker.
+#define UPLOAD_LEASE_SWEEP_BATCH 64
 
 #ifdef _WIN32
 #define upload_lease_owner() ((sqlite3_int64)GetCurrentProcessId())
@@ -200,14 +203,50 @@ static void upload_leases_begin_request(void) {
                   "(fileId INTEGER PRIMARY KEY, owner INTEGER, expiresAt INTEGER)",
                   NULL, NULL, NULL) != SQLITE_OK)
     return;
+  // This process handles one request at a time, so its own earlier leases are
+  // done. Another live process's lease is never removed here: its handler may
+  // still be reading the row, and eviction relies on the lease row to see that
+  // the owner is alive.
   sqlite3_stmt* del = NULL;
-  if(sqlite3_prepare_v2(db,
-                        "DELETE FROM BIALET_UPLOAD_LEASES WHERE owner = ? OR "
-                        "expiresAt <= CAST(strftime('%s', 'now') AS INTEGER)",
-                        -1, &del, 0) == SQLITE_OK) {
+  if(sqlite3_prepare_v2(db, "DELETE FROM BIALET_UPLOAD_LEASES WHERE owner = ?", -1,
+                        &del, 0) == SQLITE_OK) {
     sqlite3_bind_int64(del, 1, upload_lease_owner());
     sqlite3_step(del);
     sqlite3_finalize(del);
+  }
+  // Orphans: the file row is gone, so nobody can read the lease.
+  sqlite3_exec(db,
+               "DELETE FROM BIALET_UPLOAD_LEASES WHERE fileId NOT IN "
+               "(SELECT id FROM BIALET_FILES)",
+               NULL, NULL, NULL);
+  // An expired lease is reclaimed only after its owner is actually gone. The
+  // deadline alone is not proof: a live worker's handler may still be reading
+  // the row, and evict_oldest_temp_upload() needs this lease row to observe
+  // that owner. The old predicate deleted every expired lease, whatever the
+  // owner, which made a live worker's part an ordinary eviction candidate.
+  sqlite3_stmt* sel = NULL;
+  if(sqlite3_prepare_v2(db,
+                        "SELECT fileId, owner FROM BIALET_UPLOAD_LEASES "
+                        "WHERE expiresAt <= CAST(strftime('%s', 'now') AS INTEGER) "
+                        "LIMIT ?",
+                        -1, &sel, 0) != SQLITE_OK)
+    return;
+  sqlite3_bind_int(sel, 1, UPLOAD_LEASE_SWEEP_BATCH);
+  sqlite3_int64 dead[UPLOAD_LEASE_SWEEP_BATCH];
+  int           dead_count = 0;
+  while(dead_count < UPLOAD_LEASE_SWEEP_BATCH && sqlite3_step(sel) == SQLITE_ROW) {
+    if(!upload_owner_alive(sqlite3_column_int64(sel, 1)))
+      dead[dead_count++] = sqlite3_column_int64(sel, 0);
+  }
+  sqlite3_finalize(sel);
+  for(int i = 0; i < dead_count; i++) {
+    sqlite3_stmt* purge = NULL;
+    if(sqlite3_prepare_v2(db, "DELETE FROM BIALET_UPLOAD_LEASES WHERE fileId = ?",
+                          -1, &purge, 0) != SQLITE_OK)
+      continue;
+    sqlite3_bind_int64(purge, 1, dead[i]);
+    sqlite3_step(purge);
+    sqlite3_finalize(purge);
   }
 }
 
@@ -950,7 +989,13 @@ static int bind_query_parameters(const BialetQuery* query, sqlite3_stmt* stmt) {
     int bind = i + 1;
     switch(query->parameters[i].type) {
       case BIALETQUERYTYPE_STRING:
-        sqlite3_bind_text(stmt, bind, query->parameters[i].value, -1, SQLITE_STATIC);
+        // SQLITE_TRANSIENT, not SQLITE_STATIC: Query.each() frees the
+        // BialetQuery (and with it this string) right after preparing the
+        // streaming statement, while SQLite only reads the bound value on the
+        // first sqlite3_step(). A static pointer made SQLite read freed heap
+        // bytes as the parameter.
+        sqlite3_bind_text(stmt, bind, query->parameters[i].value, -1,
+                          SQLITE_TRANSIENT);
         break;
       case BIALETQUERYTYPE_NUMBER:
         sqlite3_bind_double(stmt, bind, atof(query->parameters[i].value));
@@ -2154,27 +2199,43 @@ struct BialetResponse bialet_run_file(char* module, char* code,
       }
     }
     wrenReleaseHandle(vm, statusMethod);
-    /* Get headers from response */
-    if(hm) {
-      wrenEnsureSlots(vm, 1);
-      WrenHandle* headersMethod = wrenMakeCallHandle(vm, "headers");
-      wrenSetSlotHandle(vm, 0, responseClass);
-      // `error =` here used to clear an error raised while validating the
-      // status, so Response.status(1e300) logged the error but still served the
-      // handler's body with the default 200.
-      if(wrenCall(vm, headersMethod) != WREN_RESULT_SUCCESS) {
-        message(red("Runtime Error"), "Failed to get headers");
-        error = 1;
-      } else if(wrenGetSlotType(vm, 0) != WREN_TYPE_STRING) {
-        message(red("Runtime Error"), "Response headers are not a string");
+    /* Get headers from response. This runs for a custom error page too: a
+     * `<status>.wren` is run without an HttpMessage, and the old `if(hm)` gate
+     * dropped the page's Set-Cookie and the Response.init Cache-Control:
+     * no-store, substituting BIALET_HEADERS instead. */
+    wrenEnsureSlots(vm, 1);
+    WrenHandle* headersMethod = wrenMakeCallHandle(vm, "headers");
+    wrenSetSlotHandle(vm, 0, responseClass);
+    // `error =` here used to clear an error raised while validating the
+    // status, so Response.status(1e300) logged the error but still served the
+    // handler's body with the default 200.
+    if(wrenCall(vm, headersMethod) != WREN_RESULT_SUCCESS) {
+      message(red("Runtime Error"), "Failed to get headers");
+      error = 1;
+    } else if(wrenGetSlotType(vm, 0) != WREN_TYPE_STRING) {
+      message(red("Runtime Error"), "Response headers are not a string");
+      error = 1;
+    } else {
+      // Copy the header block by its length, not with strlen(). A Wren
+      // string is length-counted and may contain a NUL; string_safe_copy()
+      // measured with strlen() and silently dropped every header after it,
+      // including the server's own Connection and Content-Length framing.
+      // A NUL cannot appear in an HTTP header block, so refuse that block
+      // instead of emitting a truncated head.
+      int         header_len = 0;
+      const char* headersString = wrenGetSlotBytes(vm, 0, &header_len);
+      if(headersString == NULL || header_len < 0 ||
+         (header_len > 0 && memchr(headersString, '\0', (size_t)header_len))) {
+        message(red("Runtime Error"), "Response headers contain a NUL byte");
         error = 1;
       } else {
-        const char* headersString = wrenGetSlotString(vm, 0);
-        r.header = string_safe_copy(headersString);
+        r.header = (char*)safe_malloc((size_t)header_len + 1);
+        memcpy(r.header, headersString, (size_t)header_len);
+        r.header[header_len] = '\0';
         r.header_owned = 1;
       }
-      wrenReleaseHandle(vm, headersMethod);
     }
+    wrenReleaseHandle(vm, headersMethod);
     /* Check if an error method was called for custom error pages */
     wrenEnsureSlots(vm, 1);
     wrenGetVariable(vm, module, "Response", 0);
@@ -2215,10 +2276,10 @@ struct BialetResponse bialet_run_file(char* module, char* code,
     }
   }
 
-  if(!hm) {
-    r.header = NULL;
-    r.header_owned = 0;
-  }
+  // Headers are kept for a run without an HttpMessage too: a custom error page
+  // is executed that way, and its Set-Cookie and default Cache-Control:
+  // no-store must reach the client. Callers that discard the response free the
+  // owned header.
 
   // Wren has no try/catch: an aborted Db.migrate leaves its BEGIN IMMEDIATE (or
   // SAVEPOINT) open on the shared handle. Unwound silently, the next statement
@@ -3908,6 +3969,26 @@ void bialet_init(struct BialetConfig* config) {
 #endif
   }
   apply_sqlite_pragmas();
+#ifndef _WIN32
+  // The pre-create above cannot reach a symlinked -d (O_EXCL fails with EEXIST)
+  // or a database another tool already made, so SQLite could create the target
+  // and its -wal/-shm with 0666 & ~umask (0644 usually). Enforce the private
+  // mode the documentation promises on the files actually in use. chmod()
+  // follows a symlink, which is exactly the case the pre-create misses.
+  chmod(db_path, 0600);
+  {
+    size_t path_len = strlen(db_path);
+    for(int i = 0; i < 2; i++) {
+      const char* suffix = i == 0 ? "-wal" : "-shm";
+      char        side[PATH_MAX];
+      if(path_len + 4 >= sizeof(side))
+        continue;
+      memcpy(side, db_path, path_len);
+      memcpy(side + path_len, suffix, 5);
+      chmod(side, 0600);
+    }
+  }
+#endif
   load_default_date_zone();
   purge_temp_uploads();
 
