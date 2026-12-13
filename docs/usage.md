@@ -80,8 +80,8 @@ usage text instead of being silently ignored.
 
 > ⚠️ Pitfall: bialet refuses to start when the port already has a listener, even
 > when the addresses differ (`127.0.0.1` vs `0.0.0.0`). The kernel would accept
-> that second bind — `SO_REUSEADDR` allows a wildcard bind to share a port with a
-> specific address — and then route loopback traffic to the older server, so the
+> that second bind (`SO_REUSEADDR` allows a wildcard bind to share a port with a
+> specific address), and then route loopback traffic to the older server, so the
 > new one would never answer on `127.0.0.1`. Stop the other process
 > (`lsof -nP -iTCP:7001 -sTCP:LISTEN`) or pick another port.
 
@@ -92,7 +92,7 @@ usage text instead of being silently ignored.
 > The public `.well-known/` directory counts as public here too.
 
 > ℹ️ `--no-db` is for apps that have no data of their own: a static site, a local
-> preview. It does not use an in-memory database — the supervisor opens the
+> preview. It does not use an in-memory database: the supervisor opens the
 > database, then forks the HTTP worker and every cron tick, and each one
 > reconnects by path, so an in-memory database would be a separate empty copy in
 > every process. Bialet uses a real SQLite file in the system temp directory and
@@ -333,7 +333,7 @@ from redirecting the check to a database outside the tree.
 It also parses every backtick SQL literal it finds, including in imported
 modules, by asking SQLite to prepare it. Nothing is executed: a `CREATE TABLE`
 in a migration is parsed, not run, and no migration is recorded. Only syntax
-errors fail the check — a misspelled keyword, an unbalanced parenthesis, or a
+errors fail the check: a misspelled keyword, an unbalanced parenthesis, or a
 duplicated `LIMIT`. Errors that depend on the schema (a missing table, column,
 or function) are ignored, because a fresh database has none of the tables yet
 and a migration validates its `CREATE` before its `INSERT` has a table to
@@ -394,7 +394,7 @@ These limits and SQLite pragmas are startup flags, set per app per launch:
 
 - **Max Upload Size** (`-u`, `--max-upload-size`): the per-file cap for
   `Request.file()`. Files over it are rejected and logged with the limit.
-  Default 4 MB, and bounded by the request-body cap — see
+  Default 4 MB, and bounded by the request-body cap: see
   [File Size Limits](file.md). Example: `bialet -u 8MB /path/to/app`.
 
 ### SQLite Pragma Settings

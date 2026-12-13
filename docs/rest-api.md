@@ -132,7 +132,7 @@ Response.status(404)
 Response.json({"error": "Invalid request"})
 ```
 
-This single-file pattern — one `.wren` file handling GET, POST, PUT, and DELETE — is the idiomatic Bialet approach for API endpoints. No route file needed: the query string carries the dynamic data while the HTTP method determines the action. For complete REST APIs that need pagination and sorting, combine this pattern with the techniques from the [Database](database.md) guide.
+This single-file pattern (one `.wren` file handling GET, POST, PUT, and DELETE) is the idiomatic Bialet approach for API endpoints. No route file needed: the query string carries the dynamic data while the HTTP method determines the action. For complete REST APIs that need pagination and sorting, combine this pattern with the techniques from the [Database](database.md) guide.
 
 ## CORS Configuration
 
@@ -175,7 +175,7 @@ if (Request.isJson) {
 ### Form Data
 
 > ⚠️ **CRITICAL: `Request.post()` returns `null` when the key is missing.**
-> ALWAYS provide a fallback or null check — never call string methods on the raw result.
+> ALWAYS provide a fallback or null check: never call string methods on the raw result.
 
 ```wren
 // `||` works because `null` is falsey in Wren;
@@ -291,7 +291,9 @@ if (!session) {
 
 ## Complete Example: Products API
 
-Here's a complete REST API for managing products. This example brings together CORS, authentication, request parsing, and CRUD operations covered in the sections above. The pagination logic uses the `LIMIT`/`OFFSET` pattern described in the [Database](database.md) guide — combine it with the safe sorting techniques there for sortable, paginated lists.
+Here's a complete REST API for managing products. This example brings together CORS, authentication, request parsing, and CRUD operations covered in the sections above. The pagination logic uses the `LIMIT`/`OFFSET` pattern from the
+[Database](database.md) guide. Combine it with the safe sorting techniques there
+to get sortable, paginated lists.
 
 ```wren
 // api/products.wren
@@ -500,8 +502,8 @@ await fetch('http://localhost:7001/api/products?id=1', {
 
 ## Next Steps
 
-- Learn about [Database operations](database.md) — the Query object, pagination, sorting, inserts, updates, and migrations
+- Learn about [Database operations](database.md): the Query object, pagination, sorting, inserts, updates, and migrations
 - Set up database [migrations](database.md) to define your API's schema
 - Explore [Session management](reference.md)
 - Read about [File uploads](file.md)
-- Understand [Advanced Routing](advanced-routing.md) — when to use query parameters vs path-based routes (`<folder>.wren`)
+- Understand [Advanced Routing](advanced-routing.md): when to use query parameters vs path-based routes (`<folder>.wren`)

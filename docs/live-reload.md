@@ -12,7 +12,7 @@ not inherit them.
 
 When enabled, Bialet injects a small polling script into every HTML response.
 The script checks for file changes once per second and reloads the page
-automatically — no browser extensions, no WebSocket server, no extra process.
+automatically: no browser extensions, no WebSocket server, no extra process.
 
 ## Enabling
 
@@ -81,7 +81,7 @@ Bialet uses inotify (on Linux) to watch the app directory for changes. When
 any file is created, modified, or deleted, the version number updates and the
 next poll picks it up.
 
-The Wren VM also reloads automatically on `.wren` file changes — this is
+The Wren VM also reloads automatically on `.wren` file changes: this is
 independent of live reload and happens regardless of the config setting.
 
 Start the server with `--no-watch` to turn the watcher off entirely:
@@ -109,8 +109,8 @@ app tree and every restart starts clean:
 bialet dev --no-db /path/to/site
 ```
 
-SQL still works for the duration of the run — migrations, cron, sessions and
-uploads included — so a page can create a throwaway table and read it back
+SQL still works for the duration of the run (migrations, cron, sessions and
+uploads included), so a page can create a throwaway table and read it back
 while the server lives. See [Options](usage.md#options) for the details.
 
 ## Limitations

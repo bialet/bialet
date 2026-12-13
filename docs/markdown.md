@@ -1,7 +1,7 @@
 # Markdown
 
 Bialet renders Markdown to HTML with a built-in parser. No external library,
-no bundler — the renderer ships inside the binary.
+no bundler: the renderer ships inside the binary.
 
 ## Rendering Markdown
 
@@ -21,7 +21,7 @@ var names = Markdown.list("cards")
 var meta = Markdown.meta("cards/01.md")
 ```
 
-Use the result anywhere a string works — interpolate it into a page:
+Use the result anywhere a string works: interpolate it into a page:
 
 ```wren
 return <main>
@@ -100,7 +100,7 @@ The parser implements a focused subset of Markdown:
 
 CommonMark and GitHub Flavored Markdown are **not** fully supported. Syntax
 outside this list (footnotes, task lists, strikethrough, nested lists) is not
-rendered — it comes through as plain text. Test your Markdown against the
+rendered: it comes through as plain text. Test your Markdown against the
 renderer before relying on it.
 
 ## Security
@@ -142,8 +142,8 @@ value.
 list only decides which files the HTTP server will serve. It does **not**
 restrict `Markdown.file()`, `Markdown.list()` or `Markdown.meta()`: a root-level
 `README.md` or `AGENTS.md` is ignored over HTTP but still readable and listable
-from Wren. (Root-level Markdown is hidden by a built-in rule — uppercase
-initial, `.md` suffix — that `-i` does not touch; nested Markdown is served.)
+from Wren. Root-level Markdown is hidden by a built-in rule (uppercase initial, `.md`
+suffix) that `-i` does not touch, and nested Markdown is served.
 Do not put secrets in a public-named Markdown file. Name it with a leading `_`
 or `.`, or pass only values from an allow-list to the Markdown API.
 
@@ -153,8 +153,8 @@ read its keys; the renderer never includes them.
 
 **Converting the rendered HTML to a `String` loses its safe marker.**
 `Markdown.file()` returns an `HtmlNode`, which `{{ }}` inserts verbatim. As soon
-as you turn it into a plain `String` — with `.toString`, `"%(...)"`, or
-`.split(...)` — the value is ordinary text again and `{{ }}` escapes its tags.
+as you turn it into a plain `String` (with `.toString`, `"%(...)"`, or
+`.split(...)`), the value is ordinary text again and `{{ }}` escapes its tags.
 Re-mark the piece you want to render with `.raw`:
 
 ```wren

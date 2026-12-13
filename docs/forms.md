@@ -19,7 +19,7 @@ if (Request.isPost) {
   return Response.redirect("/users")
 }
 
-// GET — show the form
+// GET: show the form
 return <form method="post">
   <input name="name" />
   <button>Save</button>
@@ -61,7 +61,7 @@ return <main>
 
 Key points:
 - `Request.post("email") || ""` reads the field safely
-- `!email.contains("@")` is a quick sanity check — real email validation is
+- `!email.contains("@")` is a quick sanity check: real email validation is
   complex; this catches most typos and empty submissions in one line
 - `var error = null` and `{{ error && ... }}` renders the message inline
   instead of short-circuiting with `return`
@@ -106,10 +106,10 @@ return <main>
 
 Key points:
 - `method="get"` puts the query in the URL (`/search?q=term`)
-- `Request.get("q") || ""` avoids null — use `|| ""` before string ops
+- `Request.get("q") || ""` avoids null: use `|| ""` before string ops
 - `if (q != "")` checks if there's a search term (empty string is truthy in
   Wren, so `if (q)` doesn't work as a presence check)
-- No redirect needed — GET forms are safe to refresh
+- No redirect needed: GET forms are safe to refresh
 - `value="{{ q }}"` preserves the search term
 - Interpolation auto-escapes, so user input is safe to output directly
 
@@ -153,9 +153,9 @@ return <main>
 ```
 
 Key points:
-- `Session.csrf` renders a hidden token field — put it in every
+- `Session.csrf` renders a hidden token field: put it in every
   state-changing form
-- `Session.csrfOk` verifies the token on submit — check it before processing
+- `Session.csrfOk` verifies the token on submit: check it before processing
 - `Util.verify(password, hash)` checks the password against the stored hash
   (see [Security](security.md) for how to hash passwords with `Util.hash`)
 - `var error` with `{{ error && <p class="error">{{ error }}</p> }}` shows
@@ -212,28 +212,28 @@ guide for the full API.
 
 ## Pitfalls
 
-- **`Request.post()` returns `null`** — always `|| ""` before string ops.
-- **`Request.get()` never reads the POST body** — if a form field needs to
+- **`Request.post()` returns `null`**: always `|| ""` before string ops.
+- **`Request.get()` never reads the POST body**: if a form field needs to
   survive both a GET re-render and a POST submit, either read both explicitly
   (`Request.get("slug") || Request.post("slug")`) or put the value in the
   `action` URL's query string instead of a hidden field, so it's present on
   both the GET that shows the form and the POST that submits it.
-- **Missing `return` before `Response.redirect()`** — the code after it still
+- **Missing `return` before `Response.redirect()`**: the code after it still
   runs and attaches a body to the 302. Always `return Response.redirect(...)`.
-- **Double-escaping with `.safe`** — `{{ }}` already escapes. Writing
+- **Double-escaping with `.safe`**: `{{ }}` already escapes. Writing
   `{{ userInput.safe }}` escapes the text twice (`&amp;lt;`). Interpolate the
   raw value; use `HtmlNode` or `.raw` only for markup you intentionally trust.
-- **Forgetting CSRF on state-changing forms** — `{{ session.csrf }}` in the
+- **Forgetting CSRF on state-changing forms**: `{{ session.csrf }}` in the
   form, `session.csrfOk` in the handler.
-- **Plaintext passwords** — use `Util.hash` / `Util.verify`, never store raw
+- **Plaintext passwords**: use `Util.hash` / `Util.verify`, never store raw
   passwords in the database.
 
 ## Next Steps
 
-- [Security](security.md) — CSRF, password hashing, session defaults, XSS
-- [Recipes](recipes.md) — one action route for shared POST buttons, and a
+- [Security](security.md): CSRF, password hashing, session defaults, XSS
+- [Recipes](recipes.md): one action route for shared POST buttons, and a
   multi-step form that carries its answers in the query string
-- [File Handling](file.md) — uploading, serving, and managing files
-- [Database](database.md) — saving form data with parameterized queries
-- [Advanced Routing](advanced-routing.md) — where to place form handlers with query params vs
+- [File Handling](file.md): uploading, serving, and managing files
+- [Database](database.md): saving form data with parameterized queries
+- [Advanced Routing](advanced-routing.md): where to place form handlers with query params vs
   path-based routes (`<folder>.wren`)

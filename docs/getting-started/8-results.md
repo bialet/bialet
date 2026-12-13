@@ -28,7 +28,7 @@ class Poll {
     totalVotes > 0 ? ((votes_(opt) / totalVotes) * 100).round : 0
   }
 
-  // Private helper — underscore suffix is a Wren convention
+  // Private helper: underscore suffix is a Wren convention
   votes_(opt) { Num.fromString(opt["votes"]) }
 }
 ```
@@ -38,7 +38,7 @@ Important details:
   We clear the cache after voting so the results refresh.
 - **DB values are strings**: `opt["votes"]` is a string. Use
   `Num.fromString()` before doing math.
-- **`.round`**: A property on Number — rounds to the nearest integer.
+- **`.round`**: A property on Number: rounds to the nearest integer.
 
 ## Build the results page
 
@@ -98,7 +98,7 @@ Your poll app is complete. Here are the final files:
 
 ## Next steps
 
-- Learn more about [Database](../database.md) — ordering, pagination, `.to()`
+- Learn more about [Database](../database.md): ordering, pagination, `.to()`
   mapping
 - Explore the [API Reference](../reference.md) for all built-in classes
 - Check the [Examples](../examples.rst) page for more patterns

@@ -7,12 +7,12 @@ Bialet routing is exactly like serving static HTML files. A file named
 Dynamic data comes from two equally simple places: **query strings**
 (`article.wren` reading `?id=42` with `Request.get("id")`) or **path
 segments** (`blog.wren` reading `/blog/my-post` with `Request.route(0)`).
-Both are first-class — pick whichever fits the URL you want. What Bialet
+Both are first-class: pick whichever fits the URL you want. What Bialet
 discourages is *complex* routing: deep nesting and convoluted URL
 hierarchies. Keep it simple.
 
 There is no router to configure, no `app.get(...)` calls, no `urlpatterns`
-list. **The layout of your project *is* the routing table** — you put a file
+list. **The layout of your project *is* the routing table**: you put a file
 where you want a URL, and the URL exists.
 
 ## Overview
@@ -31,8 +31,8 @@ extension, is its URL.
 
 - `index.wren` at the root of a folder serves that folder's URL (`/`,
   `/blog`).
-- `about.wren` serves `/about` or `/about.wren` — both work.
-- `article.wren` serves `/article` — and reads whatever follows it in the
+- `about.wren` serves `/about` or `/about.wren`: both work.
+- `article.wren` serves `/article`, and reads whatever follows it in the
   path to decide what to render.
 
 ```wren
@@ -50,7 +50,7 @@ return <main>
 </main>
 ```
 
-No new file, no special name — the same file serves `/article` and every
+No new file, no special name: the same file serves `/article` and every
 `/article/<slug>` URL via `Request.route(0)`.
 
 > ⚠️ Pitfall: `/about.wren` and `/about` both serve `about.wren`, but the
@@ -59,7 +59,7 @@ No new file, no special name — the same file serves `/article` and every
 
 > **Both styles are equal.** A dynamic value can live in the query string
 > (`/article?id=42`) or in the path (`/article/my-post` via a
-> `<folder>.wren` file) — Bialet treats them the same. Pick whichever
+> `<folder>.wren` file): Bialet treats them the same. Pick whichever
 > produces the URL you want; the path form is covered in
 > [Path-Based Dynamic Routes](#path-based-dynamic-routes-advanced).
 
@@ -89,17 +89,17 @@ route priority to reason about. A file either exists at that path or it
 doesn't. For dynamic data, see
 [Dynamic Content with Query Parameters](#dynamic-content-with-query-parameters)
 and [Path-Based Dynamic Routes](#path-based-dynamic-routes-advanced)
-below — pick whichever gives you the URL you want, and keep it shallow.
+below, pick whichever gives you the URL you want, and keep it shallow.
 
 ## How a Request Is Resolved
 
 When a request arrives, Bialet resolves the URL in this order:
 
-1. **Exact file match** – if `<full_path>.wren` exists, execute it.
-2. **Folder-file walk-up** – walk up the directory tree, checking each
+1. **Exact file match**: if `<full_path>.wren` exists, execute it.
+2. **Folder-file walk-up**: walk up the directory tree, checking each
    parent folder for a `<folder>.wren` file. The **deepest** match (closest
    to the URL) wins.
-3. **404 Not Found** – if no file is found.
+3. **404 Not Found**: if no file is found.
 
 Example: `/some/lorem/ipsum`
 
@@ -110,7 +110,7 @@ Example: `/some/lorem/ipsum`
   `Request.route(1)` = `"ipsum"`.
 - Else → 404.
 
-> Protected folders (`_` or `.`) are never considered during the walk-up —
+> Protected folders (`_` or `.`) are never considered during the walk-up:
 > they return 403 immediately. The one exception is `.well-known`, which is
 > walked into like any other folder (see
 > [The `.well-known` exception](#the-well-known-exception)).
@@ -175,7 +175,7 @@ without worrying about them leaking through routing.
 
 Every dot-prefixed path is protected **except one**: a URL whose first
 segment is exactly `.well-known`. The whole subtree below it is served
-normally — static files, `.wren` routes, nested folders, and even dotfiles:
+normally: static files, `.wren` routes, nested folders, and even dotfiles:
 
 ```text
 .well-known/openid-configuration             # /.well-known/openid-configuration
@@ -194,12 +194,12 @@ dotfiles stay protected because they leak secrets and config (`.env`,
 The rule is deliberately narrow:
 
 - **Path-prefix, first segment only.** `/.well-known/x` is allowed, but
-  `/foo/.well-known/x` is not — there `.well-known` is just another
+  `/foo/.well-known/x` is not: there `.well-known` is another
   dotfolder.
 - **Case-sensitive.** `.Well-Known` is not exempt; RFC 8615 matches the
   literal lowercase spelling.
 - **No decoding.** Bialet matches the raw path. Percent-encoded forms such
-  as `/%2ewell-known/x` are not treated as the exempt prefix; they simply
+  as `/%2ewell-known/x` are not treated as the exempt prefix; they
   don't resolve.
 - **Traversal still blocked.** `/.well-known/../.env` is a 403, and a
   symlink inside `.well-known` that points at a protected file is rejected
@@ -207,7 +207,7 @@ The rule is deliberately narrow:
 
 > ⚠️ Pitfall: `.well-known` only counts as the **first** URL segment. If you
 > mount your app under a prefix at the proxy, strip that prefix before
-> forwarding — a request that arrives as `/prefix/.well-known/...` gets a
+> forwarding: a request that arrives as `/prefix/.well-known/...` gets a
 > 403.
 
 #### How to add a well-known resource
@@ -224,7 +224,7 @@ Contact: mailto:security@example.com
 Expires: 2027-01-01T00:00:00.000Z
 ```
 
-No route and no configuration — the file path is the URL, exactly like the
+No route and no configuration: the file path is the URL, exactly like the
 rest of the tree. A `.wren` route works too: `.well-known/token.wren` serves
 `/.well-known/token`.
 
@@ -232,7 +232,7 @@ rest of the tree. A `.wren` route works too: `.well-known/token.wren` serves
 > `*.yaml`, but `.well-known` resources are served like any other file, so
 > JSON metadata (`assetlinks.json`, `jwks.json`, `did.json`,
 > `apple-app-site-association`) works. Keep secrets out of `.well-known`
-> regardless — the namespace is public.
+> regardless: the namespace is public.
 
 (dynamic-content-with-query-parameters)=
 
@@ -242,7 +242,7 @@ This is one of the two simple ways to make a page dynamic in Bialet. Any
 `.wren` file, with no special name and no extra file, can read query
 parameters with `Request.get(name)`. It's the same model a static HTML
 page would use if it handed off to a server-side script reading `$_GET` in
-PHP, or `req.query` in Express — except here, every `.wren` file already
+PHP, or `req.query` in Express, except here, every `.wren` file already
 has that ability.
 
 ```wren
@@ -270,8 +270,8 @@ return Template.new().layout(<article>
 </article>)
 ```
 
-One file (`blog.wren`) now serves every post on the site — `/blog?id=1`,
-`/blog?id=2`, `/blog?id=9001` — with no additional files and no routing
+One file (`blog.wren`) now serves every post on the site (`/blog?id=1`,
+`/blog?id=2`, `/blog?id=9001`) with no additional files and no routing
 configuration to maintain.
 
 The same pattern composes for anything you'd otherwise be tempted to put
@@ -302,7 +302,7 @@ if (action == "users") {
 | `/api?action=users&id=1&fields=name,email` | `"users"` | `"1"` | `"name,email"` |
 
 > ⚠️ Pitfall: don't over-engineer either style. A single dynamic value can
-> live in a query string or a path segment — both are equally fine. What
+> live in a query string or a path segment: both are equally fine. What
 > Bialet discourages is *complex* routing: deep nesting, many segments, or
 > elaborate URL hierarchies. Keep dynamic URLs one or two levels deep.
 
@@ -311,24 +311,24 @@ if (action == "users") {
 ## Path-Based Dynamic Routes
 
 > Path-based routing is a first-class option, equal to query parameters.
-> Use it when the dynamic value reads naturally as part of the path —
+> Use it when the dynamic value reads naturally as part of the path:
 > human-readable slugs (`/blog/how-to-cook-rice`), REST-style resources
 > (`/api/users/123`), or a URL structure you inherited. Like query
-> strings, keep it shallow — see
+> strings, keep it shallow: see
 > [How Deep Should Your Dynamic Routes Go?](#how-deep-should-your-dynamic-routes-go).
 
 ### Query string or path segment?
 
-Both are simple, first-class options — pick by how the URL should read:
+Both are simple, first-class options: pick by how the URL should read:
 
-- **Query string (`Request.get`)** – dynamic data that feels like a
+- **Query string (`Request.get`)**: dynamic data that feels like a
   variable: `/article?id=42`, `/search?q=hello`, `/api/users?id=7`.
-- **Path segment (`<folder>.wren` + `Request.route(n)`)** – dynamic data
+- **Path segment (`<folder>.wren` + `Request.route(n)`)**: dynamic data
   that reads as part of the URL itself: `/blog/my-article`,
   `/api/users/123`.
 
 What Bialet discourages is *complex* routing: deeply nested paths, many
-segments, or elaborate URL schemes. Keep either style shallow — see
+segments, or elaborate URL schemes. Keep either style shallow: see
 [How Deep Should Your Dynamic Routes Go?](#how-deep-should-your-dynamic-routes-go).
 
 ### How it works
@@ -382,20 +382,20 @@ A single `<folder>.wren` therefore covers a whole resource: the bare URL
 renders an item. This is the classic REST-style list + detail pattern in
 one file.
 
-Each segment is captured as a single path component — this is not a regex
+Each segment is captured as a single path component: this is not a regex
 router. `Request.route(n)` never matches across a `/`. Query parameters
-still work alongside path segments, so the two aren't mutually exclusive —
+still work alongside path segments, so the two aren't mutually exclusive:
 you're just choosing where the primary identifier lives.
 
 You don't need one global route file for the whole site. Create a
-separate `<folder>.wren` for each folder that needs path-based handling —
+separate `<folder>.wren` for each folder that needs path-based handling:
 `blog.wren`, `admin/posts.wren`, `api.wren` can all coexist and handle
 their own subtree independently. The deepest match wins, so `admin.wren`
 and `admin/posts.wren` can coexist: `/admin/posts/456` runs
 `admin/posts.wren`, anything else under `/admin` runs `admin.wren`.
 
 When a folder has both an `index.wren` and a `<folder>.wren`, the
-`<folder>.wren` wins for the folder URL itself — Bialet probes the `.wren`
+`<folder>.wren` wins for the folder URL itself: Bialet probes the `.wren`
 file before the directory index.
 
 ## Complete Example Project Structure
@@ -437,7 +437,7 @@ my-blog/
 ```
 
 > **Optional alternative:** both `blog` and `api` could instead be built
-> with `<folder>.wren` for path-based URLs — `blog.wren` for
+> with `<folder>.wren` for path-based URLs: `blog.wren` for
 > `/blog/my-first-post`, `api.wren` for `/api/posts/456`. The choice is
 > yours; see
 > [Path-Based Dynamic Routes](#path-based-dynamic-routes-advanced).
@@ -499,14 +499,14 @@ URL: `/article?id=42`
 > ⚠️ Pitfall: `post["content"]` is trusted content you control (it came
 > from your own database), but if you ever interpolate user-submitted
 > text into HTML this way, mark it safe with `HtmlNode` or `.raw` only
-> if you trust it — `{{ }}` escapes plain strings automatically. Never
-> build SQL by string-concatenating request input — use parameterized
+> if you trust it: `{{ }}` escapes plain strings automatically. Never
+> build SQL by string-concatenating request input: use parameterized
 > queries (`?` placeholders) as shown above to avoid SQL injection.
 
 ### Optional: The Same Page as a Path-Based Slug
 
 Use this when `/blog/my-first-post` reads better in the address bar than
-`/article?id=42`. It requires a `slug` column and a `<folder>.wren` file —
+`/article?id=42`. It requires a `slug` column and a `<folder>.wren` file,
 a small cost, and the choice is yours: pick whichever URL you prefer.
 
 **File:** `blog.wren`
@@ -548,42 +548,42 @@ return Template.new().layout(<article>
 `null`) and `/blog/my-first-post` (a single post).
 
 > ⚠️ Pitfall: this version needs a dedicated `slug` column. Trade it for a
-> path-based URL only if the URL shape matters to you — see
+> path-based URL only if the URL shape matters to you: see
 > [Path-Based Dynamic Routes](#path-based-dynamic-routes-advanced).
 
 (how-deep-should-your-dynamic-routes-go)=
 
 ## How Deep Should Your Dynamic Routes Go?
 
-Bialet supports **any depth** – the filesystem is the only limit. However,
+Bialet supports **any depth**: the filesystem is the only limit. However,
 for practical maintainability:
 
-- **1–2 levels** – covers 90% of use cases (e.g., `/category/<slug>`,
+- **1-2 levels**: covers 90% of use cases (e.g., `/category/<slug>`,
   `/api/<resource>/<id>`).
-- **3 levels** – rare but acceptable (e.g.,
+- **3 levels**: rare but acceptable (e.g.,
   `/api/<version>/<resource>/<id>`).
-- **4+ levels** – usually a sign that you're over-encoding data in the
+- **4+ levels**: usually a sign that you're over-encoding data in the
   path. Consider using query parameters instead.
 
-> There is **no performance penalty** for deeper routes – the walk-up is a
+> There is **no performance penalty** for deeper routes: the walk-up is a
 > few filesystem checks, negligible compared to rendering or database
 > queries. But deep URLs are harder for users and search engines, and
 > often indicate a design smell.
 
 ## Common Pitfalls
 
-- **`route(0)` is not the first segment of the URL** – it's the first
+- **`route(0)` is not the first segment of the URL**: it's the first
   segment *after* the `<folder>.wren` file's own URL. For `/api/users/123`
   handled by `api.wren`, `route(0)` is `"users"`, not `"api"`.
-- **If both `some/index.wren` and `some.wren` exist** – the `<folder>.wren`
+- **If both `some/index.wren` and `some.wren` exist**: the `<folder>.wren`
   (`some.wren`) wins for `/some`. This is because Bialet checks for `.wren`
   files before directory indexes.
-- **Protected folders are never matched** – a `<folder>.wren` inside
+- **Protected folders are never matched**: a `<folder>.wren` inside
   `_app/` will never be reached because `_app/` is blocked entirely.
-- **Exact matches always win** – if `/blog/my-post.wren` exists, it will be
+- **Exact matches always win**: if `/blog/my-post.wren` exists, it will be
   executed for `/blog/my-post` even if `blog.wren` also exists. The walk-up
   stops at the exact match.
-- **Query parameters are still available** – you can use both
+- **Query parameters are still available**: you can use both
   `Request.get(...)` and `Request.route(n)` in the same file.
 
 ## Routing Compared: Bialet vs Express vs Django
@@ -595,15 +595,15 @@ for practical maintainability:
 | Express | `app.get(...)` | `req.params.slug` | path segment |
 | Django | `urlpatterns` + view | `<type:name>` in path | path segment |
 
-**Key insight:** Bialet treats query strings and path segments as equal —
+**Key insight:** Bialet treats query strings and path segments as equal:
 pick whichever reads best in the URL. Express and Django put dynamic
 values in the path by default; Bialet leaves the choice to you, and
 discourages complex routing either way.
 
 ## External Imports
 
-Bialet supports importing external Wren modules from remote sources —
-`gh:owner/repo/path` shorthand or a full URL — so you can use
+Bialet supports importing external Wren modules from remote sources
+(`gh:owner/repo/path` shorthand or a full URL), so you can use
 community-created libraries without manually downloading and managing
 them:
 
@@ -619,15 +619,15 @@ cache.
 
 ## Key Takeaways
 
-- **Simple routing either way** – query strings (`Request.get`) and path
+- **Simple routing either way**: query strings (`Request.get`) and path
   segments (`<folder>.wren` + `Request.route(n)`) are equal, first-class
   options. Pick whichever reads best in the URL.
-- **File-based routing** – every `.wren` file is a route; the filesystem
+- **File-based routing**: every `.wren` file is a route; the filesystem
   *is* the routing table.
-- **Protected files (`_` or `.`)** – never served directly, and never
+- **Protected files (`_` or `.`)**: never served directly, and never
   considered in the walk-up.
-- **Complex routing is discouraged** – keep dynamic URLs 1–2 levels deep;
+- **Complex routing is discouraged**: keep dynamic URLs 1-2 levels deep;
   deep nesting and elaborate schemes are a design smell.
-- **No route table** – nothing to register, nothing to keep in sync.
-- **External imports** – use `gh:` or full URLs for remote modules (cached
+- **No route table**: nothing to register, nothing to keep in sync.
+- **External imports**: use `gh:` or full URLs for remote modules (cached
   locally).

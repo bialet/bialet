@@ -1,7 +1,7 @@
 # Error Pages
 
 Bialet ships with built-in pages for the situations where no route is found
-and for when your code fails. You can replace both with your own HTML files —
+and for when your code fails. You can replace both with your own HTML files:
 no Wren required.
 
 ## Default Pages
@@ -56,7 +56,7 @@ A `<status>.wren` file is executed instead when it exists, before looking for
 `<status>.html`:
 
 ```wren
-// 404.wren — rendered with an empty Request, no route and no session
+// 404.wren: rendered with an empty Request, no route and no session
 return <main>
   <h1>Lost?</h1>
   <p>Try the <a href="/">home page</a>.</p>
@@ -86,7 +86,7 @@ other handler. Keep it free of per-request logic.
 By default a `.wren` file that fails to parse or throws returns the generic 500
 page, and the actual error goes to the server log. During development it is
 often faster to see the error in the browser. `bialet dev` enables this for
-that run (along with live reload and browser opening) — see
+that run (along with live reload and browser opening): see
 [Getting Started](../getting-started/2-setup). Or store it in the database,
 which keeps it on for every start that uses that database:
 
@@ -104,7 +104,7 @@ bialet -r 'Config.disable("BIALET_SHOW_ERRORS")' .
 > disabling it while a server is running has no effect until you restart.
 
 When enabled, a compile or runtime error renders a page showing the error
-type, the module, the line, and the message — instead of the generic 500 page.
+type, the module, the line, and the message, instead of the generic 500 page.
 This applies even if you have a custom `500.html` or `500.wren`; the error page
 wins while the flag is on.
 

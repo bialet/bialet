@@ -14,7 +14,7 @@ tool on a small server, and to say so with measurements instead of adjectives.
 
 [`scripts/perf_bench.py`](https://github.com/bialet/bialet/blob/main/scripts/perf_bench.py)
 boots a throwaway app and measures both latency (one request at a time) and
-throughput (four clients in parallel, which is more than one worker can serve —
+throughput (four clients in parallel, which is more than one worker can serve:
 the extra connections queue in the kernel).
 
 | Endpoint  | What the request does                                             |
@@ -118,7 +118,7 @@ The worker therefore pays both costs **between** requests. After a response is
 written it frees the spent VM and pre-boots one fresh, request-free VM for the
 next request (`bialet_vm_after_response()`); the request that follows starts
 with the framework already loaded. The CPU per request is unchanged, and
-throughput is unchanged — what changes is what the client waits for. Measured
+throughput is unchanged: what changes is what the client waits for. Measured
 on both platforms, `hello` endpoint, warm client:
 
 | Platform                            | 5 ms between requests | Back-to-back |
@@ -132,9 +132,9 @@ The gap is wider than the 0.79 ms above because a VM booted right after a
 response runs against memory the previous VM just warmed; a boot that happens
 after a few idle milliseconds has to fault those pages back in. Linux returns
 the freed pages too, so the effect is there and even larger in relative terms;
-macOS simply costs more per page.
+macOS costs more per page.
 
-The rest of the endpoint table moves with the same ~0.17–0.2 ms that leaves the
+The rest of the endpoint table moves with the same ~0.17-0.2 ms that leaves the
 critical path. `perf_bench.py`, sequential client, Linux 4 vCPU:
 
 | Endpoint   | before  | after   |
@@ -158,7 +158,7 @@ The remaining 0.45 ms of boot cannot be removed without changing the isolation
 model: the framework has to exist in the VM before the handler runs. Reusing a
 VM across requests is not possible as-is (`Response.init` runs once per VM, and
 the handler's module keeps its globals), and forking a pre-booted VM per request
-measured ~0.35 ms of `fork()` on macOS — more than the boot it would save. Both
+measured ~0.35 ms of `fork()` on macOS, more than the boot it would save. Both
 are roadmap items, not free wins.
 
 ## Hashing
@@ -170,12 +170,12 @@ overhead a handler actually pays; `perf_bench.py` does not cover any of this.
 
 | Operation                        | Time     | Throughput        |
 | -------------------------------- | -------- | ----------------- |
-| `Util.sha256`, short string      | 1.2 µs   | —                 |
+| `Util.sha256`, short string      | 1.2 µs   | n/a               |
 | `Util.sha256`, 1 MB              | 0.71 ms  | ~1.5 GB/s         |
 | `Util.sha256`, 1 MB without SSL  | 5.1 ms   | ~200 MB/s         |
-| `Util.hash` / `Util.verify`      | ~100 ms  | —                 |
-| `Util.encrypt`, 64-hex raw key   | ~0.1 ms  | —                 |
-| `Util.encrypt`, passphrase       | ~100 ms  | —                 |
+| `Util.hash` / `Util.verify`      | ~100 ms  | n/a               |
+| `Util.encrypt`, 64-hex raw key   | ~0.1 ms  | n/a               |
+| `Util.encrypt`, passphrase       | ~100 ms  | n/a               |
 
 Of the 1.2 µs for a short `Util.sha256`, only ~0.3 µs is the digest: the rest is
 the Wren call, string allocation and the 64-character hex result. Bulk input is
@@ -199,7 +199,7 @@ worker for most of a second.
 
 ## How to read these numbers
 
-- **A dynamic page costs 3–7 ms, and almost none of it is your SQL.** The
+- **A dynamic page costs 3-7 ms, and almost none of it is your SQL.** The
   handler is ~0.05 ms; the rest of the engine time is the framework VM being
   built and torn down (see above). The handler's own bytecode is cached with
   `-x`/`--cache`; the VM boot is pre-booted between requests, so what remains

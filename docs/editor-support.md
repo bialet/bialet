@@ -8,7 +8,7 @@ The editor plugins live in the
 Install from the
 [marketplace](https://marketplace.visualstudio.com/items?itemName=bialet.bialet-wren).
 
-The extension is still basic (syntax highlighting only) — more features
+The extension is still basic (syntax highlighting only): more features
 (autocomplete, snippets, etc.) are planned.
 
 ![VS Code syntax highlighting](_static/vscode.png)

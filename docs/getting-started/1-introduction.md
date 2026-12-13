@@ -5,7 +5,7 @@ add dynamic features with Bialet.
 
 ## What we'll build
 
-A single-question poll — "Has web development become overly complex?" — with
+A single-question poll ("Has web development become overly complex?") with
 two pages:
 
 - A **vote page** (`vote.html`) with a form: radio buttons for "Yes" and
@@ -14,7 +14,7 @@ two pages:
   as progress bars.
 
 Right now the app is entirely static: the numbers on the results page are
-hard-coded, and the vote form just posts to `results.html` — nothing is
+hard-coded, and the vote form posts to `results.html`: nothing is
 recorded. Over the next chapters you'll make it real: votes stored in a
 SQLite database, counted on form submission, and rendered from the
 database instead of hard-coded HTML.
@@ -29,7 +29,7 @@ The HTML is built with [Flowbite](https://flowbite.com/) and
 - [results.html](1-html/results.html)
   ![Poll Results](../_static/poll-results.png)
 
-Your project can include JavaScript, CSS, images — anything a regular
+Your project can include JavaScript, CSS, images: anything a regular
 [HTML project](https://developer.mozilla.org/en-US/docs/Learn/Getting_started_with_the_web/Dealing_with_files)
 would have. Bialet serves static files alongside your Wren pages.
 

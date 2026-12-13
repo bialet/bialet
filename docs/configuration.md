@@ -1,6 +1,6 @@
 # Configuration
 
-Bialet stores configuration in the SQLite database — every setting is a row
+Bialet stores configuration in the SQLite database: every setting is a row
 in a simple key/value table. There are no `.env` files, no YAML, no
 environment variables to set.
 
@@ -134,7 +134,7 @@ CREATE TABLE IF NOT EXISTS BIALET_CONFIG (
 
 `Config.set("key", "value")` runs an `INSERT OR REPLACE`. `Config.get("key")`
 does a `SELECT value FROM BIALET_CONFIG WHERE key = ?`. `.num`, `.bool`, and
-`.json` convert the string result into the right type in Wren — the database
+`.json` convert the string result into the right type in Wren: the database
 still stores everything as `TEXT`.
 
 Because configuration is just rows in SQLite, changes persist across server
@@ -157,13 +157,13 @@ bialet -r 'Config.set("mail_host", "smtp.example.com")' /www/myapp
 even build a setup script:
 
 ```wren
-// setup.wren — run with: bialet -r "$(cat setup.wren)" /www/myapp
+// setup.wren, run with: bialet -r "$(cat setup.wren)" /www/myapp
 Config.set("title", "My App")
 Config.set("items_per_page", "20")
 Config.json("features", {"darkMode": true, "notifications": false})
 ```
 
-> Use `-r` for one-off provisioning — secrets, API keys, and
+> Use `-r` for one-off provisioning: secrets, API keys, and
 > environment-specific overrides that shouldn't live in migrations.
 
 ### With migrations for defaults
@@ -180,7 +180,7 @@ Db.migrate("Add default config", [
 ])
 ```
 
-`INSERT OR IGNORE` sets a fallback value — it only inserts if the key
+`INSERT OR IGNORE` sets a fallback value: it only inserts if the key
 doesn't already exist. This lets `-r` overrides from deployment scripts
 take precedence over migration defaults.
 
@@ -202,7 +202,7 @@ prod/
 └── index.wren
 ```
 
-Migrations and application code are identical across environments — only
+Migrations and application code are identical across environments: only
 the database file differs, and therefore only the configuration and data
 differ. Pointing Bialet at a different `_db.sqlite3` switches environments.
 
@@ -223,7 +223,7 @@ Bialet removes that entire stack. There is one source: the database.
 | Persists across restarts | Yes (it's a DB row) | No (env vars are per-process) | No |
 | Programmatic write | `Config.set()` | Usually read-only from code | Usually read-only |
 | Environment switching | Point to a different `_db.sqlite3` | `RAILS_ENV`, `NODE_ENV`, etc. | `NODE_ENV` |
-| Configuration UI | Possible — just writes to SQLite | Needs a backing store | Needs a backing store |
+| Configuration UI | Possible: writes to SQLite | Needs a backing store | Needs a backing store |
 | Secrets at deploy time | `bialet -r 'Config.set(...)'` | `.env` file or CI env vars | `.env` file or CI env vars |
 
 The trade-off: you can't configure Bialet through environment variables or
@@ -303,33 +303,33 @@ moved to a different key). See
 what this protects and what it does not.
 
 > ⚠️ Pitfall: `-r` code is visible in `ps` while it runs and, typed directly,
-> stays in your shell history. Provision from a `0600` script instead —
-> `bialet -k … -r "$(cat /root/setup.wren)" /www/myapp` — and remove the script
+> stays in your shell history. Provision from a `0600` script instead,
+> `bialet -k … -r "$(cat /root/setup.wren)" /www/myapp`, and remove the script
 > afterwards.
 
-> ⚠️ Pitfall: the key must live **outside** the app root — `-k` refuses a path
+> ⚠️ Pitfall: the key must live **outside** the app root: `-k` refuses a path
 > inside it. A key stored next to the database protects nothing, because
 > whatever copies the database copies the key too.
 
 ## Pitfalls
 
-- **`Config.get()` returns `null` for missing keys** — always provide a
+- **`Config.get()` returns `null` for missing keys**: always provide a
   fallback: `Config.get("key") || "default"`.
-- **Config values are strings** — use `Config.num()` and `Config.bool()`
+- **Config values are strings**: use `Config.num()` and `Config.bool()`
   for typed access. `Config.get("port")` returns `"7001"`, not `7001`.
-- **No `.env` files or environment variables** — everything lives in
+- **No `.env` files or environment variables**: everything lives in
   `BIALET_CONFIG`. If you need inject values from outside, use `-r`. The one
   exception is the encryption key, which must *not* live in the database: pass
   it with `-k` / `--secret-key-file`.
-- **`-r` runs once and exits** — it's for provisioning, not for setting
+- **`-r` runs once and exits**: it's for provisioning, not for setting
   values that the server reads on every request. Those belong in migrations
   or are set once via `-r` and then read via `Config.get()` at runtime.
-- **Keep your production database out of version control** — it contains
+- **Keep your production database out of version control**: it contains
   your config, user data, and sessions.
 
 ## Next Steps
 
-- Learn about [Database](database.md) — the Query object, migrations, and
+- Learn about [Database](database.md): the Query object, migrations, and
   how `BIALET_CONFIG` sits alongside your application tables
 - Set up a production environment with [Deployment](deployment.md)
 - See the [Security](security.md) guide for CSRF, headers, and secure

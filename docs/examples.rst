@@ -109,12 +109,12 @@ create/edit/delete, a file upload, and migrations.
 
 Sign in with ``admin@example.com`` / ``changeme``.
 
-- ``_migration.wren`` — the tables and the demo account
-- ``_app.wren`` — the layout and the session lookup
-- ``login.wren`` — CSRF check, ``Util.verify``, ``Session.rotate``
-- ``items.wren`` — list, search, pagination, and the detail page in one file
-- ``item.wren`` — create/edit with validation and the upload
-- ``photo.wren`` — serves only photos attached to an item
+- ``_migration.wren``: the tables and the demo account
+- ``_app.wren``: the layout and the session lookup
+- ``login.wren``: CSRF check, ``Util.verify``, ``Session.rotate``
+- ``items.wren``: list, search, pagination, and the detail page in one file
+- ``item.wren``: create/edit with validation and the upload
+- ``photo.wren``: serves only photos attached to an item
 
 It is under 300 lines of Wren plus one small stylesheet, which is the honest
 size of an authenticated CRUD app in Bialet.

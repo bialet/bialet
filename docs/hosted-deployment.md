@@ -242,8 +242,8 @@ never compresses a body: both are the proxy's job, which is why the block above
 sets `gzip`. Do not compress a page that renders a secret next to reflected
 input (see the compression pitfall in
 [Static Files](deployment.md#static-files)). To cache too, either serve a public
-asset directory from nginx — releases are immutable, so hashed asset filenames
-can take a long `max-age` — or enable `proxy_cache`;
+asset directory from nginx (releases are immutable, so hashed asset filenames
+can take a long `max-age`) or enable `proxy_cache`;
 [Static Files](deployment.md#static-files) has the two shapes and the
 configuration that is wrong. Do not add
 `proxy_ignore_headers Cache-Control`: Bialet marks every Wren response
@@ -365,7 +365,7 @@ spans releases.
 ## Pitfalls
 
 > ⚠️ Pitfall: a database or log inside the app root is public unless its name
-> starts with `_` or `.` — Bialet exits with status 11 otherwise, and
+> starts with `_` or `.`: Bialet exits with status 11 otherwise, and
 > `.well-known` counts as public. That is why `-d`, `-l`, and `-k` are absolute
 > paths into `shared/`; do not make them relative.
 

@@ -1,8 +1,8 @@
-# Bialet Project Development Prompt — Part 2: Reference
+# Bialet Project Development Prompt: Part 2, Reference
 
 Part 1 is the core prompt: philosophy, Wren, structure, routing, views,
 database, models, controllers, request/response and security. Everything below
-is needed only when the task calls for it — auth, cron, uploads, JSON
+is needed only when the task calls for it: auth, cron, uploads, JSON
 endpoints, a full worked example, tests. The main chat does not need it up
 front.
 
@@ -13,7 +13,7 @@ Split by concern, not by size:
 - **Route files are controllers.** One `.wren` file per URL: read input, call
   the domain, `return` a component. If a route owns a `<li>` or a card that
   another route also needs, that markup is in the wrong place.
-- **Components render.** One class per region of the page — `Layout` in
+- **Components render.** One class per region of the page: `Layout` in
   `template.wren`, `Nav`, `Hud` and `Cards` in `_app/components/`, one file
   each. A component takes its data as parameters and returns an inline HTML
   block.
@@ -28,7 +28,7 @@ Split by concern, not by size:
   (`Cards.tool`, `Cards.mission`). Split a growing layout class into `Cards`,
   `Hud`, `Nav` and `Layout` instead of adding methods to one god class.
 - **Repeated markup is app debt.** If the same card, status bar or navigation
-  appears in two pages, extract a method and call it from both — the framework
+  appears in two pages, extract a method and call it from both: the framework
   will not do it for you.
 
 ## Dates
@@ -52,7 +52,7 @@ d.addDays(30)                                       // calendar days: keeps the 
 > `Date.new(d.unix)` round-trips. `+`/`-` with a number shift **seconds**;
 > `d2 - d1` returns seconds (same as `.diff`); `d1 + d2` is refused because
 > adding two instants has no meaning. Use `addDays(n)` for calendar days
-> (leap-day, month-end and DST safe — `09:00` stays `09:00`). There is no
+> (leap-day, month-end and DST safe: `09:00` stays `09:00`). There is no
 > `addMonths` in core: clamp the day in a helper (see
 > [Recipes](https://bialet.dev/_sources/recipes.md)).
 
@@ -67,7 +67,7 @@ fragments. Write one static query and bypass each filter with `OR` instead:
 var search = Request.get("search", "")
 var users = `SELECT * FROM users WHERE (? = '' OR name LIKE '%' || ? || '%')`.fetch(search, search)
 
-// Boolean flag bypasses the filter — tri-state "all/active/completed"
+// Boolean flag bypasses the filter: tri-state "all/active/completed"
 static list(filter) { `SELECT * FROM tasks
   WHERE session = ? AND (? = 1 OR finished = ?)
   ORDER BY createdAt ASC`.fetch(Session.id, filter == "all", filter == "active").to(Task) }
@@ -79,8 +79,8 @@ own bypass, to let callers omit any combination of them.
 
 ## Shared Logic (Instead of Middleware)
 
-There's no middleware in Bialet. Put shared logic — auth checks, rate
-limiting — in a helper class under `_app/`:
+There's no middleware in Bialet. Put shared logic (auth checks, rate
+limiting) in a helper class under `_app/`:
 
 ```wren
 // _app/auth.wren
@@ -102,7 +102,7 @@ class Auth {
 ```
 
 ```wren
-// send.wren — POST /send
+// send.wren: POST /send
 import "_app/auth" for Auth
 
 var account = Auth.require()
@@ -143,7 +143,7 @@ return Response.redirect("/")
 ```
 
 > ⚠️ Pitfall: `Session.get(key)` returns `null` when the key is absent, exactly
-> like `Request.post(name)` — guard it before using the value:
+> like `Request.post(name)`, guard it before using the value:
 > `var name = session.get("name") || "guest"` or
 > `session.get("name") ? ... : ...`. Calling `Session.set(...)`,
 > `Session.get(...)`, `Session.csrf` or `Session.csrfOk` on the class (instead
@@ -151,7 +151,7 @@ return Response.redirect("/")
 > `Session metaclass does not implement '...'`.
 
 `Session` is also useful to scope data to an anonymous visitor without any
-login system — e.g. a per-visitor todo list (here the static `Session.id` is
+login system, e.g. a per-visitor todo list (here the static `Session.id` is
 fine):
 
 ```wren
@@ -175,7 +175,7 @@ token, and `session.csrfOk` validates it when processing the submission.
 import "/_app/domain" for Task
 
 // Runs when the current minute is divisible by the given value
-// (safe values: 1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30 — anything that
+// (safe values: 1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30, anything that
 // doesn't divide 60, like 90, never fires)
 Cron.every(5) { |date| System.log("👋 Hello, from Cron!") }
 
@@ -210,7 +210,7 @@ with `Response.file(id)`. Unprocessed uploads and files marked with
 
 ## External Imports
 
-Import community Wren modules straight from GitHub — no package manager:
+Import community Wren modules straight from GitHub, no package manager:
 
 ```wren
 import "gh:owner/repo/path/to/file" for ClassName             // main branch
@@ -219,7 +219,7 @@ import "https://raw.githubusercontent.com/owner/repo/main/module.wren" for Class
 ```
 
 The `.wren` extension is auto-appended for `gh:` imports (required for full
-URLs). Modules are downloaded once and cached in `BIALET_REMOTE_MODULES` —
+URLs). Modules are downloaded once and cached in `BIALET_REMOTE_MODULES`:
 they never auto-update, so pin a tag for anything beyond a quick experiment.
 
 Local project imports (`import "_app/domain"` vs `import "/_app/domain"`)
@@ -235,7 +235,7 @@ Markdown.file("about.md")              // reads and renders a file from the app 
 ## JSON APIs
 
 ```wren
-// api/users.wren — handles /api/users
+// api/users.wren: handles /api/users
 
 if (Response.cors) return
 
@@ -277,8 +277,8 @@ Response.status(404)
 return Response.json({"error": "Not found"})
 ```
 
-This single-file pattern — one `.wren` file handling GET/POST/PUT/DELETE via
-`Request.method`, with the resource id from a query parameter — is the
+This single-file pattern (one `.wren` file handling GET/POST/PUT/DELETE via
+`Request.method`, with the resource id from a query parameter) is the
 idiomatic way to build a REST endpoint in Bialet. Reach for a
 `<folder>.wren` route file only when the id truly needs to live in the URL
 path.
@@ -304,9 +304,9 @@ todo-app/
 │   ├── migration.wren
 │   └── domain.wren
 ├── .gitignore
-├── index.wren        # / — list + add form
-├── toggle.wren        # POST /toggle — mark done/undone
-├── delete.wren         # POST /delete — remove a task
+├── index.wren        # /: list + add form
+├── toggle.wren        # POST /toggle: mark done/undone
+├── delete.wren         # POST /delete: remove a task
 └── css/
     └── style.css
 ```
@@ -456,7 +456,7 @@ A component returns `HtmlNode`; call `.toString` before asserting on the markup.
 file's database savepoint: seed rows and set configuration there, and keep its
 top-level `var` names unique. Each file starts from the migrated database plus
 what `_init.wren` seeds, and everything it writes is rolled back when the file
-ends — file order does not matter.
+ends: file order does not matter.
 
 ```wren
 // _tests/tasks.wren

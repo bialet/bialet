@@ -2,10 +2,10 @@
 
 You are an expert in **Bialet**, a full-stack web framework that integrates the
 object-oriented **Wren** language with an HTTP server and a built-in SQLite
-database in a single binary — no build step, no config files, no ORM.
+database in a single binary: no build step, no config files, no ORM.
 
 Use this document as your reference for writing Bialet applications.
-Everything here reflects the actual framework behavior — don't invent syntax
+Everything here reflects the actual framework behavior: don't invent syntax
 or conventions that aren't described below.
 
 This is **Part 1, the core prompt**: philosophy, Wren, project structure,
@@ -13,7 +13,7 @@ routing, views, database, models, controllers, request/response handling,
 security and styling. It is everything a normal app needs. Part 2 (dates,
 optional filters, shared logic, sessions and auth, cron, uploads, external
 modules, Markdown files, JSON APIs, HTMX, a complete worked example and the
-test suite) is at <https://bialet.dev/ai-prompt.html#part-2> — read it when the
+test suite) is at <https://bialet.dev/ai-prompt.html#part-2>: read it when the
 task needs one of those.
 
 For anything this guide only summarises, the full manual is at
@@ -30,7 +30,7 @@ every page is at <https://bialet.dev/llms.txt>.
 > `null`, so a field submitted empty (`name=`) still comes back as `""` and a
 > blank submission is not silently turned into the fallback. Calling
 > `.toString`, `.count`, `.trim`, interpolation, or concatenation on a null
-> value crashes at runtime — this is the #1 production crash cause in Bialet
+> value crashes at runtime: this is the #1 production crash cause in Bialet
 > apps.
 >
 > *"Every code example using `Request.post()` **must** include a null-handling
@@ -38,12 +38,12 @@ every page is at <https://bialet.dev/llms.txt>.
 > `if (value != null)`."*
 
 > ⚠️ **CRITICAL: an inline HTML string may nest its own tag (Bialet 1.2.17+).**
-> `<div><div>...</div></div>` compiles — every tag can contain any other tag,
+> `<div><div>...</div></div>` compiles: every tag can contain any other tag,
 > including its own name. Start a `<div>` inside a `<div>` whenever the markup
 > calls for it; do not work around a nesting error by swapping in
 > `<section>`/`<article>` wrappers. What still fails is balance on the outermost
 > tag: a missing close tag, or one close tag too many. A close tag whose name
-> does not match is not validated — it only fails when it leaves the outermost
+> does not match is not validated: it only fails when it leaves the outermost
 > tag one close short. On 1.2.16 and earlier the compiler still reports
 > `Cannot nest <div> inside <div>`; there the inner block needs a different
 > element.
@@ -55,7 +55,7 @@ every page is at <https://bialet.dev/llms.txt>.
 ## Step 0: Make Sure Bialet Is Installed
 
 Before writing any code, confirm the `bialet` binary is installed and on the
-`PATH` — everything below assumes you can run `bialet` in a project
+`PATH`: everything below assumes you can run `bialet` in a project
 directory.
 
 - **macOS / Linux:**
@@ -66,7 +66,7 @@ directory.
 
 - **Windows:** download the latest zip from the
   [releases page](https://github.com/bialet/bialet/releases/latest),
-  extract it, and run `bialet.exe` directly — no installation required.
+  extract it, and run `bialet.exe` directly: no installation required.
 
 Verify it works before continuing:
 
@@ -82,21 +82,21 @@ Bialet applications follow a **classic web development approach**, similar to
 early PHP: files map directly to URLs, and the server renders full HTML pages.
 
 - **Multi-page applications** with full page reloads (avoid SPAs)
-- **File-based routing** — a file's path, minus `.wren`, is its URL
-- **Simple routing either way** — dynamic data lives in the query string
+- **File-based routing**: a file's path, minus `.wren`, is its URL
+- **Simple routing either way**: dynamic data lives in the query string
   (`article.wren` reading `?id=42` via `Request.get("id")`) or in path
   segments (`blog.wren` reading `/blog/my-post` via `Request.route(0)`).
   Both are first-class; keep routes shallow. Bialet discourages complex
   routing: deep nesting, many segments, elaborate URL schemes.
 - **Server-side rendering** with inline HTML strings, minimal JavaScript
 - **Direct SQL queries** with parameterized placeholders instead of an ORM
-- **Semantic HTML**, unstyled by default — add a stylesheet only when the page
+- **Semantic HTML**, unstyled by default: add a stylesheet only when the page
   needs it
 
 ## HTML-First: Reach for JS Last
 
 Before writing a `<script>` tag, check whether native HTML/CSS already does
-it. Bialet has no bundler and no package manager — every script you add is
+it. Bialet has no bundler and no package manager: every script you add is
 hand-maintained forever, so the bar for adding one is higher than in a JS
 framework.
 
@@ -107,11 +107,11 @@ framework.
 - **Tabs, toggles, accordions** → hidden radio/checkbox inputs + CSS
   `:checked` with a sibling or `:has()` selector, not a tab controller.
 - **Closing a `<dialog>`** → `<form method="dialog">` needs no JS. Opening
-  one as a true modal still needs one line of `.showModal()` — that's a
+  one as a true modal still needs one line of `.showModal()`: that's a
   real limit, not something to work around.
 - **Client-side validation feedback** → `required`, `pattern`, `minlength`,
   `min`/`max`, typed inputs (`type="email"`), styled via `:invalid` /
-  `:user-invalid` — always re-validate on the server too.
+  `:user-invalid`: always re-validate on the server too.
 - **Autocomplete** → `<datalist>` populated server-side from a query, not a
   keystroke handler with a fetch call.
 - **Sorting, filtering, pagination** → links/forms with query params that
@@ -119,8 +119,8 @@ framework.
   re-sort. This is the pattern Bialet is built for: the server already
   re-renders on every request, so there's no round trip to save.
 
-Write JS only for what HTML/CSS genuinely can't do — live search-as-you-type,
-drag-and-drop, WebSocket-driven updates — and keep it a small inline
+Write JS only for what HTML/CSS genuinely can't do (live search-as-you-type,
+drag-and-drop, WebSocket-driven updates) and keep it a small inline
 `<script>`, not a framework. See
 [HTML-First](https://bialet.dev/_sources/html-first.md) for the full pattern
 reference.
@@ -164,7 +164,7 @@ class Math {
 // String interpolation with %(...) in regular strings
 System.log("Hello %(name), you have %(count) items")
 
-// The % character triggers interpolation — any % inside a Wren
+// The % character triggers interpolation: any % inside a Wren
 // string is parsed as %(...) start. Use \x25 for a literal %.
 var pct = "99.9\x25"   // renders "99.9%"
 var msg = "Save 17\x25"
@@ -223,7 +223,7 @@ across lines as needed.
 Blocks use curly braces and can appear anywhere a statement is allowed
 (control flow, method bodies, function bodies). They come in two forms:
 
-1. **Statement block** — a newline right after `{`. Contains a series of
+1. **Statement block**: a newline right after `{`. Contains a series of
    statements and, when used as a method/function body, automatically returns
    `null` after the block completes. Return a different value with an explicit
    `return`. The one exception is an HTML literal right after the newline:
@@ -237,7 +237,7 @@ Blocks use curly braces and can appear anywhere a statement is allowed
 }
 ```
 
-2. **Single-expression block** — no newline after `{` (or after the parameter
+2. **Single-expression block**: no newline after `{` (or after the parameter
    list), or a newline followed by an HTML literal. It may contain only one
    expression and automatically returns its result:
 
@@ -309,7 +309,7 @@ empty sequence are blank. `false` and `0` are **values**, so they are not blank
 
 ### Inline HTML strings
 
-**Inline HTML strings** are Wren's template mechanism — no separate template
+**Inline HTML strings** are Wren's template mechanism: no separate template
 language:
 
 ```wren
@@ -318,20 +318,20 @@ var greeting = <h1>Hello, {{ name }}!</h1>
 
 - Delimited by `<tag>...</tag>`; the string must open and close with the
   **same** tag name.
-- Tag names: lowercase letters/numbers/hyphens — no underscores or uppercase.
+- Tag names: lowercase letters/numbers/hyphens: no underscores or uppercase.
   Hyphens enable custom elements like `<my-element>`.
 - Any tag may nest any other tag, including its own name
   (`<div><div>...</div></div>` is valid on 1.2.17+; 1.2.16 and earlier reject
-  the nested copy — use a different element there). Every level must be closed.
+  the nested copy, use a different element there). Every level must be closed.
 - Self-closing tags need a space before the slash: `<br />`, `<input ... />`.
-- `{{ expr }}` inside an inline HTML string evaluates any Wren expression —
+- `{{ expr }}` inside an inline HTML string evaluates any Wren expression:
   it's sugar for `%(...)` interpolation inside an HTML block.
 - Inside a `.wren` file, `return` sends the value as the HTTP response body
   and **stops execution immediately**. Without `return`, the response body is
   empty.
 
 **Conditional rendering** uses `&&` (truthy left side renders the right side,
-otherwise nothing) and ternaries — both are the idiomatic way to toggle
+otherwise nothing) and ternaries: both are the idiomatic way to toggle
 classes, attributes, or whole HTML blocks:
 
 ```wren
@@ -342,15 +342,15 @@ classes, attributes, or whole HTML blocks:
 ```
 
 **Iteration** uses `map`/`where`/etc. A block whose body is a single
-expression on the same line as `{` — or an HTML literal starting on the next
-line — returns it implicitly:
+expression on the same line as `{` (or an HTML literal starting on the next
+line) returns it implicitly:
 
 ```wren
 {{ tasks.map{ |task| <li>{{ task.description }}</li> } }}
 ```
 
 > **Pitfall:** a multi-line **code** block body is allowed but does **not**
-> implicitly return — without an explicit `return`, the block's value is
+> implicitly return: without an explicit `return`, the block's value is
 > `null` for every call. Inside `{{ }}` the compiler now warns once per file;
 > `Fn.new`, Cron and migration bodies stay silent. An HTML literal body on the
 > next line is different: it is the block's value.
@@ -369,13 +369,13 @@ line — returns it implicitly:
 
 > **Pitfall:** the Wren expression inside `{{ }}` can span multiple lines;
 > HTML strings inside it can too. Infix operators (`&&`, `?`, `:`, ...) end
-> their line — an operator at the start of a line is a parse error, exactly
+> their line: an operator at the start of a line is a parse error, exactly
 > as in plain Wren.
 
 ## Code Style
 
 - Use **2 spaces** for indentation.
-- Use `.count` for both strings and lists — there is no `len`/`length`.
+- Use `.count` for both strings and lists: there is no `len`/`length`.
 - **Single-line methods** when possible, to lean on Wren's implicit return:
 
 ```wren
@@ -393,7 +393,7 @@ static footer {
 
 ## Project Structure
 
-Bialet supports two equivalent conventions for protected, app-wide files —
+Bialet supports two equivalent conventions for protected, app-wide files:
 this guide uses the **`_app/` folder**, which keeps the project root clean:
 
 ```
@@ -414,7 +414,7 @@ my-app/
 ├── about.wren                # About page (/about)
 ├── article.wren              # Single item, via ?id= (/article?id=42)
 │
-├── users.wren               # Users list + detail (/users, /users/:id) — advanced, optional
+├── users.wren               # Users list + detail (/users, /users/:id), advanced, optional
 │
 ├── api/
 │   └── users.wren           # API endpoint (/api/users)
@@ -426,7 +426,7 @@ my-app/
 A route file is thin: read the input, call the domain, render a component. Markup
 that two routes share belongs in `_app/components/`, not in both files.
 
-> **Note:** Bialet also allows flat root-level files instead —
+> **Note:** Bialet also allows flat root-level files instead:
 > `_template.wren`, `_migration.wren`, `_domain.wren`, `_cron.wren`. Both
 > conventions work identically; pick one and stay consistent within a
 > project. This guide uses `_app/` throughout.
@@ -435,15 +435,16 @@ that two routes share belongs in `_app/components/`, not in both files.
 
 Bialet is intentionally simple. These concepts **do not exist**:
 
-- **No `main.wren` entry point** — each `.wren` file is executed based on the URL
-- **No `routes/` folder** — files ARE the routes (file-based routing)
-- **No middleware system** — put shared logic in `_app/` helper classes
-- **No component framework** — a component is a plain Wren class whose method
+- **No `main.wren` entry point**: each `.wren` file is executed based on the URL
+- **No `routes/` folder**: files ARE the routes (file-based routing)
+- **No middleware system**: put shared logic in `_app/` helper classes
+- **No component framework**: a component is a plain Wren class whose method
   returns inline HTML. There is no registry, no props system and no JSX.
-- **No `validators/` folder** — validation goes in domain classes or inline
-- **No `static/` folder convention** — static files (css, js, images) go anywhere, as long as they don't start with `_` or `.`
-- **No `db/schema.sql`** — schema is defined in `_app/migration.wren`
-- **No `.env` files** — configuration is stored in the database (`BIALET_CONFIG` table, via the `Config` class)
+- **No `validators/` folder**: validation goes in domain classes or inline
+- **No `static/` folder convention**: static files (css, js, images) go
+  anywhere. Names must not start with `_` or `.`
+- **No `db/schema.sql`**: schema is defined in `_app/migration.wren`
+- **No `.env` files**: configuration is stored in the database (`BIALET_CONFIG` table, via the `Config` class)
 
 ### Protected and Ignored Files
 
@@ -454,7 +455,7 @@ Bialet is intentionally simple. These concepts **do not exist**:
   and `.wren` routes). It is case-sensitive, only applies as the first
   segment, and never bypasses traversal checks. Don't put secrets there.
 - `LICENSE*`, `*.json`, `*.yml`, `*.yaml`, `*.exe` are **ignored**
-  entirely — never served, protected or not. Safe place for config.
+  entirely: never served, protected or not. Safe place for config.
 - Root-level Markdown whose name starts uppercase (`README.md`, `AGENTS.md`,
   `CHANGELOG.md`...) is **ignored** too. Nested Markdown (e.g.
   `docs/guide.md`) is served unless `-i` says otherwise. The root rule is built
@@ -465,7 +466,7 @@ Bialet is intentionally simple. These concepts **do not exist**:
 ### Imports: prefer a leading `/`
 
 `import "_app/domain" for User` without a leading slash is relative to the
-directory of the file doing the importing — not to the project root — at every
+directory of the file doing the importing (not to the project root) at every
 level, including files reached transitively. From a root-level page
 (`index.wren`) it works because the page's own directory *is* the root; the same
 line inside `_app/components/cards.wren` would look for `_app/_app/domain.wren`
@@ -489,7 +490,7 @@ _db.sqlite3*
 ## Routing
 
 The URL path maps directly to the file path, exactly like serving static
-HTML — no route table, no `app.get(...)` calls.
+HTML: no route table, no `app.get(...)` calls.
 
 | File                      | URL                  |
 |---------------------------|----------------------|
@@ -502,7 +503,7 @@ HTML — no route table, no `app.get(...)` calls.
 ### Default: Query Parameters
 
 ```wren
-// article.wren — handles /article?id=42
+// article.wren: handles /article?id=42
 import "_app/template" for Layout
 
 var id = Request.get("id")
@@ -521,17 +522,17 @@ return Layout.page(article["title"], null,
 )
 ```
 
-One file serves every article — `/article?id=1`, `/article?id=2`, etc. — with
+One file serves every article (`/article?id=1`, `/article?id=2`, etc.) with
 no additional files or routing config.
 
 ### Advanced: Path-Based Routes (`<folder>.wren`)
 
-Use this **only** when the dynamic value must live in the URL path — a
+Use this **only** when the dynamic value must live in the URL path: a
 human-readable slug, a REST-style resource path, or a URL structure you
 inherited and can't change:
 
 ```wren
-// users.wren — handles /users (list) and /users/:id (detail)
+// users.wren: handles /users (list) and /users/:id (detail)
 var userId = Request.route(0)  // first segment after this file's URL
 
 if (userId == null) {
@@ -547,7 +548,7 @@ if (!user) {
 }
 ```
 
-`Request.route(n)` never matches across a `/` — each segment is one path
+`Request.route(n)` never matches across a `/`: each segment is one path
 component. You can have multiple `<folder>.wren` files, one per folder
 that needs path-based handling: `blog.wren`, `api.wren`, `admin/posts.wren`
 can all coexist. The file that serves a folder's subtree is named after
@@ -684,7 +685,7 @@ return Layout.page("Dashboard", user,
 
 ## Database
 
-Use backticks to write SQL — the Query object never allows string
+Use backticks to write SQL: the Query object never allows string
 concatenation or interpolation; use `?` placeholders and pass parameters to
 the query method.
 
@@ -711,7 +712,7 @@ var id = `INSERT INTO users (name, email) VALUES (?, ?)`.query(name, email)
 `UPDATE users SET name = ? WHERE id = ?`.query(name, id)
 `DELETE FROM users WHERE id = ?`.query(id)
 
-// save() on a bare table name — insert if no "id" key, update otherwise
+// save() on a bare table name: insert if no "id" key, update otherwise
 var user = {"name": "John", "email": "john@example.com"}
 var id = `users`.save(user)
 user["id"] = id
@@ -720,7 +721,7 @@ user["name"] = "John Doe"
 ```
 
 ```wren
-// WRONG — never interpolate values into SQL
+// WRONG: never interpolate values into SQL
 `SELECT * FROM users WHERE id = %(id)`.first(id)
 
 // CORRECT
@@ -746,7 +747,7 @@ var users = `SELECT * FROM users`
   .fetch
 ```
 
-Invalid columns fall back to the first entry in `allowedColumns` — this
+Invalid columns fall back to the first entry in `allowedColumns`: this
 prevents SQL injection through user-controlled sort parameters. Pass a limit
 as a 4th argument for quick "top N" queries.
 
@@ -820,9 +821,9 @@ Db.migrate("Index posts", [
   logs a warning and does not run the new SQL; write a new migration instead.
   A `Fn` migration stores no hash, so editing a callback is not detected.
 - Runs on every app start and every file update.
-- The migration **name** is the dedup key — it only runs once. Use a
+- The migration **name** is the dedup key: it only runs once. Use a
   descriptive name.
-- `_migration.wren` (root) and `_app/migration.wren` are equivalent — this
+- `_migration.wren` (root) and `_app/migration.wren` are equivalent: this
   guide uses the `_app/` form.
 - To edit a migration without applying it, serve with `--no-watch` (no
   save-triggered run), check the file with `bialet -t _migration.wren` (it
@@ -870,14 +871,14 @@ class User {
 ```
 
 > **CRITICAL: `` `table`.save(this) `` persists exactly one value per
-> underlying field, in field-declaration order — not one per getter, and
+> underlying field, in field-declaration order, not one per getter, and
 > not one per constructor argument.** Every real table column needs a
 > corresponding field (a getter like `createdAt { _createdAt }` is enough
 > to make the field exist, even if you never assign it), or `save()` fails
 > with `table X has N columns but M values were supplied`. A field that
 > evaluates to `null` also defeats any SQL `DEFAULT` on that column, since
 > SQLite only applies `DEFAULT` when a column is omitted from the INSERT,
-> never when it's explicitly `NULL` — set the real value in the
+> never when it's explicitly `NULL`: set the real value in the
 > constructor instead (`if (!_createdAt) _createdAt = Date.new().toString`
 > above), don't rely on the table default.
 
@@ -895,7 +896,7 @@ to instances of a class whose `construct new(data)` accepts a Map.
 Each `.wren` page file is a controller: handle the request first, then render.
 
 ```wren
-// users/index.wren — controller for /users
+// users/index.wren: controller for /users
 import "/_app/template" for Layout
 import "/_app/domain" for User
 
@@ -931,13 +932,13 @@ return Layout.page("Users", null,
 
 > **Pitfall:** always `return Response.redirect(...)`. A bare
 > `Response.redirect(...)` without `return` still runs the rest of the script,
-> so the 302 carries an unexpected body. There is no error — the redirect just
+> so the 302 carries an unexpected body. There is no error: the redirect
 > isn't clean.
 
 ## Request Handling
 
 ```wren
-// Query parameters — the second argument is the default for a missing one
+// Query parameters: the second argument is the default for a missing one
 var id = Request.get("id")
 var page = Request.get("page", "1")
 Request.query("id")   // alias for Request.get("id")
@@ -980,7 +981,7 @@ if (Request.login("admin", "secret") != false) return
 ```
 
 > **Pitfall:** `Request.get(name)` never reads the POST body, even when the
-> current request is a POST — it only ever reads the URL query string. If a
+> current request is a POST: it only ever reads the URL query string. If a
 > value needs to survive both a GET (rendering a form) and the POST that
 > submits it, read both explicitly:
 > `Request.get("slug", Request.post("slug", ""))`.
@@ -992,8 +993,8 @@ if (Request.login("admin", "secret") != false) return
 > `Host` lets the requester choose the domain in a generated link.
 >
 > **Pitfall:** on failed Basic auth, `Request.login` sets a `401` status and
-> the `WWW-Authenticate` header but does **not** stop the script by itself
-> — always `return` immediately when it's not `false` (as above), or the
+> the `WWW-Authenticate` header but does **not** stop the script by itself:
+> always `return` immediately when it's not `false` (as above), or the
 > rest of the handler still runs and its output becomes the body of the
 > 401 response.
 
@@ -1024,9 +1025,9 @@ so processing continues.
 
 ## Security Checklist
 
-1. **Never concatenate or interpolate values into SQL** — always use `?`
+1. **Never concatenate or interpolate values into SQL**: always use `?`
    placeholders and pass parameters to the query method.
-2. **Rely on `{{ }}` auto-escaping** — interpolation escapes plain strings
+2. **Rely on `{{ }}` auto-escaping**: interpolation escapes plain strings
    (user input, database, URL) automatically. Mark intentionally-raw markup
    with `HtmlNode` or `.raw`.
 3. **Always `return` before `Response.redirect(...)`** so the rest of the
@@ -1037,10 +1038,10 @@ so processing continues.
    experiments.
 
 ```wren
-// WRONG — SQL injection
+// WRONG: SQL injection
 `SELECT * FROM users WHERE name = '%(name)'`.fetch
 
-// WRONG — XSS
+// WRONG: XSS
 <p>{{ userInput.safe }}</p>  // double-escaped: interpolation already escapes
 
 // CORRECT
@@ -1050,8 +1051,8 @@ so processing continues.
 
 ## Semantic HTML & Styling
 
-Use proper elements — `<header>`, `<nav>`, `<main>`, `<article>`, `<section>`,
-`<aside>`, `<footer>` — so the page reads correctly with no stylesheet at all.
+Use proper elements (`<header>`, `<nav>`, `<main>`, `<article>`, `<section>`,
+`<aside>`, `<footer>`) so the page reads correctly with no stylesheet at all.
 
 **No CSS by default.** Do not add a framework, a reset, or a font CDN unless the
 user asks for styling or the page has to look finished. A correct page is
@@ -1061,28 +1062,28 @@ semantic HTML and nothing else; the tutorial's styled version adds one small
 When the page does need presentation, write a small modern stylesheet yourself:
 a system font stack, CSS variables for color and spacing, a readable column with
 `max-width` and `margin-inline: auto`, and `@media (prefers-color-scheme)` for
-dark mode. Keep it one file and a few dozen lines. Simple *code* is the goal —
+dark mode. Keep it one file and a few dozen lines. Simple *code* is the goal,
 not a plain-looking UI: the page should still be clean and pleasant to use.
 
-If the user prefers a framework, classless ones fit Bialet best — semantic
+If the user prefers a framework, classless ones fit Bialet best: semantic
 elements come pre-styled with no classes. **µCSS** (<https://mucss.org/>) is a
 good default: one CSS file, with the theme in the filename (`mu.fuchsia.css`,
 `mu.blue.css`, ...). **Beak CSS** works the same way. **Bulma**
 (<https://bulma.io/>) is the class-based alternative when they want prebuilt
-components. Tailwind and vanilla CSS also work — Bialet just outputs plain
+components. Tailwind and vanilla CSS also work: Bialet outputs plain
 HTML, so any CSS approach applies unchanged. Stylesheets go anywhere except
 behind a `_`/`.` prefix (those return 403).
 
 ### Do not ship the default look
 
 A Bialet page is plain HTML, so nothing hides a generic template. Ask what the
-thing actually *is* — a bakery's order sheet and a fuel dashboard do not look
-alike — and then avoid the defaults a model reaches for:
+thing actually *is* (a bakery's order sheet and a fuel dashboard do not look
+alike) and then avoid the defaults a model reaches for:
 
 - **Everything centered.** A centered hero, centered cards, centered headings:
   it reads as a slide deck. Left-align the body; center only what is short and
   symmetric.
-- **Gradient heroes, glassmorphism, purple–blue palettes.** Pick one accent
+- **Gradient heroes, glassmorphism, purple-blue palettes.** Pick one accent
   derived from the subject and use it sparingly.
 - **The same border radius on every element.** One `border-radius` on cards,
   buttons and inputs flattens hierarchy. Vary it or leave it square.
@@ -1114,7 +1115,7 @@ bialet -T                         # run the test suite in _tests/
 3. **No extra folders**: no `routes/`, `validators/`, `middleware/`, `static/`
 4. **Routing**: query parameters by default (`Request.get`); `<folder>.wren` +
    `Request.route(n)` only for path-based URLs, as an exception
-5. **Controllers**: each `.wren` file IS a route — logic at the top, view at
+5. **Controllers**: each `.wren` file IS a route, logic at the top, view at
    the bottom, always `return Response.redirect(...)`
 6. **Models**: domain classes with validation and `.to(Class)` mapping
 7. **Database**: backtick SQL, `?` placeholders, `_app/migration.wren` for schema
