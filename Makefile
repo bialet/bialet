@@ -234,6 +234,13 @@ MINGW_CHECK_ARGS ?=
 check-mingw:
 	./tools/check_mingw_syntax.sh $(MINGW_CHECK_ARGS)
 
+# Optional fast musl gate: compiles the tree inside the pinned Alpine image,
+# the same base the Docker image and the -musl archive use. Needs Docker and
+# skips cleanly without it. CI sets MUSL_CHECK_ARGS=--require.
+MUSL_CHECK_ARGS ?=
+check-musl:
+	./tools/check_musl_build.sh $(MUSL_CHECK_ARGS)
+
 check: $(BUILD_DIR)/$(TARGET_EXEC)
 	@$(MAKE) --no-print-directory check-wren-inc
 	$(TEST_DIR)/run.sh

@@ -106,7 +106,24 @@ platform that cannot be checked locally is a release blocker, not a caveat.
 and Docker all failed on `-Wformat-truncation`; the tag is public and has no
 release.
 
-- **macOS arm64 (host):** `make clean && make && make check && make check-mingw`.
+- **macOS arm64 (host):**
+  `make clean && make && make check && make check-mingw && make check-musl`.
+- **Linux arm64 (required):** the release ships an `aarch64` archive and its GCC
+  diagnoses warnings the x86_64 one does not. On an Apple Silicon machine the
+  container is native:
+  ```bash
+  docker run --rm --platform linux/arm64 \
+    -e DEBIAN_FRONTEND=noninteractive -e TZ=UTC \
+    -v "$PWD:/src:ro" ubuntu:22.04 bash -c '
+    apt-get update -qq && apt-get install -y -qq build-essential libsqlite3-dev \
+      libcurl4-openssl-dev libssl-dev python3 curl sqlite3 tzdata >/dev/null
+    mkdir /w && cp -a /src/. /w && cd /w && make clean && make -j4 && \
+      ./tests/run.sh ./build/bialet 127.0.0.1 7712'
+  ```
+  `tzdata` is not optional: without it three timezone tests fail on a missing
+  `Pacific/Kiritimati`, which is a container gap and not an arm64 bug.
+  `DEBIAN_FRONTEND=noninteractive` is not optional either: the tzdata package
+  otherwise blocks on its zone prompt and the run hangs with no output.
 - **Linux x86_64 (required, same compiler family as the release):**
   - Start Docker if it is not running (`open -a Docker`, then wait for
     `docker info`). "Docker is down" blocks the release; do not tag without it.
@@ -192,6 +209,34 @@ A skip is usable on a laptop and useless in CI, so the workflow runs
 (generated headers only) targets into `/usr/x86_64-w64-mingw32` for that job;
 it is headers-only on purpose, while `release.yml` still builds the libraries
 for the actual binary.
+
+## The other two artifacts `make check` never builds
+
+`make` and the suite run against glibc on x86_64. The release also ships the
+Docker image and the `-musl` archive (Alpine, musl) and the arm64 archive, and
+both have gone red at tag time while every local check was green: 1.4.0 was
+tagged with `-Wformat-truncation` errors that only musl's headers and
+aarch64's GCC emitted. GCC's warning set is not the same across libc and
+architecture, and the tag is public the moment it is pushed.
+
+```bash
+# musl: compiles the tree in alpine:3.25, the image the Dockerfile and the
+# -musl release build against. Needs Docker; skips cleanly without it.
+make check-musl
+
+# arm64, on an Apple Silicon machine this is native, not emulated
+docker run --rm --platform linux/arm64 \
+  -e DEBIAN_FRONTEND=noninteractive -e TZ=UTC \
+  -v "$PWD:/src:ro" ubuntu:22.04 bash -c '
+  apt-get update -qq && apt-get install -y -qq build-essential libsqlite3-dev \
+    libcurl4-openssl-dev libssl-dev python3 curl sqlite3 tzdata >/dev/null
+  mkdir /w && cp -a /src/. /w && cd /w && make clean && make -j4 && \
+    ./tests/run.sh ./build/bialet 127.0.0.1 7712'
+```
+
+CI runs both on every pull request (the `Linux musl (Alpine)` and
+`Test (gcc, ubuntu-22.04-arm)` jobs), with `--require` for musl so a runner
+without Docker fails instead of skipping green.
 
 Run the suite under Wine by registering a binfmt handler so PE executables run
 directly (needs root), then remove it when done:

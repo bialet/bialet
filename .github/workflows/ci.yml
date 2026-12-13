@@ -109,3 +109,46 @@ jobs:
 
       - name: Compile every source for _WIN32
         run: make check-mingw MINGW_CHECK_ARGS=--require
+
+  # The suite above runs on glibc/x86_64. The release ships three artifacts
+  # that path never builds: the Docker image and the -musl archive (Alpine,
+  # musl), and the arm64 archive. Each one has failed at tag time while every
+  # check on this page was green: 1.4.0 was tagged with -Wformat-truncation
+  # errors that only musl's headers and aarch64's GCC emitted, and the tag is
+  # public the moment it is pushed. These two jobs are the same class of gate as
+  # the Windows one above: compile what ships, at pull-request time.
+  musl:
+    name: Linux musl (Alpine)
+    needs: lockfile
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      # Docker is preinstalled on the runner. The script pulls the pinned
+      # alpine:3.25 image (the one the release and the Dockerfile build
+      # against) and compiles the tree inside it with -Werror, which is what
+      # the Docker image job does after the tag.
+      - name: Build against musl
+        run: ./tools/check_musl_build.sh --require
+
+  test-arm64:
+    name: Test (gcc, ubuntu-22.04-arm)
+    needs: lockfile
+    runs-on: ubuntu-22.04-arm
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      # tzdata is part of the runner image; the suite asserts Pacific/Kiritimati
+      # applies, which needs a real zone database.
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libsqlite3-dev \
+            libcurl4-openssl-dev libssl-dev pkg-config python3 curl sqlite3
+
+      - name: Build and test
+        run: make clean && make -j"$(nproc)" && make check
