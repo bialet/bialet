@@ -80,7 +80,7 @@
 #define CRON_FILE "/_cron" BIALET_EXTENSION
 #define CRON_FILE_ALT "/_app/cron" BIALET_EXTENSION
 #define DB_FILE "_db.sqlite3"
-#define IGNORED_FILES "README*,AGENTS*,LICENSE*,*.json,*.yml,*.yaml,*.exe"
+#define IGNORED_FILES "LICENSE*,*.json,*.yml,*.yaml,*.exe"
 #define WAIT_FOR_RELOAD 3
 #define SERVER_POLL_DELAY 200
 

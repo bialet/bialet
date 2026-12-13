@@ -266,7 +266,7 @@ Every option has a short and a long form; values accept `--option value` or
 | `-l`, `--log`                           | Write logs to a file (disables colored output) |
 | `-d`, `--db`                            | SQLite database file (default `_db.sqlite3`)   |
 | `-w`, `--wal`                           | Enable SQLite WAL mode                         |
-| `-i`, `--ignore`                        | Glob of files to ignore                        |
+| `-i`, `--ignore`                        | Glob of files to ignore (default `LICENSE*,*.json,*.yml,*.yaml,*.exe`) |
 | `-m`, `--mem-soft` / `-M`, `--mem-hard` | Memory soft / hard limit in MB                 |
 | `-c`, `--cpu-soft` / `-C`, `--cpu-hard` | CPU time soft / hard limit in seconds          |
 | `-r`, `--run`                           | Run an inline Wren snippet and exit            |

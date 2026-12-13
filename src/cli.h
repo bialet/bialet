@@ -82,8 +82,9 @@ void cli_print_version(void);
   "  -w, --wal             Enable SQLite Write-Ahead logging mode\n"                \
   "  -i, --ignore LIST     Ignored files: comma-separated list of glob "            \
   "expressions\n"                                                                   \
-  "                        (default: README*,AGENTS*,LICENSE*,*.json,*.yml,"        \
-  "*.yaml,*.exe)\n"                                                                 \
+  "                        (default: LICENSE*,*.json,*.yml,*.yaml,*.exe); "         \
+  "root-level\n"                                                                    \
+  "                        *.md with an uppercase initial is always ignored\n"      \
   "  -m, --mem-soft MB     Memory soft limit                      (default: "       \
   "128)\n"                                                                          \
   "  -M, --mem-hard MB     Memory hard limit                      (default: "       \
