@@ -225,12 +225,14 @@ check-examples: $(BUILD_DIR)/$(TARGET_EXEC)
 	./$(BUILD_DIR)/$(TARGET_EXEC) -T $(DOCS_DIRS)/examples
 	./tools/check_docs_apps.sh $(BUILD_DIR)/$(TARGET_EXEC)
 
-# Optional fast Windows gate: compiles every source for _WIN32 with MinGW
-# (-fsyntax-only). Needs mingw-w64 and the target headers; skips cleanly when
-# they are not installed. The release build still crosscompiles and runs the
-# suite under Wine -- see AGENTS.md.
+# Optional fast Windows gate: compiles every source for _WIN32 with MinGW. Needs
+# mingw-w64 and the target headers; skips cleanly when they are not installed.
+# The release build still crosscompiles and runs the suite under Wine -- see
+# AGENTS.md. CI sets MINGW_CHECK_ARGS=--require so a missing toolchain fails the
+# job instead of reporting a green run that compiled nothing.
+MINGW_CHECK_ARGS ?=
 check-mingw:
-	./tools/check_mingw_syntax.sh
+	./tools/check_mingw_syntax.sh $(MINGW_CHECK_ARGS)
 
 check: $(BUILD_DIR)/$(TARGET_EXEC)
 	@$(MAKE) --no-print-directory check-wren-inc
