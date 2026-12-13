@@ -6,7 +6,9 @@ guide covers how to set up, build, test, and submit changes.
 
 ## Code of Conduct
 
-Be respectful. Keep discussions constructive. Assume good intent.
+Be respectful. Keep discussions constructive. Assume good intent. The full
+expectations, including what is not acceptable and how a report is handled, are
+in [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
 ## Getting Started
 
@@ -15,8 +17,9 @@ Be respectful. Keep discussions constructive. Assume good intent.
 - A C17-compatible compiler (`gcc` or `clang`) and `make`
 - `git`
 - Development headers for SQLite, libcurl, and OpenSSL (see below)
-- `python3` — only needed to regenerate the embedded Wren sources
-  (`make wren_files`)
+- `python3`: `make check` uses it for the embedded-source check
+  (`check-wren-inc`) and for the docs style gate. It is also what regenerates
+  the embedded Wren sources (`make wren_files`)
 
 **Linux:**
 
@@ -85,7 +88,7 @@ sudo emerge --ask dev-db/sqlite net-misc/curl dev-libs/openssl
 brew install sqlite3 curl openssl pkg-config
 ```
 
-**Windows** — Bialet is cross-compiled from Linux with MinGW (see
+**Windows**: Bialet is cross-compiled from Linux with MinGW (see
 [Cross-compiling](#cross-compiling) below). The resulting binary needs these
 DLLs alongside it at runtime:
 
@@ -117,20 +120,26 @@ measured effect.
 
 #### Make targets
 
-| Target              | Description                                                                             |
-| ------------------- | ----------------------------------------------------------------------------------------------- |
-| `make` / `make all` | Build the binary to `./build/bialet`                                                    |
-| `make install`      | Copy the binary to `~/.local/bin`                                                       |
-| `make uninstall`    | Remove the installed binary                                                             |
-| `make check`        | Build and run the test suite                                                            |
-| `make installcheck` | Install, then run the tests against the installed binary                                |
-| `make static`       | Linux only — produce a statically linked, self-contained binary                         |
-| `make MIMALLOC=1`   | Link mimalloc as the allocator (needs the mimalloc library)                            |
-| `make wren_files`   | Regenerate `src/*.wren.inc` from `src/*.wren` (run after editing embedded Wren sources) |
-| `make check-wren-inc` | Verify every committed `.inc` matches a fresh regeneration                     |
-| `make html`         | Build the documentation with Sphinx                                                     |
-| `make check-release-links` | Check the built site's release download links resolve (needs network)            |
-| `make clean`        | Remove `build/` and test databases                                                      |
+| Target                     | Description                                                          |
+| -------------------------- | -------------------------------------------------------------------- |
+| `make` / `make all`        | Build the binary to `./build/bialet`                                 |
+| `make install`             | Copy the binary to `~/.local/bin`                                    |
+| `make uninstall`           | Remove the installed binary                                          |
+| `make check`               | Build, run the tests, the docs examples, and the docs style gate     |
+| `make installcheck`        | Install, then run the tests against the installed binary             |
+| `make static`              | Linux only: statically linked, self-contained binary                 |
+| `make static-musl`         | musl target: SQLite, curl, and OpenSSL linked in                     |
+| `make MIMALLOC=1`          | Link mimalloc as the allocator (needs the mimalloc library)          |
+| `make wren_files`          | Regenerate `src/*.wren.inc` from `src/*.wren`                        |
+| `make check-wren-inc`      | Verify every committed `.inc` matches a fresh regeneration           |
+| `make check-examples`      | Run the documentation example apps against the binary                |
+| `make check-mingw`         | MinGW syntax gate for Windows (skips without the toolchain)          |
+| `make check-docs-style`    | Enforce `docs/STYLE.md`: dashes, filler, 20-word sentences           |
+| `make coverage`            | Per-file line coverage of the C sources (see `tools/coverage.sh`)    |
+| `make install-hooks`       | Point `core.hooksPath` at `.githooks`                                |
+| `make html`                | Build the documentation with Sphinx                                  |
+| `make check-release-links` | Check the built site's release links resolve (needs network)         |
+| `make clean`               | Remove `build/` and test databases                                   |
 
 ### Cross-compiling
 
@@ -170,7 +179,7 @@ make check
 
 By default, both suites print a colored line per test (✓ passed, ✗ failed,
 ○ skipped) plus a summary. Pass `-q` for quiet/CI-friendly output instead: no
-colors, no per-test lines — just one summary line and a `### FAIL` block per
+colors, no per-test lines, just one summary line and a `### FAIL` block per
 failure:
 
 ```bash
@@ -189,9 +198,9 @@ Expected code to be 401 but was 500
 ### Testing Against a Remote Server
 
 `tests/run.sh` can run the integration suite against a bialet instance
-running elsewhere — useful for validating a cross-compiled binary (e.g. the
-Windows `.exe`) without running it locally. Pass `-` as the executable to
-skip spawning a local process:
+running elsewhere. That is useful for validating a cross-compiled binary, such
+as the Windows `.exe`, without running it locally. Pass `-` as the executable
+to skip spawning a local process:
 
 ```bash
 ./tests/run.sh - <remote-host> <port> <echo-port>
@@ -205,22 +214,22 @@ To set this up:
    port.
 3. From your dev machine, run the command above pointing at that host.
 
-Two things are auto-skipped in this mode: syntax validation (`-t`) and
-dev-mode tests (both need local binary access), and the symlink/FS-sharing
-regression test (skipped unless the remote server can see the same
-filesystem as the test runner).
+Three things are skipped in this mode. Syntax validation (`-t`) and dev-mode
+tests both need local binary access. The symlink and filesystem-sharing
+regression test runs only when the remote server sees the same filesystem as the
+test runner.
 
 ### Run in Development Mode
 
-```bash
-make dev PATH_RUN=/path/to/dev-app
-```
-
-Or run the freshly built binary directly against an app directory:
+Run the freshly built binary against an app directory. The `dev` argument turns
+on live reload, the in-browser error page, and auto-open:
 
 ```bash
-./build/bialet /path/to/dev-app
+./build/bialet dev /path/to/dev-app
 ```
+
+Without `dev` the same server runs with reload and error display off. There is
+no `make dev` target; the binary is the entry point.
 
 If you changed any embedded `.wren` source under `src/`, regenerate the C
 string includes before rebuilding:
@@ -233,7 +242,7 @@ make wren_files && make
 
 Core dumps are disabled at startup. Bialet holds the `--secret-key-file`
 deployment key in memory for the whole life of the process, so a dump written
-after a `SIGSEGV`, `SIGABRT`, or `SIGQUIT` contains that key in cleartext — and
+after a `SIGSEGV`, `SIGABRT`, or `SIGQUIT` contains that key in cleartext, and
 the default `core_pattern` puts the file in the working directory, where the
 static handler serves any name that does not start with `_` or `.`. `main()`
 sets `RLIMIT_CORE` to 0 before the fork loop, so the supervisor and every HTTP
@@ -252,8 +261,8 @@ silently stays dump-free.
 
 Rebuild without the flag before running `make check` or committing. If the
 environment forbids `setrlimit` (some sandboxes), startup prints a
-`setrlimit(RLIMIT_CORE)` warning and continues; the limit is simply not
-applied there.
+`setrlimit(RLIMIT_CORE)` warning and continues. The limit is not applied
+there.
 
 On Windows the macro has no effect: `RLIMIT_CORE` does not exist, and dumps
 are controlled by Windows Error Reporting.
@@ -261,15 +270,19 @@ are controlled by Windows Error Reporting.
 ## Project Structure
 
 ```
-src/       — C runtime, Wren VM, HTTP server, SQLite bindings
-docs/      — User-facing documentation (Sphinx + MyST)
-tests/     — Integration tests (shell runner + .wren test files)
-tools/     — Build helpers (wren_to_c_string.c, cross-compile)
+src/       : C runtime, Wren VM, HTTP server, SQLite bindings
+docs/      : User-facing documentation (Sphinx + MyST)
+tests/     : Integration tests (shell runner + .wren test files)
+tools/     : Build helpers (wren_to_c_string.c, cross-compile)
 ```
 
 Key C entrypoints:
-- `src/main.c` — Process lifecycle, reload, cron, migrations
-- `src/server.c` — HTTP dispatch, path resolution
+- `src/main.c`: process lifecycle, reload, cron, migrations
+- `src/server.c`: HTTP dispatch, path resolution
+
+[docs/internals.md](docs/internals.md) explains how the pieces fit: the
+supervisor and worker processes, the Wren VM lifecycle, the request path, and
+the invariants a change must not break.
 
 ## Development Workflow
 
@@ -305,7 +318,7 @@ global variables, and static globals. It does not apply to:
 
 **Function names:**
 
-- snake_case (lowercase with underscores) — CamelCase is prohibited
+- snake_case (lowercase with underscores); CamelCase is prohibited
 - Verb-first ordering (action then object): `install_cron()`,
   `trigger_reload_files()`, `start_server()`, `create_bialet_query()`
 - Module-prefix names are fine and stay put: `livereload_init()`,
@@ -314,7 +327,7 @@ global variables, and static globals. It does not apply to:
 **Variables:**
 
 - Global and static-global variables are snake_case
-- Struct/typedef names keep their existing style (e.g. `BialetConfig`) — do not
+- Struct/typedef names keep their existing style (e.g. `BialetConfig`); do not
   rename them
 - Local variables keep their current names unless clearly poorly named
 
@@ -352,50 +365,82 @@ See `AGENTS.md` for a full list of C security rules.
 
 ### Documentation
 
-- Documentation uses Sphinx with MyST (Markdown) parser
-- `docs/requirements.txt` lists Python dependencies
-- To build docs locally:
+- Sphinx with the MyST (Markdown) parser
+- `docs/requirements.txt` holds the direct pins. `docs/requirements.lock` is the
+  hash-pinned lockfile that CI installs, so build with that file
+- Prose rules are in [docs/STYLE.md](docs/STYLE.md), and
+  `make check-docs-style` enforces the mechanical ones
 
 ```bash
-cd docs && pip install -r requirements.txt
-# Install Pygments Wren lexer
-cp lexer.py $(pip3 show pygments | grep Location | awk '{print $2}')/pygments/lexers/wren.py
-# Build
-sphinx-build -M html . ../build/
+python3 -m pip install --require-hashes -r docs/requirements.lock
+# Pygments ships no Wren lexer; install the one in the repo
+cp docs/lexer.py "$(python3 -c 'import os, pygments; print(os.path.dirname(pygments.__file__))')/lexers/wren.py"
+make html
 ```
 
 ## CI/CD
 
 Five GitHub Actions workflows:
-- **ci.yml** (CI) — on every pull request and every push to `main`: builds with
+- **ci.yml** (CI): on every pull request and every push to `main`: builds with
   gcc 11, gcc 13, and clang, then runs `make check`. The job names are the
   required status checks on `main`, so renaming a job also means updating the
   branch protection rule
-- **release.yml** — on version tags (`v*`): a guard job first refuses a tag that
+- **release.yml**: on version tags (`v*`): a guard job first refuses a tag that
   is not on `main` or whose version does not match `BIALET_VERSION`; then it
   builds platform binaries (Linux x86_64, Linux x86_64 static musl, Linux
   ARM64, macOS ARM64, Windows),
   creates the GitHub Release with the archives and `SHA256SUMS`, bumps the
   Homebrew formula, publishes the Debian source package to the PPA, and finally
-  redeploys the documentation — so the site's download links only go live once
+  redeploys the documentation, so the site's download links go live only once
   the assets exist. The image and release jobs use the `release` environment;
   add required reviewers there to hold a publish
-- **sphinx.yml** (Documentation) — builds `docs/` and deploys it to
+- **sphinx.yml** (Documentation): builds `docs/` and deploys it to
   `bialet.dev`. It is deliberately not triggered by a push: the site embeds
   download links for one tag, so it is called by `release.yml` after the
   release, and run by hand after a docs change (Actions → Documentation → Run
   workflow; tick `verify_links` to fail on a download link that does not
   resolve)
-- **ppa.yml** (PPA) — builds and signs the Debian source package; called by
+- **ppa.yml** (PPA): builds and signs the Debian source package; called by
   `release.yml`, and run by hand to (re)publish a specific tag
-- **lockfile.yml** (Lockfile) — verifies `.github/workflows/actions.lock`
+- **lockfile.yml** (Lockfile): verifies `.github/workflows/actions.lock`
   against the workflows and upstream. Run `gh actions-lock` and commit the
   lockfile after adding or changing an action
+
+### Before a Release
+
+A tag is public the moment it is pushed, so every shipped platform is built and
+tested before the tag, not after:
+
+- macOS arm64, on the host: `make clean && make && make check && make check-mingw`
+- Linux x86_64, in `ubuntu:24.04` with the release flags:
+
+  ```bash
+  docker run --rm -v "$PWD:/src:ro" ubuntu:24.04 bash -c '
+    apt-get update -qq && apt-get install -y -qq build-essential libsqlite3-dev \
+      libcurl4-openssl-dev libssl-dev python3 curl sqlite3 >/dev/null
+    mkdir /w && cp -a /src/. /w && cd /w && make clean && make -j4 &&
+    ./tests/run.sh ./build/bialet && ./build/bialet -T tests'
+  ```
+
+  `make clean` inside the copy matters. The copy brings the host's `build/`
+  directory, and macOS objects do not link on Linux.
+- Windows x86_64: `make check-mingw` for the syntax gate. The Wine suite needs
+  an x86_64 Linux host; on Apple Silicon a container runs `aarch64` and cannot
+  load the PE.
+
+A platform that cannot be checked locally blocks the release. clang on macOS
+does not diagnose GCC-only warnings such as `-Wformat-truncation`, and the
+release sets `-Werror`. A macOS-only gate has already shipped a tag that no
+platform could build.
+
+Do not mix build directories either. The Windows cross-compile leaves PE
+objects in `build/`, and a later host build fails on them. Run `make clean`
+after a cross build.
 
 ## Submitting Changes
 
 1. Ensure your branch is based on `main`
-2. Keep PRs small and focused — one change per PR
+2. Keep PRs small and focused: one change per PR
 3. Write a clear description of what changed and why
 4. Link any related issues
 5. CI must pass before merge

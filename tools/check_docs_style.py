@@ -158,9 +158,10 @@ def check_file(path, max_sentence):
 
 def collect_files():
     files = []
-    readme = ROOT / "README.md"
-    if readme.exists():
-        files.append(readme)
+    for name in ("README.md", "CONTRIBUTING.md"):
+        path = ROOT / name
+        if path.exists():
+            files.append(path)
     for path in sorted(DOCS_DIR.rglob("*")):
         if path.suffix not in {".md", ".rst"}:
             continue
