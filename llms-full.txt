@@ -726,7 +726,8 @@ Run the published [`bialet/bialet`](https://hub.docker.com/r/bialet/bialet)
 image directly with [Docker](https://docs.docker.com/):
 
 ```bash
-docker run -t -p 7001:7001 -v "$PWD":/var/www bialet/bialet
+docker run -t -p 127.0.0.1:7001:7001 --user "$(id -u):$(id -g)" \
+  -v "$PWD":/var/www bialet/bialet
 ```
 
 The `-t` flag allocates a pseudo-TTY so the server's logs are colored. Drop it
@@ -739,7 +740,8 @@ The image serves the current directory, which is mounted at `/var/www`.
 To serve a different directory, mount it at `/var/www`:
 
 ```bash
-docker run -t -p 7001:7001 -v /path/to/app:/var/www bialet/bialet
+docker run -t -p 127.0.0.1:7001:7001 --user "$(id -u):$(id -g)" \
+  -v /path/to/app:/var/www bialet/bialet
 ```
 
 ### Changing the Default Port
@@ -748,7 +750,8 @@ The application listens on port `7001` inside the container. To expose a
 different host port, use `-p`:
 
 ```bash
-docker run -t -p 8080:7001 -v "$PWD":/var/www bialet/bialet
+docker run -t -p 127.0.0.1:8080:7001 --user "$(id -u):$(id -g)" \
+  -v "$PWD":/var/www bialet/bialet
 ```
 
 ## Debian and Ubuntu
@@ -866,9 +869,15 @@ Each release publishes a `SHA256SUMS` file next to the archives. To check a
 download by hand:
 
 ```bash
+archive=bialet-{{release_tag}}-linux-x86_64.tar.gz
 curl -fsSLO https://github.com/bialet/bialet/releases/download/{{release_tag}}/SHA256SUMS
-sha256sum --check --ignore-missing SHA256SUMS   # shasum -a 256 -c on macOS
+grep -E "[[:space:]]$archive$" SHA256SUMS > "$archive.sha256"
+[ -s "$archive.sha256" ] || { echo "no checksum for $archive" >&2; exit 1; }
+sha256sum -c "$archive.sha256"   # shasum -a 256 -c on macOS
 ```
+
+Do not use `--ignore-missing`: an archive that is absent from `SHA256SUMS`
+would then pass the check.
 
 The install script does this automatically: it refuses an archive whose checksum
 does not match and also refuses a release that publishes no `SHA256SUMS` at all.
@@ -6023,10 +6032,12 @@ value.
 
 **`-i`/`--ignore` is a serving policy, not a Wren read boundary.** The ignore
 list only decides which files the HTTP server will serve. It does **not**
-restrict `Markdown.file()`, `Markdown.list()` or `Markdown.meta()`: a
+restrict `Markdown.file()`, `Markdown.list()` or `Markdown.meta()`: a root-level
 `README.md` or `AGENTS.md` is ignored over HTTP but still readable and listable
-from Wren. Do not put secrets in a public-named Markdown file. Name it with a
-leading `_` or `.`, or pass only values from an allow-list to the Markdown API.
+from Wren. (Root-level Markdown is hidden by a built-in rule — uppercase
+initial, `.md` suffix — that `-i` does not touch; nested Markdown is served.)
+Do not put secrets in a public-named Markdown file. Name it with a leading `_`
+or `.`, or pass only values from an allow-list to the Markdown API.
 
 **Front matter is skipped by `Markdown.file()`, not parsed into the output.** A
 leading `---` block is dropped from the rendered HTML. Use `Markdown.meta()` to
@@ -6332,8 +6343,12 @@ folders.
 ### Ignored files
 
 Some files are ignored entirely and are never served, protected or not:
-`README*`, `AGENTS*`, `LICENSE*`, `*.json`, `*.yml`, `*.yaml`. Keep
-documentation, AI agent instructions, and config files in your project
+`LICENSE*`, `*.json`, `*.yml`, `*.yaml`, `*.exe`. A root-level Markdown file
+whose name starts with an uppercase letter (`README.md`, `AGENTS.md`,
+`CHANGELOG.md`...) is also ignored, but only at the root: Markdown inside a
+subdirectory is served like any other file. That rule is built in and cannot be
+disabled with `-i`, so replacing the list never exposes your project notes.
+Keep documentation, AI agent instructions, and config files in your project
 without worrying about them leaking through routing.
 
 (the-well-known-exception)=
@@ -7045,6 +7060,11 @@ if (Request.isPost) {
 > described above — a module can now change between requests without a
 > deploy. Only wire this up for modules you own or fully trust, and never
 > for third-party libraries pinned to `main` for convenience.
+
+> ⚠️ Pitfall: a module imported over `http://` is fetched and compiled
+> without TLS. Anyone on the network path can replace it with code that runs
+> with your app's database, file and network authority. Use `https://`, or
+> `gh:` (which is HTTPS), for every module you did not write on the same host.
 
 ## GitHub URL Format
 
@@ -8475,7 +8495,7 @@ bialet --port=8080 /path/to/app
 | `-d`, `--db`            | SQLite database file location                                               | `_db.sqlite3`                                |
 | `-n`, `--no-db`         | Use a throwaway database in the system temp directory, removed on exit: no `_db.sqlite3` in the app tree | Disabled |
 | `-w`, `--wal`           | Enable SQLite [Write-Ahead logging mode](https://www.sqlite.org/wal.html)   | Disabled                                     |
-| `-i`, `--ignore`        | Ignored files: comma-separated globs; replaces the default list             | `README*,AGENTS*,LICENSE*,*.json,*.yml,*.yaml,*.exe` |
+| `-i`, `--ignore`        | Ignored files: comma-separated globs; replaces the default list             | `LICENSE*,*.json,*.yml,*.yaml,*.exe`         |
 | `-m`, `--mem-soft`      | Memory soft limit (MB)                                                      | `128`                                        |
 | `-M`, `--mem-hard`      | Memory hard limit (MB)                                                      | `256`                                        |
 | `-c`, `--cpu-soft`      | CPU time soft limit (seconds)                                               | `3600`                                       |
@@ -9501,9 +9521,9 @@ by accident. See [Health Endpoint](usage.md#health-endpoint).
 
 The `-i`/`--ignore` list is a **serving** policy, not a Wren read boundary: it
 does not apply to `Markdown.file()`, `Markdown.list()` or `Markdown.meta()`. A
-`README.md` or `AGENTS.md` is ignored over HTTP but can still be read from Wren,
-so keep secrets in a `_`/`.`-prefixed file and prefer an allow-list over a raw
-request value. See [Markdown](markdown.md).
+root-level `README.md` or `AGENTS.md` is ignored over HTTP but can still be read
+from Wren, so keep secrets in a `_`/`.`-prefixed file and prefer an allow-list
+over a raw request value. See [Markdown](markdown.md).
 
 The single exception is the RFC 8615 `.well-known` namespace: a URL whose
 first segment is exactly `.well-known` is public, and everything below it is
@@ -10802,6 +10822,10 @@ Caddy:
 ```
 example.com {
     reverse_proxy 127.0.0.1:7001 127.0.0.1:7002 127.0.0.1:7003 {
+        # Caddy *appends* to X-Forwarded-For by default and Bialet reads the
+        # first entry, so overwrite it with the address Caddy saw. Without this
+        # line the client chooses the address the login throttle keys on.
+        header_up X-Forwarded-For {remote_host}
         header_up -Forwarded
     }
 }
@@ -11565,19 +11589,34 @@ PartOf=bialet.service
 After=bialet.service
 
 [Service]
-User=root
+User=bialet
+Group=bialet
+UMask=0077
 WorkingDirectory=/www/example.com
-ExecStart=bialet -p 7001 -m 1024 -M 2048 -l /var/log/bialet/example.com.log -d /www/example.com.sqlite /www/example.com
+ExecStart=bialet -h 127.0.0.1 -p 7001 -m 1024 -M 2048 -l /var/log/bialet/example.com.log -d /www/example.com.sqlite /www/example.com
 Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/www /var/log/bialet
 
 [Install]
 WantedBy=bialet.service
+```
+
+The unit runs the worker as an unprivileged user and binds loopback, so the
+reverse proxy is the only way in. Create that user once, for every app:
+
+```bash
+sudo useradd --system --home /www --shell /usr/sbin/nologin bialet
 ```
 
 Enable and start:
 
 ```bash
 sudo mkdir -p /var/log/bialet /www/example.com
+sudo chown -R bialet:bialet /www /var/log/bialet
 sudo systemctl daemon-reload
 sudo systemctl enable bialet.service example.com.service
 sudo systemctl start bialet.service example.com.service
@@ -11601,11 +11640,18 @@ Run the published [`bialet/bialet`](https://hub.docker.com/r/bialet/bialet) imag
 directly with [Docker](https://docs.docker.com/):
 
 ```bash
-docker run -t -p 7001:7001 -v "$PWD":/var/www bialet/bialet
+docker run -t -p 127.0.0.1:7001:7001 --user "$(id -u):$(id -g)" \
+  -v "$PWD":/var/www bialet/bialet
 ```
 
 The `-t` flag allocates a pseudo-TTY so the server's logs are colored. Drop it
 if you want plain, uncolored output.
+
+The image has no `USER` of its own, so add `--user` as above: the worker then
+writes `_db.sqlite3` as you instead of root. The `127.0.0.1:` prefix publishes
+the port on loopback only; terminate TLS at the reverse proxy and proxy to
+`127.0.0.1:7001`. Publishing `-p 7001:7001` instead exposes plaintext HTTP on
+every host interface.
 
 The image serves the current directory, which is mounted at `/var/www`.
 
@@ -11614,7 +11660,8 @@ The image serves the current directory, which is mounted at `/var/www`.
 To serve a different directory, mount it at `/var/www`:
 
 ```bash
-docker run -t -p 7001:7001 -v /path/to/app:/var/www bialet/bialet
+docker run -t -p 127.0.0.1:7001:7001 --user "$(id -u):$(id -g)" \
+  -v /path/to/app:/var/www bialet/bialet
 ```
 
 ### Changing the Default Port
@@ -11623,7 +11670,8 @@ The application listens on port `7001` inside the container. To expose a
 different host port, use `-p`:
 
 ```bash
-docker run -t -p 8080:7001 -v "$PWD":/var/www bialet/bialet
+docker run -t -p 127.0.0.1:8080:7001 --user "$(id -u):$(id -g)" \
+  -v "$PWD":/var/www bialet/bialet
 ```
 
 (sqlite-wal-mode-production)=

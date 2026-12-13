@@ -161,8 +161,12 @@ folders.
 ### Ignored files
 
 Some files are ignored entirely and are never served, protected or not:
-`README*`, `AGENTS*`, `LICENSE*`, `*.json`, `*.yml`, `*.yaml`. Keep
-documentation, AI agent instructions, and config files in your project
+`LICENSE*`, `*.json`, `*.yml`, `*.yaml`, `*.exe`. A root-level Markdown file
+whose name starts with an uppercase letter (`README.md`, `AGENTS.md`,
+`CHANGELOG.md`...) is also ignored, but only at the root: Markdown inside a
+subdirectory is served like any other file. That rule is built in and cannot be
+disabled with `-i`, so replacing the list never exposes your project notes.
+Keep documentation, AI agent instructions, and config files in your project
 without worrying about them leaking through routing.
 
 (the-well-known-exception)=

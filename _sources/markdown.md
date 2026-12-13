@@ -140,10 +140,12 @@ value.
 
 **`-i`/`--ignore` is a serving policy, not a Wren read boundary.** The ignore
 list only decides which files the HTTP server will serve. It does **not**
-restrict `Markdown.file()`, `Markdown.list()` or `Markdown.meta()`: a
+restrict `Markdown.file()`, `Markdown.list()` or `Markdown.meta()`: a root-level
 `README.md` or `AGENTS.md` is ignored over HTTP but still readable and listable
-from Wren. Do not put secrets in a public-named Markdown file. Name it with a
-leading `_` or `.`, or pass only values from an allow-list to the Markdown API.
+from Wren. (Root-level Markdown is hidden by a built-in rule — uppercase
+initial, `.md` suffix — that `-i` does not touch; nested Markdown is served.)
+Do not put secrets in a public-named Markdown file. Name it with a leading `_`
+or `.`, or pass only values from an allow-list to the Markdown API.
 
 **Front matter is skipped by `Markdown.file()`, not parsed into the output.** A
 leading `---` block is dropped from the rendered HTML. Use `Markdown.meta()` to

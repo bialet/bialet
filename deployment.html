@@ -58,7 +58,7 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'deployment';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=125ada9c"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=818dd914"></script>
     <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
@@ -67,7 +67,7 @@
     <link rel="prev" title="Testing in Bialet" href="tests.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.2" />
+  <meta name="docsearch:version" content="1.4.4" />
   </head>
   
   
@@ -576,6 +576,10 @@ bialet<span class="w"> </span>-p<span class="w"> </span><span class="m">7003</sp
 <p>Caddy:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="n">example</span><span class="o">.</span><span class="n">com</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="n">reverse_proxy</span><span class="w"> </span><span class="mf">127.0</span><span class="o">.</span><span class="mf">0.1</span><span class="o">:</span><span class="mf">7001</span><span class="w"> </span><span class="mf">127.0</span><span class="o">.</span><span class="mf">0.1</span><span class="o">:</span><span class="mf">7002</span><span class="w"> </span><span class="mf">127.0</span><span class="o">.</span><span class="mf">0.1</span><span class="o">:</span><span class="mf">7003</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="cs"># Caddy *appends* to X-Forwarded-For by default and Bialet reads the</span>
+<span class="w">        </span><span class="cs"># first entry, so overwrite it with the address Caddy saw. Without this</span>
+<span class="w">        </span><span class="cs"># line the client chooses the address the login throttle keys on.</span>
+<span class="w">        </span><span class="n">header_up</span><span class="w"> </span><span class="nc">X</span><span class="o">-</span><span class="nc">Forwarded</span><span class="o">-</span><span class="nc">For</span><span class="w"> </span><span class="p">{</span><span class="n">remote_host</span><span class="p">}</span>
 <span class="w">        </span><span class="n">header_up</span><span class="w"> </span><span class="o">-</span><span class="nc">Forwarded</span>
 <span class="w">    </span><span class="p">}</span>
 <span class="p">}</span>
@@ -635,7 +639,7 @@ migrations before serving the next request. No manual steps, no downtime.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>curl<span class="w"> </span>-fsS<span class="w"> </span>http://127.0.0.1:7001/_health
 </pre></div>
 </div>
-<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="nt">"status"</span><span class="p">:</span><span class="s2">"ok"</span><span class="p">,</span><span class="nt">"version"</span><span class="p">:</span><span class="s2">"1.4.2"</span><span class="p">,</span><span class="nt">"uptime_seconds"</span><span class="p">:</span><span class="mi">42</span><span class="p">,</span><span class="nt">"database"</span><span class="p">:</span><span class="s2">"ok"</span><span class="p">}</span>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="nt">"status"</span><span class="p">:</span><span class="s2">"ok"</span><span class="p">,</span><span class="nt">"version"</span><span class="p">:</span><span class="s2">"1.4.4"</span><span class="p">,</span><span class="nt">"uptime_seconds"</span><span class="p">:</span><span class="mi">42</span><span class="p">,</span><span class="nt">"database"</span><span class="p">:</span><span class="s2">"ok"</span><span class="p">}</span>
 </pre></div>
 </div>
 <p>It returns <code class="docutils literal notranslate"><span class="pre">200</span></code> when a <code class="docutils literal notranslate"><span class="pre">SELECT</span> <span class="pre">1</span></code> succeeds, or <code class="docutils literal notranslate"><span class="pre">503</span></code> with
@@ -1294,17 +1298,30 @@ prefixed files; a tunnel does not change that.</p></li>
 <span class="na">After</span><span class="o">=</span><span class="s">bialet.service</span>
 
 <span class="k">[Service]</span>
-<span class="na">User</span><span class="o">=</span><span class="s">root</span>
+<span class="na">User</span><span class="o">=</span><span class="s">bialet</span>
+<span class="na">Group</span><span class="o">=</span><span class="s">bialet</span>
+<span class="na">UMask</span><span class="o">=</span><span class="s">0077</span>
 <span class="na">WorkingDirectory</span><span class="o">=</span><span class="s">/www/example.com</span>
-<span class="na">ExecStart</span><span class="o">=</span><span class="s">bialet -p 7001 -m 1024 -M 2048 -l /var/log/bialet/example.com.log -d /www/example.com.sqlite /www/example.com</span>
+<span class="na">ExecStart</span><span class="o">=</span><span class="s">bialet -h 127.0.0.1 -p 7001 -m 1024 -M 2048 -l /var/log/bialet/example.com.log -d /www/example.com.sqlite /www/example.com</span>
 <span class="na">Restart</span><span class="o">=</span><span class="s">on-failure</span>
+<span class="na">NoNewPrivileges</span><span class="o">=</span><span class="s">yes</span>
+<span class="na">ProtectSystem</span><span class="o">=</span><span class="s">strict</span>
+<span class="na">ProtectHome</span><span class="o">=</span><span class="s">yes</span>
+<span class="na">PrivateTmp</span><span class="o">=</span><span class="s">yes</span>
+<span class="na">ReadWritePaths</span><span class="o">=</span><span class="s">/www /var/log/bialet</span>
 
 <span class="k">[Install]</span>
 <span class="na">WantedBy</span><span class="o">=</span><span class="s">bialet.service</span>
 </pre></div>
 </div>
+<p>The unit runs the worker as an unprivileged user and binds loopback, so the
+reverse proxy is the only way in. Create that user once, for every app:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sudo<span class="w"> </span>useradd<span class="w"> </span>--system<span class="w"> </span>--home<span class="w"> </span>/www<span class="w"> </span>--shell<span class="w"> </span>/usr/sbin/nologin<span class="w"> </span>bialet
+</pre></div>
+</div>
 <p>Enable and start:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sudo<span class="w"> </span>mkdir<span class="w"> </span>-p<span class="w"> </span>/var/log/bialet<span class="w"> </span>/www/example.com
+sudo<span class="w"> </span>chown<span class="w"> </span>-R<span class="w"> </span>bialet:bialet<span class="w"> </span>/www<span class="w"> </span>/var/log/bialet
 sudo<span class="w"> </span>systemctl<span class="w"> </span>daemon-reload
 sudo<span class="w"> </span>systemctl<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>bialet.service<span class="w"> </span>example.com.service
 sudo<span class="w"> </span>systemctl<span class="w"> </span>start<span class="w"> </span>bialet.service<span class="w"> </span>example.com.service
@@ -1326,16 +1343,23 @@ the matching port.</p>
 <h2>Docker<a class="headerlink" href="#docker" title="Link to this heading">#</a></h2>
 <p>Run the published <a class="reference external" href="https://hub.docker.com/r/bialet/bialet"><code class="docutils literal notranslate"><span class="pre">bialet/bialet</span></code></a> image
 directly with <a class="reference external" href="https://docs.docker.com/">Docker</a>:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>docker<span class="w"> </span>run<span class="w"> </span>-t<span class="w"> </span>-p<span class="w"> </span><span class="m">7001</span>:7001<span class="w"> </span>-v<span class="w"> </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">"</span>:/var/www<span class="w"> </span>bialet/bialet
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>docker<span class="w"> </span>run<span class="w"> </span>-t<span class="w"> </span>-p<span class="w"> </span><span class="m">127</span>.0.0.1:7001:7001<span class="w"> </span>--user<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-u<span class="k">)</span><span class="s2">:</span><span class="k">$(</span>id<span class="w"> </span>-g<span class="k">)</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-v<span class="w"> </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">"</span>:/var/www<span class="w"> </span>bialet/bialet
 </pre></div>
 </div>
 <p>The <code class="docutils literal notranslate"><span class="pre">-t</span></code> flag allocates a pseudo-TTY so the server’s logs are colored. Drop it
 if you want plain, uncolored output.</p>
+<p>The image has no <code class="docutils literal notranslate"><span class="pre">USER</span></code> of its own, so add <code class="docutils literal notranslate"><span class="pre">--user</span></code> as above: the worker then
+writes <code class="docutils literal notranslate"><span class="pre">_db.sqlite3</span></code> as you instead of root. The <code class="docutils literal notranslate"><span class="pre">127.0.0.1:</span></code> prefix publishes
+the port on loopback only; terminate TLS at the reverse proxy and proxy to
+<code class="docutils literal notranslate"><span class="pre">127.0.0.1:7001</span></code>. Publishing <code class="docutils literal notranslate"><span class="pre">-p</span> <span class="pre">7001:7001</span></code> instead exposes plaintext HTTP on
+every host interface.</p>
 <p>The image serves the current directory, which is mounted at <code class="docutils literal notranslate"><span class="pre">/var/www</span></code>.</p>
 <section id="customizing-the-application-directory">
 <h3>Customizing the Application Directory<a class="headerlink" href="#customizing-the-application-directory" title="Link to this heading">#</a></h3>
 <p>To serve a different directory, mount it at <code class="docutils literal notranslate"><span class="pre">/var/www</span></code>:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>docker<span class="w"> </span>run<span class="w"> </span>-t<span class="w"> </span>-p<span class="w"> </span><span class="m">7001</span>:7001<span class="w"> </span>-v<span class="w"> </span>/path/to/app:/var/www<span class="w"> </span>bialet/bialet
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>docker<span class="w"> </span>run<span class="w"> </span>-t<span class="w"> </span>-p<span class="w"> </span><span class="m">127</span>.0.0.1:7001:7001<span class="w"> </span>--user<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-u<span class="k">)</span><span class="s2">:</span><span class="k">$(</span>id<span class="w"> </span>-g<span class="k">)</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-v<span class="w"> </span>/path/to/app:/var/www<span class="w"> </span>bialet/bialet
 </pre></div>
 </div>
 </section>
@@ -1343,7 +1367,8 @@ if you want plain, uncolored output.</p>
 <h3>Changing the Default Port<a class="headerlink" href="#changing-the-default-port" title="Link to this heading">#</a></h3>
 <p>The application listens on port <code class="docutils literal notranslate"><span class="pre">7001</span></code> inside the container. To expose a
 different host port, use <code class="docutils literal notranslate"><span class="pre">-p</span></code>:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>docker<span class="w"> </span>run<span class="w"> </span>-t<span class="w"> </span>-p<span class="w"> </span><span class="m">8080</span>:7001<span class="w"> </span>-v<span class="w"> </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">"</span>:/var/www<span class="w"> </span>bialet/bialet
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>docker<span class="w"> </span>run<span class="w"> </span>-t<span class="w"> </span>-p<span class="w"> </span><span class="m">127</span>.0.0.1:8080:7001<span class="w"> </span>--user<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-u<span class="k">)</span><span class="s2">:</span><span class="k">$(</span>id<span class="w"> </span>-g<span class="k">)</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-v<span class="w"> </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">"</span>:/var/www<span class="w"> </span>bialet/bialet
 </pre></div>
 </div>
 </section>

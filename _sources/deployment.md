@@ -89,6 +89,10 @@ Caddy:
 ```
 example.com {
     reverse_proxy 127.0.0.1:7001 127.0.0.1:7002 127.0.0.1:7003 {
+        # Caddy *appends* to X-Forwarded-For by default and Bialet reads the
+        # first entry, so overwrite it with the address Caddy saw. Without this
+        # line the client chooses the address the login throttle keys on.
+        header_up X-Forwarded-For {remote_host}
         header_up -Forwarded
     }
 }
@@ -854,19 +858,34 @@ PartOf=bialet.service
 After=bialet.service
 
 [Service]
-User=root
+User=bialet
+Group=bialet
+UMask=0077
 WorkingDirectory=/www/example.com
-ExecStart=bialet -p 7001 -m 1024 -M 2048 -l /var/log/bialet/example.com.log -d /www/example.com.sqlite /www/example.com
+ExecStart=bialet -h 127.0.0.1 -p 7001 -m 1024 -M 2048 -l /var/log/bialet/example.com.log -d /www/example.com.sqlite /www/example.com
 Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/www /var/log/bialet
 
 [Install]
 WantedBy=bialet.service
+```
+
+The unit runs the worker as an unprivileged user and binds loopback, so the
+reverse proxy is the only way in. Create that user once, for every app:
+
+```bash
+sudo useradd --system --home /www --shell /usr/sbin/nologin bialet
 ```
 
 Enable and start:
 
 ```bash
 sudo mkdir -p /var/log/bialet /www/example.com
+sudo chown -R bialet:bialet /www /var/log/bialet
 sudo systemctl daemon-reload
 sudo systemctl enable bialet.service example.com.service
 sudo systemctl start bialet.service example.com.service
@@ -890,11 +909,18 @@ Run the published [`bialet/bialet`](https://hub.docker.com/r/bialet/bialet) imag
 directly with [Docker](https://docs.docker.com/):
 
 ```bash
-docker run -t -p 7001:7001 -v "$PWD":/var/www bialet/bialet
+docker run -t -p 127.0.0.1:7001:7001 --user "$(id -u):$(id -g)" \
+  -v "$PWD":/var/www bialet/bialet
 ```
 
 The `-t` flag allocates a pseudo-TTY so the server's logs are colored. Drop it
 if you want plain, uncolored output.
+
+The image has no `USER` of its own, so add `--user` as above: the worker then
+writes `_db.sqlite3` as you instead of root. The `127.0.0.1:` prefix publishes
+the port on loopback only; terminate TLS at the reverse proxy and proxy to
+`127.0.0.1:7001`. Publishing `-p 7001:7001` instead exposes plaintext HTTP on
+every host interface.
 
 The image serves the current directory, which is mounted at `/var/www`.
 
@@ -903,7 +929,8 @@ The image serves the current directory, which is mounted at `/var/www`.
 To serve a different directory, mount it at `/var/www`:
 
 ```bash
-docker run -t -p 7001:7001 -v /path/to/app:/var/www bialet/bialet
+docker run -t -p 127.0.0.1:7001:7001 --user "$(id -u):$(id -g)" \
+  -v /path/to/app:/var/www bialet/bialet
 ```
 
 ### Changing the Default Port
@@ -912,7 +939,8 @@ The application listens on port `7001` inside the container. To expose a
 different host port, use `-p`:
 
 ```bash
-docker run -t -p 8080:7001 -v "$PWD":/var/www bialet/bialet
+docker run -t -p 127.0.0.1:8080:7001 --user "$(id -u):$(id -g)" \
+  -v "$PWD":/var/www bialet/bialet
 ```
 
 (sqlite-wal-mode-production)=

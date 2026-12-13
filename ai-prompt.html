@@ -58,7 +58,7 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'ai-prompt';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=125ada9c"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=818dd914"></script>
     <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
@@ -66,7 +66,7 @@
     <link rel="prev" title="FAQ" href="faq.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.2" />
+  <meta name="docsearch:version" content="1.4.4" />
   </head>
   
   
@@ -949,9 +949,13 @@ Bialet is intentionally simple. These concepts <span class="gs">**do not exist**
   <span class="sb">`/.well-known/...`</span> is served, including everything below it (static files
   and <span class="sb">`.wren`</span> routes). It is case-sensitive, only applies as the first
   segment, and never bypasses traversal checks. Don't put secrets there.
-<span class="k">-</span><span class="w"> </span><span class="sb">`README*`</span>, <span class="sb">`AGENTS*`</span>, <span class="sb">`LICENSE*`</span>, <span class="sb">`*.json`</span>, <span class="sb">`*.yml`</span>, <span class="sb">`*.yaml`</span> are <span class="gs">**ignored**</span>
-  entirely — never served, protected or not. Safe place for docs and config.
-  <span class="sb">`.well-known`</span> resources are served regardless, so JSON metadata
+<span class="k">-</span><span class="w"> </span><span class="sb">`LICENSE*`</span>, <span class="sb">`*.json`</span>, <span class="sb">`*.yml`</span>, <span class="sb">`*.yaml`</span>, <span class="sb">`*.exe`</span> are <span class="gs">**ignored**</span>
+  entirely — never served, protected or not. Safe place for config.
+<span class="k">-</span><span class="w"> </span>Root-level Markdown whose name starts uppercase (<span class="sb">`README.md`</span>, <span class="sb">`AGENTS.md`</span>,
+  <span class="sb">`CHANGELOG.md`</span>...) is <span class="gs">**ignored**</span> too. Nested Markdown (e.g.
+  <span class="sb">`docs/guide.md`</span>) is served unless <span class="sb">`-i`</span> says otherwise. The root rule is built
+  in: <span class="sb">`-i`</span> replaces the list but never disables it.
+<span class="k">-</span><span class="w"> </span><span class="sb">`.well-known`</span> resources are served regardless, so JSON metadata
   (<span class="sb">`jwks.json`</span>, <span class="sb">`assetlinks.json`</span>) works there.
 
 <span class="gu">### Imports: prefer a leading `/`</span>

@@ -58,7 +58,7 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'security';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=125ada9c"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=818dd914"></script>
     <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
@@ -67,7 +67,7 @@
     <link rel="prev" title="Live Reload" href="live-reload.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.2" />
+  <meta name="docsearch:version" content="1.4.4" />
   </head>
   
   
@@ -1050,9 +1050,9 @@ cannot reach it by claiming to be local and a same-host proxy cannot publish it
 by accident. See <a class="reference internal" href="usage.html#health-endpoint"><span class="std std-ref">Health Endpoint</span></a>.</p>
 <p>The <code class="docutils literal notranslate"><span class="pre">-i</span></code>/<code class="docutils literal notranslate"><span class="pre">--ignore</span></code> list is a <strong>serving</strong> policy, not a Wren read boundary: it
 does not apply to <code class="docutils literal notranslate"><span class="pre">Markdown.file()</span></code>, <code class="docutils literal notranslate"><span class="pre">Markdown.list()</span></code> or <code class="docutils literal notranslate"><span class="pre">Markdown.meta()</span></code>. A
-<code class="docutils literal notranslate"><span class="pre">README.md</span></code> or <code class="docutils literal notranslate"><span class="pre">AGENTS.md</span></code> is ignored over HTTP but can still be read from Wren,
-so keep secrets in a <code class="docutils literal notranslate"><span class="pre">_</span></code>/<code class="docutils literal notranslate"><span class="pre">.</span></code>-prefixed file and prefer an allow-list over a raw
-request value. See <a class="reference internal" href="markdown.html"><span class="std std-doc">Markdown</span></a>.</p>
+root-level <code class="docutils literal notranslate"><span class="pre">README.md</span></code> or <code class="docutils literal notranslate"><span class="pre">AGENTS.md</span></code> is ignored over HTTP but can still be read
+from Wren, so keep secrets in a <code class="docutils literal notranslate"><span class="pre">_</span></code>/<code class="docutils literal notranslate"><span class="pre">.</span></code>-prefixed file and prefer an allow-list
+over a raw request value. See <a class="reference internal" href="markdown.html"><span class="std std-doc">Markdown</span></a>.</p>
 <p>The single exception is the RFC 8615 <code class="docutils literal notranslate"><span class="pre">.well-known</span></code> namespace: a URL whose
 first segment is exactly <code class="docutils literal notranslate"><span class="pre">.well-known</span></code> is public, and everything below it is
 served like any other file. That is required by ACME/Let’s Encrypt, OAuth 2.0

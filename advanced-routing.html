@@ -58,7 +58,7 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'advanced-routing';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=125ada9c"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=818dd914"></script>
     <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
@@ -67,7 +67,7 @@
     <link rel="prev" title="Error Pages" href="errors.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.2" />
+  <meta name="docsearch:version" content="1.4.4" />
   </head>
   
   
@@ -652,8 +652,12 @@ folders.</p>
 <section id="ignored-files">
 <h3>Ignored files<a class="headerlink" href="#ignored-files" title="Link to this heading">#</a></h3>
 <p>Some files are ignored entirely and are never served, protected or not:
-<code class="docutils literal notranslate"><span class="pre">README*</span></code>, <code class="docutils literal notranslate"><span class="pre">AGENTS*</span></code>, <code class="docutils literal notranslate"><span class="pre">LICENSE*</span></code>, <code class="docutils literal notranslate"><span class="pre">*.json</span></code>, <code class="docutils literal notranslate"><span class="pre">*.yml</span></code>, <code class="docutils literal notranslate"><span class="pre">*.yaml</span></code>. Keep
-documentation, AI agent instructions, and config files in your project
+<code class="docutils literal notranslate"><span class="pre">LICENSE*</span></code>, <code class="docutils literal notranslate"><span class="pre">*.json</span></code>, <code class="docutils literal notranslate"><span class="pre">*.yml</span></code>, <code class="docutils literal notranslate"><span class="pre">*.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">*.exe</span></code>. A root-level Markdown file
+whose name starts with an uppercase letter (<code class="docutils literal notranslate"><span class="pre">README.md</span></code>, <code class="docutils literal notranslate"><span class="pre">AGENTS.md</span></code>,
+<code class="docutils literal notranslate"><span class="pre">CHANGELOG.md</span></code>…) is also ignored, but only at the root: Markdown inside a
+subdirectory is served like any other file. That rule is built in and cannot be
+disabled with <code class="docutils literal notranslate"><span class="pre">-i</span></code>, so replacing the list never exposes your project notes.
+Keep documentation, AI agent instructions, and config files in your project
 without worrying about them leaking through routing.</p>
 </section>
 <section id="the-well-known-exception">

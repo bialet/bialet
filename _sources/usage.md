@@ -61,7 +61,7 @@ bialet --port=8080 /path/to/app
 | `-d`, `--db`            | SQLite database file location                                               | `_db.sqlite3`                                |
 | `-n`, `--no-db`         | Use a throwaway database in the system temp directory, removed on exit: no `_db.sqlite3` in the app tree | Disabled |
 | `-w`, `--wal`           | Enable SQLite [Write-Ahead logging mode](https://www.sqlite.org/wal.html)   | Disabled                                     |
-| `-i`, `--ignore`        | Ignored files: comma-separated globs; replaces the default list             | `README*,AGENTS*,LICENSE*,*.json,*.yml,*.yaml,*.exe` |
+| `-i`, `--ignore`        | Ignored files: comma-separated globs; replaces the default list             | `LICENSE*,*.json,*.yml,*.yaml,*.exe`         |
 | `-m`, `--mem-soft`      | Memory soft limit (MB)                                                      | `128`                                        |
 | `-M`, `--mem-hard`      | Memory hard limit (MB)                                                      | `256`                                        |
 | `-c`, `--cpu-soft`      | CPU time soft limit (seconds)                                               | `3600`                                       |
