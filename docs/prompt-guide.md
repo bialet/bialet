@@ -453,9 +453,13 @@ Bialet is intentionally simple. These concepts **do not exist**:
   `/.well-known/...` is served, including everything below it (static files
   and `.wren` routes). It is case-sensitive, only applies as the first
   segment, and never bypasses traversal checks. Don't put secrets there.
-- `README*`, `AGENTS*`, `LICENSE*`, `*.json`, `*.yml`, `*.yaml` are **ignored**
-  entirely — never served, protected or not. Safe place for docs and config.
-  `.well-known` resources are served regardless, so JSON metadata
+- `LICENSE*`, `*.json`, `*.yml`, `*.yaml`, `*.exe` are **ignored**
+  entirely — never served, protected or not. Safe place for config.
+- Root-level Markdown whose name starts uppercase (`README.md`, `AGENTS.md`,
+  `CHANGELOG.md`...) is **ignored** too. Nested Markdown (e.g.
+  `docs/guide.md`) is served unless `-i` says otherwise. The root rule is built
+  in: `-i` replaces the list but never disables it.
+- `.well-known` resources are served regardless, so JSON metadata
   (`jwks.json`, `assetlinks.json`) works there.
 
 ### Imports: prefer a leading `/`

@@ -3413,16 +3413,20 @@ else
   report_result "Non-origin target refused   " "$asterisk_line" 1 \
     "Expected 400 for 'OPTIONS *'. Got '$asterisk_status'"
 fi
-# The documented ignore list (README*,AGENTS*,LICENSE*,*.json,*.yml,*.yaml) is
-# applied at the final served path, while .well-known stays exempt (tested
-# above). The fixtures live in ignored/ so a stray AGENTS.md does not land in
-# the repository root where agents and tools would read it.
-run_test "Ignored README is 404       " "ignored/README.md"  404 "custom-404-page"
-run_test "Ignored AGENTS is 404       " "ignored/AGENTS.md"  404 "custom-404-page"
-run_test "Ignored LICENSE is 404      " "ignored/LICENSE"    404 "custom-404-page"
-run_test "Ignored json is 404         " "ignored/data.json"  404 "custom-404-page"
-run_test "Ignored yml is 404          " "ignored/conf.yml"   404 "custom-404-page"
-run_test "Ignored yaml is 404         " "ignored/conf.yaml"  404 "custom-404-page"
+# Root-level Markdown whose name starts with an uppercase letter (README.md,
+# AGENTS.md, CHANGELOG.md...) is built-in ignored so project notes never leak.
+# Markdown inside a subdirectory is content and stays served. The -i list still
+# applies to LICENSE and config files at any depth, and .well-known stays exempt
+# (tested above).
+run_test "Ignored root README is 404  " "README.md"         404 "custom-404-page"
+run_test "Ignored root CHANGELOG is 404" "CHANGELOG.md"     404 "custom-404-page"
+run_test "Lowercase root md is served " "notes.md"          200 "lowercase-root-markdown"
+run_test "Nested README is served     " "ignored/README.md" 200 "readme-ignored"
+run_test "Nested AGENTS is served     " "ignored/AGENTS.md" 200 "agents-ignored"
+run_test "Ignored LICENSE is 404      " "ignored/LICENSE"   404 "custom-404-page"
+run_test "Ignored json is 404         " "ignored/data.json" 404 "custom-404-page"
+run_test "Ignored yml is 404          " "ignored/conf.yml"  404 "custom-404-page"
+run_test "Ignored yaml is 404         " "ignored/conf.yaml" 404 "custom-404-page"
 
 # Tests - error pages and recovery
 run_test "Runtime error uses 500 page " "throw"           500 "custom-500-page"

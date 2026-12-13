@@ -1657,11 +1657,51 @@ static int glob_match(const char* pattern, size_t plen, const char* name) {
   return i == plen;
 }
 
+// True when [name] is project Markdown: an ASCII uppercase initial and a ".md"
+// suffix. The suffix is compared case-insensitively because a case-insensitive
+// file system opens "NOTES.MD" as notes.md. Two byte tests before strlen, so an
+// ordinary asset bails out immediately.
+static int is_uppercase_markdown_name(const char* name) {
+  if(name == NULL || name[0] < 'A' || name[0] > 'Z')
+    return 0;
+  size_t len = strlen(name);
+  if(len < 4)
+    return 0;
+  const char* ext = name + len - 3;
+  return ext[0] == '.' && (ext[1] == 'm' || ext[1] == 'M') &&
+         (ext[2] == 'd' || ext[2] == 'D');
+}
+
+// True when [path] is a direct child of the app root, with no subdirectory in
+// between. [path] is built as full_root_dir + URI and full_root_dir has no
+// trailing separator.
+static int path_is_in_root_dir(const char* path) {
+  size_t      root_len = strlen(bialet_config.full_root_dir);
+  const char* rest;
+  if(strncmp(path, bialet_config.full_root_dir, root_len) != 0)
+    return 0;
+  rest = path + root_len;
+  while(*rest == '/' || *rest == '\\')
+    rest++;
+  if(*rest == '\0')
+    return 0;
+  return strchr(rest, '/') == NULL && strchr(rest, '\\') == NULL;
+}
+
+// Root-level Markdown such as README.md, AGENTS.md or CHANGELOG.md documents
+// the project, it is not a page, so it is never served. Only the root is
+// covered: Markdown inside a subdirectory is content the app chose to expose.
+// This is a built-in rule, not part of the -i/--ignore list, so replacing that
+// list cannot expose the project's own notes.
+static int is_ignored_root_markdown(const char* path, const char* name) {
+  if(!is_uppercase_markdown_name(name))
+    return 0;
+  return path_is_in_root_dir(path);
+}
+
 // Returns 1 when [name] matches one of the comma-separated glob patterns in
-// bialet_config.ignored_files. That list is documented ("README*,AGENTS*,
-// LICENSE*,*.json,*.yml,*.yaml,*.exe") and settable with -i/--ignore, but was
-// parsed and then never consulted, so those files were served like any other
-// static file.
+// bialet_config.ignored_files. The default list ("LICENSE*,*.json,*.yml,
+// *.yaml,*.exe") is settable with -i/--ignore.
 static int is_ignored_file_name(const char* name) {
   const char* list = bialet_config.ignored_files;
   if(list == NULL || name == NULL)
@@ -2244,9 +2284,10 @@ void handle_client(bialet_socket_t client_socket) {
   // a symlink anywhere in the path. Containment is therefore a structural
   // property of the open, not a check that has to be repeated (and re-raced)
   // before it.
-  // Apply the documented ignore list at the single point where the served path
-  // is final: the .wren route probe and the directory index both rewrite `path`
-  // before this, so one check covers them all.
+  // Apply the documented ignore list and the built-in root-Markdown rule at the
+  // single point where the served path is final: the .wren route probe and the
+  // directory index both rewrite `path` before this, so one check covers them
+  // all.
   // The name to classify. On Windows it is the name the file system will
   // actually open: an 8.3 short name such as "HELL~A14.WRE" opens hello.wren,
   // so a lexical test on the request spelling would treat a route module as a
@@ -2259,7 +2300,9 @@ void handle_client(bialet_socket_t client_socket) {
   if(resolve_within_root(path, canonical_path))
     class_name = path_basename(canonical_path);
 #endif
-  if(!uri_is_well_known(hm->uri.str) && is_ignored_file_name(class_name)) {
+  if(!uri_is_well_known(hm->uri.str) &&
+     (is_ignored_root_markdown(path, class_name) ||
+      is_ignored_file_name(class_name))) {
     clean_http_message(hm);
     custom_error(404, &response);
     write_response(client_socket, &response);
