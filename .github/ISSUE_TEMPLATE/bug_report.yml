@@ -1,0 +1,82 @@
+name: Bug report
+description: Something builds, runs, or returns the wrong thing
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check `tests/run.sh` on your machine first (`make check`): if it fails
+        the same way, say so and paste the failing test name.
+
+        For a security problem, do not open an issue: use
+        [private reporting](https://github.com/bialet/bialet/security/advisories/new).
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: One or two sentences. Include the exact response, error output, or crash.
+      placeholder: |
+        A POST to /message returns 500 and the server prints
+        "Wren runtime error: ...".
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: |
+        The smallest app that shows it. A `_migration.wren` plus one route, or
+        the request line if that is enough. Say where the app root is and how
+        the server was started.
+      render: wren
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Bialet version
+      description: Output of `bialet` with no arguments.
+      placeholder: bialet 1.4.2
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install
+    attributes:
+      label: How it was installed
+      options:
+        - Homebrew
+        - Downloaded release archive
+        - Debian package or PPA
+        - Docker image
+        - winget or Scoop
+        - Built from source
+    validations:
+      required: true
+
+  - type: input
+    id: platform
+    attributes:
+      label: OS and architecture
+      placeholder: Ubuntu 24.04 x86_64, or macOS 15 arm64
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Server output
+      description: The lines the server printed around the failure, if any.
+      render: shell
+    validations:
+      required: false

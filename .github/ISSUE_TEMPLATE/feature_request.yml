@@ -1,0 +1,56 @@
+name: Feature request
+description: Propose a change in behavior or a new capability
+labels: ['enhancement']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Bialet is small on purpose. Features that add a dependency, a
+        background process, a second database, or a build step are usually
+        declined: see [Why Bialet](https://bialet.dev/why-bialet.html) and
+        [When not to use it](https://bialet.dev/why-bialet.html).
+
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope
+      options:
+        - label: I read `docs/why-bialet.md` and this does not contradict it
+          required: true
+        - label: This works with a single process, SQLite, and no build step
+          required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do that Bialet makes hard today? Describe the task, not the API you have in mind.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you propose
+      description: The behavior you want. If it changes an existing feature, say what breaks.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you tried instead
+      description: The workaround you use today, and why it is not good enough.
+    validations:
+      required: false
+
+  - type: textarea
+    id: cost
+    attributes:
+      label: What it costs the framework
+      description: |
+        New C code, a new dependency, more surface in `docs/`, or a slower
+        request path? A rough estimate is enough, and "I do not know" is an
+        acceptable answer.
+    validations:
+      required: false
