@@ -43,6 +43,8 @@ CRON_PORT=""
 MULTIPART_PORT=""
 ROOT_STDERR_PORT=""
 HEALTH_PORT=""
+WATCH_PORT=""
+WATCH_SKIP_PORT=""
 if [[ "$TARGET_EXEC" == "-" ]]; then
   ECHO_PORT="${args[3]:-7100}"
 fi
@@ -4339,6 +4341,134 @@ NOWATCH_MIG
   fi
 else
   skip_test "--no-watch skips reload      " "requires local binary access"
+fi
+
+# Tests - --watch-run / --watch-skip
+# --watch-run runs a command once at startup (the same moment migrations get
+# their startup run) and again whenever a watched file changes. It is a watcher
+# option, not a `dev` option: a plain start honors it. --watch-skip keeps a path
+# from counting as a change, which is what stops a command that writes its own
+# output inside the app tree from reloading the browser (and being asked to run
+# again) in a loop.
+if [[ "$TARGET_EXEC" != "-" ]]; then
+  watch_line=$LINENO
+  _test_start_ms=$(now_ms)
+  watch_root=$(mktemp -d)
+  watch_log=/tmp/tests-watch-run.log
+  rm -f "$watch_log"
+  mkdir -p "$watch_root/css"
+  printf 'body{}\n' > "$watch_root/input.css"
+  printf 'body{color:red}\n' > "$watch_root/css/site.min.css"
+  printf 'ok\n' > "$watch_root/index.html"
+  # The command counts its runs instead of building anything: this test is about
+  # when it runs, not what it produces.
+  cat > "$watch_root/build.sh" <<'WATCH_BUILD'
+#!/bin/sh
+printf 'run\n' >> "$(dirname "$0")/runs.log"
+WATCH_BUILD
+  chmod +x "$watch_root/build.sh"
+  watch_runs() {
+    if [[ -f "$watch_root/runs.log" ]]; then
+      wc -l < "$watch_root/runs.log" | tr -d ' '
+    else
+      printf '0'
+    fi
+  }
+  watch_at_least() {
+    local want=$1 deadline=$(( $(now_ms) + 10000 )) runs
+    runs=$(watch_runs)
+    while [[ "$runs" -lt "$want" && $(now_ms) -lt $deadline ]]; do
+      sleep 0.2
+      runs=$(watch_runs)
+    done
+    printf '%s' "$runs"
+  }
+  start_test_server WATCH_PORT - --watch-run "$watch_root/build.sh" \
+    --watch-skip 'css/site.min.css' -q -h "$HOST" -l "$watch_log" "$watch_root"
+  # The banner (and the startup run) come before dmon_init() and before the
+  # HTTP child forks, so the watcher is not live yet: writing to the tree here
+  # would lose the event. A request that succeeds proves both are up.
+  wait_http "http://$HOST:$WATCH_PORT/" 200 10
+  # The banner is printed before the startup run, so wait for the run itself.
+  watch_first=$(watch_at_least 1)
+  # Content, not mtime: macOS FSEvents does not report a bare `touch`, while
+  # every backend reports a write. The watch root was created moments before
+  # the server started, and macOS drops changes that land in the first second
+  # of a fresh stream, so keep writing until one arrives: a lost first write is
+  # a warm-up race, and a watcher that never fires still fails the test.
+  watch_deadline=$(( $(now_ms) + 10000 ))
+  while [[ "$(watch_runs)" -le "$watch_first" && $(now_ms) -lt $watch_deadline ]]; do
+    printf 'body{color:blue}\n' >> "$watch_root/input.css"
+    sleep 1
+  done
+  watch_second=$(watch_runs)
+  # One save can reach the watcher as more than one event (macOS delivers them
+  # a second apart), so settle before comparing counts.
+  sleep 2
+  watch_settled=$(watch_runs)
+  printf 'body{color:green}\n' >> "$watch_root/css/site.min.css"
+  sleep 2
+  watch_after_skip=$(watch_runs)
+  stop_matching_servers "$TARGET_EXEC.*-l $watch_log"
+  rm -rf "$watch_root"
+  if [[ "$watch_first" -ge 1 && "$watch_second" -gt "$watch_first" \
+        && "$watch_after_skip" == "$watch_settled" ]]; then
+    report_result "--watch-run runs once at startup and on change" \
+      "$watch_line" 0
+  else
+    report_result "--watch-run runs once at startup and on change" \
+      "$watch_line" 1 \
+      "Expected a startup run, a run for the changed input, and no run for the skipped path. first:$watch_first second:$watch_second settled:$watch_settled after-skip:$watch_after_skip log:[$(tail -5 "$watch_log" 2>/dev/null | tr '\n' '|')] root:$watch_root"
+  fi
+else
+  skip_test "--watch-run runs once at startup and on change" \
+    "requires local binary access"
+fi
+
+# Tests - --watch-skip and live reload
+# A skipped path must not bump /_livereload either: the early return happens
+# before the notification, so a command writing its own output cannot reload the
+# page, which would ask for that output again. Without the skip the version
+# bumps and the loop is real.
+if [[ "$TARGET_EXEC" != "-" ]]; then
+  wskip_line=$LINENO
+  _test_start_ms=$(now_ms)
+  wskip_root=$(mktemp -d)
+  wskip_log=/tmp/tests-watch-skip.log
+  rm -f "$wskip_log"
+  mkdir -p "$wskip_root/css"
+  printf 'body{color:red}\n' > "$wskip_root/css/site.min.css"
+  printf 'ok\n' > "$wskip_root/index.html"
+  start_test_server WATCH_SKIP_PORT - dev --watch-skip 'css/site.min.css' \
+    -q -h "$HOST" -l "$wskip_log" "$wskip_root"
+  wait_http "http://$HOST:$WATCH_SKIP_PORT/" 200 10
+  wskip_v1=$(curl -s --max-time 5 "http://$HOST:$WATCH_SKIP_PORT/_livereload")
+  # Across a second boundary, since the version is time(NULL).
+  sleep 2
+  printf 'body{color:green}\n' >> "$wskip_root/css/site.min.css"
+  sleep 2
+  wskip_v2=$(curl -s --max-time 5 "http://$HOST:$WATCH_SKIP_PORT/_livereload")
+  # A path not listed still bumps it, or the assertion above would pass for a
+  # watcher that never fires at all.
+  printf 'changed\n' >> "$wskip_root/index.html"
+  wskip_deadline=$(( $(now_ms) + 5000 ))
+  wskip_v3=$wskip_v2
+  while [[ "$wskip_v3" == "$wskip_v2" && $(now_ms) -lt $wskip_deadline ]]; do
+    sleep 1
+    wskip_v3=$(curl -s --max-time 5 "http://$HOST:$WATCH_SKIP_PORT/_livereload")
+  done
+  stop_matching_servers "$TARGET_EXEC.*-l $wskip_log"
+  rm -rf "$wskip_root"
+  if [[ -n "$wskip_v1" && "$wskip_v1" == "$wskip_v2" \
+        && "$wskip_v3" != "$wskip_v2" ]]; then
+    report_result "--watch-skip does not reload the page" "$wskip_line" 0
+  else
+    report_result "--watch-skip does not reload the page" "$wskip_line" 1 \
+      "Expected the skipped path to leave /_livereload alone and a normal change to bump it. v1:$wskip_v1 v2:$wskip_v2 v3:$wskip_v3"
+  fi
+else
+  skip_test "--watch-skip does not reload the page" \
+    "requires local binary access"
 fi
 
 # Tests - Port binding

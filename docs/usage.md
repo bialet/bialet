@@ -73,6 +73,8 @@ bialet --port=8080 /path/to/app
 | `-k`, `--secret-key-file` | AES-256 key for `Config.encrypt` / `Config.decrypt`: 64 hex chars or a passphrase, outside the app root | None |
 | `-q`, `--quiet`         | Quiet: no browser auto-open, no colored output; with `-T`, no migration or log output | Disabled                            |
 | `-W`, `--no-watch`      | Disable file watching: no live reload, and migrations/cron are not re-run when their file is saved | Disabled (watcher on) |
+| `-R`, `--watch-run`     | Run a command once at startup and again whenever a watched file changes: a generated stylesheet exists before the first request and is rebuilt when a source is saved. Not tied to `dev`; with `--no-watch` only the startup run happens | None |
+| `-S`, `--watch-skip`    | Comma-separated globs (`*.css`, `css/site.min.css`) whose changes are ignored: they neither run `--watch-run` nor reload the browser, so a command whose output lives in the app tree cannot reload the page and rebuild in a loop | None |
 
 Long options that require a value reject an empty one (`--port` alone is an
 error). Unknown options, short or long, are rejected with an error and the

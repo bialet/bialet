@@ -382,6 +382,102 @@ static void atfork_child(void) {
 }
 #endif
 
+/* --watch-run debounce. One save reaches dmon as a burst of events (an editor
+ * writes a temp file, renames it, updates a directory), so without a window
+ * the command would run once per event. 250 ms swallows a burst and is short
+ * enough that a second real save is not dropped. */
+#define WATCH_RUN_DEBOUNCE_MS 250
+
+/* Time of the last --watch-run, for the debounce above. Only the dmon thread
+ * reads or writes it: the startup run happens on the main thread before the
+ * watcher exists and does not touch it. */
+static unsigned long long last_watch_run_ms = 0;
+
+/* Millisecond clock for the debounce. time() has one-second resolution, which
+ * turned a fast double save into a lost rebuild. */
+#ifdef _WIN32
+static unsigned long long watch_now_ms(void) {
+  return (unsigned long long)GetTickCount64();
+}
+#else
+static unsigned long long watch_now_ms(void) {
+  struct timespec ts;
+  if(clock_gettime(CLOCK_MONOTONIC, &ts) != 0)
+    return 0;
+  return (unsigned long long)ts.tv_sec * 1000ULL +
+         (unsigned long long)ts.tv_nsec / 1000000ULL;
+}
+#endif
+
+/* Whole-string glob match for --watch-skip: '*' matches any run of characters
+ * (including '/', so `*.css` also covers `css/site.min.css`), '?' one
+ * character, and every other character itself. */
+static int watch_glob_match(const char* pattern, size_t plen, const char* text) {
+  size_t pi = 0, ti = 0, star_pi = 0, star_ti = 0;
+  int    have_star = 0;
+  while(text[ti] != '\0') {
+    if(pi < plen && pattern[pi] == '*') {
+      have_star = 1;
+      star_pi = ++pi;
+      star_ti = ti;
+    } else if(pi < plen && (pattern[pi] == '?' || pattern[pi] == text[ti])) {
+      pi++;
+      ti++;
+    } else if(have_star) {
+      pi = star_pi;
+      ti = ++star_ti;
+    } else {
+      return 0;
+    }
+  }
+  while(pi < plen && pattern[pi] == '*')
+    pi++;
+  return pi == plen;
+}
+
+/* 1 when [filepath], relative to the app root as dmon reports it, matches one
+ * of the comma-separated globs in --watch-skip. Such a path is not a change:
+ * it neither runs the command nor bumps the live-reload version, which is what
+ * keeps a command writing into the app tree from reloading the browser in a
+ * loop. */
+static int watch_path_skipped(const char* filepath) {
+  const char* list = bialet_config.watch_skip;
+  if(list == NULL || filepath == NULL)
+    return 0;
+  while(*list != '\0') {
+    const char* comma = strchr(list, ',');
+    size_t      plen = comma ? (size_t)(comma - list) : strlen(list);
+    while(plen > 0 && (*list == ' ' || *list == '\t')) {
+      list++;
+      plen--;
+    }
+    while(plen > 0 && (list[plen - 1] == ' ' || list[plen - 1] == '\t'))
+      plen--;
+    if(plen > 0 && watch_glob_match(list, plen, filepath))
+      return 1;
+    if(comma == NULL)
+      break;
+    list = comma + 1;
+  }
+  return 0;
+}
+
+/* Runs --watch-run. It deliberately runs outside run_mutex: system() forks and
+ * atfork_prepare() takes that mutex, so running it under the lock would
+ * deadlock the calling thread. A failing command is reported and the server
+ * keeps serving the previous files, the same way a failing startup migration
+ * does not stop the server. */
+static void run_watch_command(void) {
+  const char* command = bialet_config.watch_run;
+  if(command == NULL || *command == '\0')
+    return;
+  int status = system(command);
+  if(status == -1)
+    message(red("Watch"), "could not run", command);
+  else if(status != 0)
+    message(yellow("Watch"), "command failed", command);
+}
+
 /* Reload files */
 static void trigger_reload_files(const char* filepath) {
   // Cron installs must never be debounced. Cron jobs are installed once at
@@ -414,6 +510,11 @@ static void trigger_reload_files(const char* filepath) {
     if(filepath == NULL) {
       migrate();
       install_cron();
+      // --watch-run gets its startup run here for the same reason migrations
+      // do: main() calls this with a NULL path before the watcher exists and
+      // before the browser opens, so a generated file is in place for the first
+      // request instead of 404ing until the next save.
+      run_watch_command();
     }
   }
 }
@@ -452,6 +553,21 @@ static void dmon_callback(dmon_watch_id watch_id, dmon_action action,
   (void)oldfilepath;
   (void)user;
   if(filepath) {
+    // --watch-skip first: a path listed there is not a change. It has to be
+    // checked before livereload_notify(), or the command's own output would
+    // reload the browser and ask for the build again.
+    if(watch_path_skipped(filepath))
+      return;
+    // --watch-run before the notification: the browser must fetch the file the
+    // command just wrote, not the previous one. The timestamp keeps a save
+    // burst (one write each) down to a single run.
+    if(bialet_config.watch_run != NULL) {
+      unsigned long long now = watch_now_ms();
+      if(now == 0 || now - last_watch_run_ms >= WATCH_RUN_DEBOUNCE_MS) {
+        last_watch_run_ms = now;
+        run_watch_command();
+      }
+    }
     livereload_notify();
     const char* ext = strrchr(filepath, '.');
     if(ext && !strcmp(ext, BIALET_EXTENSION)) {
@@ -1068,6 +1184,18 @@ int main(int argc, char* argv[]) {
   if(bialet_config.no_watch)
     message(yellow("Watch"), "File watching disabled; live reload and "
                              "migration-on-change are off");
+  // Spelled out on every start: --watch-run executes a shell command on every
+  // change, and a flag like that must be visible in the log of whatever process
+  // is running it. A stray one in a service unit is the only realistic way this
+  // reaches a machine that serves real users.
+  if(bialet_config.watch_run != NULL) {
+    if(bialet_config.no_watch)
+      message(yellow("Watch"), "will run", bialet_config.watch_run,
+              "once at startup (watching disabled)");
+    else
+      message(yellow("Watch"), "will run", bialet_config.watch_run,
+              "on every change");
+  }
   // `bialet dev` turns both on for this run only. It used to write them into
   // BIALET_CONFIG, where they stayed on for every later plain `bialet` start
   // on the same database (or a copy of it), and production then served error

@@ -117,7 +117,12 @@ void cli_print_version(void);
   "cached.\n"                                                                       \
   "  -W, --no-watch        Disable file watching: no live reload, and migrations "  \
   "and\n"                                                                           \
-  "                        cron are not re-run when their file is saved\n\n"        \
+  "                        cron are not re-run when their file is saved\n"          \
+  "  -R, --watch-run CMD   Run a command once at startup and again when a "         \
+  "watched\n"                                                                       \
+  "                        file changes; with --no-watch only the startup run\n"    \
+  "  -S, --watch-skip LIST Globs whose changes are ignored: they neither run the\n" \
+  "                        command nor reload the browser; comma-separated\n\n"     \
   "Long options take a value as `--port 8080` or `--port=8080`.\n\n"                \
   "Any other long-form option is rejected as an invalid parameter.\n\n"             \
   "Full documentation: https://bialet.dev/usage.html\n"

@@ -11,7 +11,7 @@
 #ifndef BIALET_CONFIG_H
 #define BIALET_CONFIG_H
 
-#define BIALET_VERSION "1.4.4"
+#define BIALET_VERSION "1.4.5"
 
 /* Core dumps are off (POSIX: RLIMIT_CORE is set to 0 at startup) because the
  * process keeps the deployment key from --secret-key-file in memory for its
@@ -99,6 +99,19 @@ struct BialetConfig {
    * re-run migrations or cron installs and live reload stays off. Migrations
    * and cron still run once at startup. */
   int no_watch;
+
+  /* --watch-run: a shell command run once at startup and again whenever a
+   * watched file changes, the same moment migrations get their second run.
+   * --watch-skip: comma-separated globs whose changes neither start that
+   * command nor bump the live-reload version, which is what keeps a command
+   * writing into the app tree (generated CSS, a bundled JS) from reloading the
+   * browser in a loop.
+   *
+   * Neither depends on `dev`: the trigger is the file watcher, not the browser,
+   * so a plain `bialet` start honors them. With --no-watch only the startup run
+   * happens. */
+  char* watch_run;
+  char* watch_skip;
 
   /* -n / --no-db: serve with a throwaway SQLite file in the system temp
    * directory, unlinked on exit, instead of the app's database. Nothing is

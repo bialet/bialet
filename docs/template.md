@@ -1418,6 +1418,36 @@ With [live reload](live-reload.md) enabled, Bialet watches the whole app
 directory. Every time Tailwind writes a new `style.css`, the browser reloads
 automatically: a full Tailwind + Bialet dev loop with no extra tooling.
 
+#### Alternative: one command, no second terminal
+
+Tailwind has its own `--watch`, so the two-terminal setup above is the simplest
+thing that works. For a generator without one (a `cat` of two files, a small
+script that strips whitespace), `-R`/`--watch-run` runs it for you and `-S`/
+`--watch-skip` keeps its output from reloading the page in a loop:
+
+```bash
+bialet dev -R _scripts/minificar-css -S 'css/site.min.css' .
+```
+
+Or, wrapped so the app has one word to remember:
+
+```sh
+#!/bin/sh
+# _scripts/dev
+exec bialet dev -R _scripts/minificar-css -S 'css/site.min.css' "$@"
+```
+
+The command runs once at startup and again on every change, from the app
+directory, with its output in the terminal. A failure is reported and the
+server keeps serving the previous file. See
+[Live Reload](live-reload.md#regenerating-a-file-on-change) for the details,
+including why the `-S` list is not optional.
+
+This is the exception, not the default. A single hand-written stylesheet needs
+none of it, and a generated one is worth it only when it removes more work than
+it adds: keep the bundle small, keep the JavaScript close to none, and let a
+reverse proxy compress on the way out.
+
 #### Production: one-shot build
 
 Compile once, minified:

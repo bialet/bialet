@@ -51,6 +51,8 @@ typedef enum {
   CLI_OPT_QUIET,
   CLI_OPT_CACHE,
   CLI_OPT_NO_WATCH,
+  CLI_OPT_WATCH_RUN,
+  CLI_OPT_WATCH_SKIP,
   CLI_OPT_NO_DB,
   CLI_OPT_COUNT
 } CliOptId;
@@ -85,6 +87,8 @@ static const CliOptSpec cli_opts[] = {
     {"quiet", 'q', 0},
     {"cache", 'x', 0},
     {"no-watch", 'W', 0},
+    {"watch-run", 'R', 1},
+    {"watch-skip", 'S', 1},
     {"no-db", 'n', 0},
 };
 
@@ -341,6 +345,12 @@ static void set_option(CliOptId id, const char* value, struct BialetConfig* conf
       break;
     case CLI_OPT_NO_WATCH:
       config->no_watch = 1;
+      break;
+    case CLI_OPT_WATCH_RUN:
+      config->watch_run = (char*)value;
+      break;
+    case CLI_OPT_WATCH_SKIP:
+      config->watch_skip = (char*)value;
       break;
     case CLI_OPT_NO_DB:
       config->no_db = 1;

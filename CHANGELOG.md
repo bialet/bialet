@@ -4,6 +4,24 @@ Releases 1.2.6–1.2.13 were tagged and published on the
 [releases page](https://github.com/bialet/bialet/releases); this file resumes at
 1.2.14.
 
+## 1.4.5 — 2026-12-13
+
+### Added
+
+- `-R`/`--watch-run` and `-S`/`--watch-skip`: run a command when a watched file
+  changes. An app whose stylesheet is generated from sources (two files
+  concatenated, whitespace stripped) no longer needs a second terminal with a
+  tool-specific watcher: `bialet dev -R _scripts/minificar-css -S
+  'css/site.min.css'` builds it once at startup, before the browser opens, and
+  again on every save. `--watch-skip` lists the paths whose changes are not
+  changes (comma-separated globs; `*` crosses `/`): they neither run the command
+  nor bump `/_livereload`, which is what stops a command that writes its output
+  inside the app tree from reloading the page and regenerating in a loop. Both
+  are watcher options, not `dev` ones: a plain `bialet` start honors them, and
+  `--no-watch` reduces `--watch-run` to its startup run. A command that fails is
+  reported (`Watch command failed ...`) and the server keeps serving the
+  previous files, the way a failed startup migration does not stop it.
+
 ## 1.4.4 — 2026-12-13
 
 ### Fixed
