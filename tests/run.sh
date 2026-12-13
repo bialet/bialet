@@ -23,14 +23,29 @@ export QUIET
 # Parameters
 TARGET_EXEC="${args[0]:-./build/bialet}"
 HOST="${args[1]:-127.0.0.1}"
-PORT="${args[2]:-7200}"
-ECHO_PORT="${args[3]:-7100}"
-SHOW_ERRORS_PORT="${args[4]:-7101}"
-DEV_PORT="${args[5]:-7102}"
-CRON_PORT="${args[6]:-7103}"
-MULTIPART_PORT="${args[7]:-7104}"
-ROOT_STDERR_PORT="${args[8]:-7105}"
-HEALTH_PORT="${args[9]:-7106}"
+# An explicit port is still honored for the documented usage. Without one the
+# main server is started with -p 0 and the suite reads the port the kernel
+# assigned from the startup banner (see start_test_server in util.sh), so a
+# busy default port never breaks a run. Testing an already-running server ("-")
+# keeps a default, since this script cannot read that server's banner.
+if [[ "$TARGET_EXEC" == "-" ]]; then
+  PORT="${args[2]:-7200}"
+else
+  PORT="${args[2]:-}"
+fi
+# The auxiliary servers started by individual tests always get a kernel-assigned
+# port too; these are just the names their port lands in. In "-" mode the echo
+# server is started by hand, so its port has to be known up front.
+ECHO_PORT=""
+SHOW_ERRORS_PORT=""
+DEV_PORT=""
+CRON_PORT=""
+MULTIPART_PORT=""
+ROOT_STDERR_PORT=""
+HEALTH_PORT=""
+if [[ "$TARGET_EXEC" == "-" ]]; then
+  ECHO_PORT="${args[3]:-7100}"
+fi
 
 # The Windows binary is cross-compiled on Linux and exercised under Wine. Two
 # tests rely on POSIX semantics Wine does not reproduce and fail identically on
@@ -43,10 +58,8 @@ source "$(dirname "$0")/util.sh"
 
 # Start echo server used by the Http.* method tests (POST/PUT/DELETE targets)
 if [[ "$TARGET_EXEC" != "-" ]]; then
-  require_free_port "$HOST" "$ECHO_PORT" "echo server"
-  $TARGET_EXEC -h $HOST -p $ECHO_PORT -l /tmp/tests-echo.log "$(dirname "$0")/echo" > /dev/null 2>&1 &
-  disown
-  wait_port "$HOST" "$ECHO_PORT" 10
+  start_test_server ECHO_PORT - -h "$HOST" -l /tmp/tests-echo.log \
+    "$(dirname "$0")/echo"
 fi
 
 # Capability detection for TARGET_EXEC "-" (no local binary, testing against
@@ -112,11 +125,8 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
 var n = `SELECT COUNT(*) FROM nodb_probe`.toNum
 return "NODBDB|%(n)"
 WREN
-  require_free_port "$HOST" "$CRON_PORT" "no-db server"
-  "$TARGET_EXEC" -h "$HOST" -p "$CRON_PORT" --no-db "$nodb_root" > "$nodb_log" 2>&1 &
-  nodb_pid=$!
-  disown
-  wait_port "$HOST" "$CRON_PORT" 10
+  start_test_server CRON_PORT "$nodb_log" -h "$HOST" --no-db "$nodb_root"
+  nodb_pid=$SERVER_PID
   nodb_static=$(curl -s --max-time 5 "http://$HOST:$CRON_PORT/index.html")
   nodb_probe=$(curl -s --max-time 5 "http://$HOST:$CRON_PORT/probe")
   nodb_tmpdb=$(sed -n 's/.*throwaway in \([^ ]*\) .*/\1/p' "$nodb_log" | head -1)
@@ -644,23 +654,20 @@ WREN
     -r 'Config.set("BIALET_TIMEZONE", "Pacific/Kiritimati")' "$tz_root" \
     > /dev/null 2>&1
   tz_log="$tz_run/server.log"
-  require_free_port "$HOST" "$CRON_PORT" "timezone server"
   # TZ=UTC on purpose: the log prefix used to print the process zone, so the
   # two zones have to be provably different (Pacific/Kiritimati is UTC+14).
   # The hour is read on both sides of the run so a boundary crossing cannot
   # make the assertion flaky.
   tz_zone_hour_before=$(TZ=Pacific/Kiritimati date +'%Y-%m-%d %H')
   tz_utc_hour_before=$(TZ=UTC date +'%Y-%m-%d %H')
-  TZ=UTC "$TARGET_EXEC" -h "$HOST" -p "$CRON_PORT" -d "$tz_run/tz.sqlite3" \
-    "$tz_root" > "$tz_log" 2>&1 &
-  disown
-  wait_port "$HOST" "$CRON_PORT" 10
+  TZ=UTC start_test_server CRON_PORT "$tz_log" -h "$HOST" \
+    -d "$tz_run/tz.sqlite3" "$tz_root"
   tz_request=$(curl -s --max-time 5 "http://$HOST:$CRON_PORT/index")
   tz_db_request=$(curl -s --max-time 5 "http://$HOST:$CRON_PORT/tzdb")
   # The cron thread runs its first pass right after startup; one more second
   # covers a slow scheduler without waiting for the next minute.
   sleep 1
-  stop_matching_servers "$TARGET_EXEC -h $HOST -p $CRON_PORT -d $tz_run/tz.sqlite3 $tz_root"
+  stop_matching_servers "$TARGET_EXEC.*-d $tz_run/tz.sqlite3 $tz_root"
   tz_zone_hour_after=$(TZ=Pacific/Kiritimati date +'%Y-%m-%d %H')
   tz_expected="|Pacific/Kiritimati|2023-11-15 12:13:20"
   if [[ "$tz_request" == "TZREQUEST$tz_expected" ]] \
@@ -814,17 +821,13 @@ if [[ "$TARGET_EXEC" != "-" && "$IS_WINE" -eq 0 ]]; then
   if [[ -n "$health_lan_ip" ]]; then
     health_root=$(mktemp -d)
     printf 'return "health"\n' > "$health_root/index.wren"
-    require_free_port "127.0.0.1" "$HEALTH_PORT" "health server"
-    "$TARGET_EXEC" -q -h 0.0.0.0 -p "$HEALTH_PORT" \
-      -l /tmp/tests-health.log "$health_root" > /dev/null 2>&1 &
-    disown
-    wait_port "127.0.0.1" "$HEALTH_PORT" 10
+    start_test_server HEALTH_PORT - -q -h 0.0.0.0 \
+      -l /tmp/tests-health.log "$health_root"
     health_local=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 \
       "http://127.0.0.1:$HEALTH_PORT/_health")
     health_remote=$(curl -s -o /dev/null -w "%{http_code}" --noproxy '*' \
       --max-time 5 "http://$health_lan_ip:$HEALTH_PORT/_health")
-    stop_matching_servers \
-      "$TARGET_EXEC -q -h 0.0.0.0 -p $HEALTH_PORT -l /tmp/tests-health.log"
+    stop_matching_servers "$TARGET_EXEC.*-l /tmp/tests-health.log"
     rm -rf "$health_root"
     if [[ "$health_local" == "200" && "$health_remote" == "403" ]]; then
       report_result "Health endpoint local only    " "$health_lan_line" 0
@@ -1034,15 +1037,12 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
   printf 'Response.status(418)\nreturn <div><h1>WREN-500-PAGE</h1></div>\n' > "$errpage_root/500.wren"
   printf 'return "ok"\n' > "$errpage_root/index.wren"
   printf 'var value = null\nreturn value.get("missing")\n' > "$errpage_root/boom.wren"
-  require_free_port "$HOST" "$CRON_PORT" "error page server"
-  "$TARGET_EXEC" -h "$HOST" -p "$CRON_PORT" "$errpage_root" > /dev/null 2>&1 &
-  disown
-  wait_port "$HOST" "$CRON_PORT" 10
+  start_test_server CRON_PORT - -h "$HOST" "$errpage_root"
   errpage_404=$(curl -s -o /tmp/bialet-errpage-404 -w "%{http_code}" \
     "http://$HOST:$CRON_PORT/missing-page")
   errpage_500=$(curl -s -o /tmp/bialet-errpage-500 -w "%{http_code}" \
     "http://$HOST:$CRON_PORT/boom")
-  stop_matching_servers "$TARGET_EXEC -h $HOST -p $CRON_PORT $errpage_root"
+  stop_matching_servers "$TARGET_EXEC.*$errpage_root"
   rm -rf "$errpage_root"
   if [[ "$errpage_404" == "404" ]] \
      && grep -q "WREN-404-PAGE" /tmp/bialet-errpage-404 2>/dev/null \
@@ -1073,11 +1073,7 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
     local args=()
     [[ -n "$flag" ]] && args+=("$flag")
     printf 'return "%s"\n' "$first" > "$cache_root/index.wren"
-    require_free_port "$HOST" "$CRON_PORT" "cache server"
-    "$TARGET_EXEC" "${args[@]}" -h "$HOST" -p "$CRON_PORT" "$cache_root" \
-      > /dev/null 2>&1 &
-    disown
-    wait_port "$HOST" "$CRON_PORT" 10
+    start_test_server CRON_PORT - "${args[@]}" -h "$HOST" "$cache_root"
     local got_first got_second got_touched
     got_first=$(curl -s --max-time 5 "http://$HOST:$CRON_PORT/")
     printf 'return "%s"\n' "$second" > "$cache_root/index.wren"
@@ -1087,7 +1083,7 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
     # refreshed; with -x off the file is simply read again.
     touch "$cache_root/index.wren"
     got_touched=$(curl -s --max-time 5 "http://$HOST:$CRON_PORT/")
-    pgrep -f -- "$TARGET_EXEC.*-p $CRON_PORT $cache_root" \
+    pgrep -f -- "$TARGET_EXEC.*$cache_root" \
       2>/dev/null | xargs -I {} kill -9 {} 2>/dev/null
     # Let the port go before the next case starts a server on it.
     for _ in $(seq 1 20); do
@@ -1138,16 +1134,12 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
   start_replay_server() {
     local fault=$1
     : > "$replay_log"
-    require_free_port "$HOST" "$CRON_PORT" "replay server"
     BIALET_CACHE_TRACE=1 BIALET_CACHE_FAULT="$fault" \
-      "$TARGET_EXEC" -h "$HOST" -p "$CRON_PORT" "$replay_root" \
-      >> "$replay_log" 2>&1 &
-    disown
-    wait_port "$HOST" "$CRON_PORT" 10
+      start_test_server CRON_PORT "$replay_log" -h "$HOST" "$replay_root"
   }
 
   stop_replay_server() {
-    pgrep -f -- "$TARGET_EXEC.*-p $CRON_PORT $replay_root" \
+    pgrep -f -- "$TARGET_EXEC.*$replay_root" \
       2>/dev/null | xargs -I {} kill -9 {} 2>/dev/null
     for _ in $(seq 1 20); do
       check_port "$HOST" "$CRON_PORT" 0.2 || break
@@ -1235,15 +1227,12 @@ if [[ "$TARGET_EXEC" != "-" && "$IS_WINE" == 0 ]]; then
   httpbig_root=$(mktemp -d)
   httpbig_run=$(mktemp -d)
   head -c 12582912 /dev/zero | tr '\0' 'A' > "$httpbig_root/big.txt"
-  require_free_port "$HOST" "$CRON_PORT" "large Http.get server"
-  "$TARGET_EXEC" -h "$HOST" -p "$CRON_PORT" -q -d "$httpbig_run/srv.db" \
-    "$httpbig_root" > /dev/null 2>&1 &
-  disown
-  wait_port "$HOST" "$CRON_PORT" 10
+  start_test_server CRON_PORT - -h "$HOST" -q -d "$httpbig_run/srv.db" \
+    "$httpbig_root"
   httpbig_exec=$(realpath "$TARGET_EXEC")
   httpbig_out=$(cd "$httpbig_run" && "$httpbig_exec" -r \
     "System.print(\"httpbig:%(Http.get(\"http://$HOST:$CRON_PORT/big.txt\").byteCount_)\")" 2>&1)
-  stop_matching_servers "$TARGET_EXEC -h $HOST -p $CRON_PORT -q -d $httpbig_run"
+  stop_matching_servers "$TARGET_EXEC.*-d $httpbig_run/srv.db"
   rm -rf "$httpbig_root" "$httpbig_run"
   if [[ "$httpbig_out" == *"httpbig:12582912"* ]]; then
     report_result "Large Http.get body          " "$httpbig_line" 0
@@ -1266,11 +1255,8 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
   ckey_log=$(mktemp)
   printf 'return "ckey-route"\n' > "$ckey_root/r.wren"
   for i in $(seq 1 260); do printf 'return "%s"\n' "$i" > "$ckey_root/f$i.wren"; done
-  require_free_port "$HOST" "$CRON_PORT" "cache key server"
-  BIALET_CACHE_TRACE=1 "$TARGET_EXEC" -x -h "$HOST" -p "$CRON_PORT" "$ckey_root" \
-    >> "$ckey_log" 2>&1 &
-  disown
-  wait_port "$HOST" "$CRON_PORT" 10
+  BIALET_CACHE_TRACE=1 start_test_server CRON_PORT "$ckey_log" -x -h "$HOST" \
+    "$ckey_root"
   ckey_bodies=""
   for slashes in / // /// //// ///// /; do
     ckey_bodies+=$(curl -s --path-as-is --max-time 10 "http://$HOST:$CRON_PORT${slashes}r")
@@ -1284,7 +1270,7 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
     if (( i % 8 == 0 )); then wait; fi
   done
   wait
-  stop_matching_servers "$TARGET_EXEC -x -h $HOST -p $CRON_PORT $ckey_root"
+  stop_matching_servers "$TARGET_EXEC.*$ckey_root"
   ckey_max=$(sed -n 's/.*user: compiled, entries \([0-9]*\).*/\1/p' "$ckey_log" | sort -n | tail -1)
   rm -rf "$ckey_root" "$ckey_log"
   if [[ "$ckey_bodies" == "$(printf 'ckey-route%.0s' 1 2 3 4 5 6)" \
@@ -1419,12 +1405,8 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
   md_scan_db="$(mktemp /tmp/bialet-mdscan.XXXXXX)"
   md_scan_body="$(mktemp /tmp/bialet-mdscan-body.XXXXXX)"
   head -c 786432 /dev/zero | tr '\0' '[' > "$md_scan_body"
-  require_free_port "$HOST" "$MULTIPART_PORT" "markdown scan server"
-  "$TARGET_EXEC" -h "$HOST" -p "$MULTIPART_PORT" -l /tmp/tests-mdscan.log \
-    -m 512 -M 1024 -b 768 -d "$md_scan_db" "$(dirname "$0")" \
-    > /dev/null 2>&1 &
-  disown
-  wait_port "$HOST" "$MULTIPART_PORT" 10
+  start_test_server MULTIPART_PORT - -h "$HOST" -l /tmp/tests-mdscan.log \
+    -m 512 -M 1024 -b 768 -d "$md_scan_db" "$(dirname "$0")"
   md_scan_time=$(curl -s -o /dev/null -w "%{time_total}" --max-time 30 \
     -H "Content-Type: text/plain" --data-binary "@$md_scan_body" \
     "http://$HOST:$MULTIPART_PORT/md-body")
@@ -1438,7 +1420,7 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
     --data-binary '![i](j)' "http://$HOST:$MULTIPART_PORT/md-body")
   md_scan_text=$(curl -s --max-time 10 -H "Content-Type: text/plain" \
     --data-binary '[x] ![y]' "http://$HOST:$MULTIPART_PORT/md-body")
-  stop_matching_servers "$TARGET_EXEC -h $HOST -p $MULTIPART_PORT -l /tmp/tests-mdscan.log"
+  stop_matching_servers "$TARGET_EXEC.*-l /tmp/tests-mdscan.log"
   rm -f "$md_scan_body" "$md_scan_db" "$md_scan_db"-*
   md_scan_result="time:${md_scan_time} head:${md_scan_head} link:${md_scan_link} img:${md_scan_img} text:${md_scan_text}"
   if [[ "$md_scan_head" != "<p>[[[[" ]] ||
@@ -1866,12 +1848,8 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
   mp_db="$(mktemp /tmp/bialet-mp-big.XXXXXX)"
   mp_big="$(mktemp /tmp/bialet-mp-big-file.XXXXXX)"
   head -c 5242880 /dev/zero > "$mp_big" 2>/dev/null
-  require_free_port "$HOST" "$MULTIPART_PORT" "multipart server"
-  "$TARGET_EXEC" -h "$HOST" -p "$MULTIPART_PORT" -l /tmp/tests-multipart.log \
-    -m 5300 -M 10600 -b 10500 -u 10MB -d "$mp_db" "$(dirname "$0")" \
-    > /dev/null 2>&1 &
-  disown
-  wait_port "$HOST" "$MULTIPART_PORT" 10
+  start_test_server MULTIPART_PORT - -h "$HOST" -l /tmp/tests-multipart.log \
+    -m 5300 -M 10600 -b 10500 -u 10MB -d "$mp_db" "$(dirname "$0")"
   mp_big_body=$(curl -s --max-time 60 -F "a=before" -F "excel=@$mp_big" \
     -F "b=after" "http://$HOST:$MULTIPART_PORT/multipart")
   # Many parts with no blank line after their headers: each one used to rescan
@@ -1889,7 +1867,7 @@ open('$mp_many', 'w').write(b * 100000 + '--BND--\r\n')"
   fi
   mp_big_alive=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 \
     "http://$HOST:$MULTIPART_PORT/multipart")
-  stop_matching_servers "$TARGET_EXEC -h $HOST -p $MULTIPART_PORT -l /tmp/tests-multipart.log"
+  stop_matching_servers "$TARGET_EXEC.*-l /tmp/tests-multipart.log"
   rm -f "$mp_big" "$mp_db" "$mp_db"-*
   if [[ "$mp_big_body" == "a=before|b=after|"*"|file="*":5242880" \
         && "$mp_many_code" != "000" && "$mp_big_alive" == "200" ]]; then
@@ -1913,11 +1891,8 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
   _test_start_ms=$(now_ms)
   cap_db="$(mktemp /tmp/bialet-cap.XXXXXX)"
   cap_body="$(mktemp /tmp/bialet-cap-body.XXXXXX)"
-  require_free_port "$HOST" "$MULTIPART_PORT" "upload ceiling server"
-  "$TARGET_EXEC" -h "$HOST" -p "$MULTIPART_PORT" -l /tmp/tests-cap.log \
-    -d "$cap_db" "$(dirname "$0")" > /dev/null 2>&1 &
-  disown
-  wait_port "$HOST" "$MULTIPART_PORT" 10
+  start_test_server MULTIPART_PORT - -h "$HOST" -l /tmp/tests-cap.log \
+    -d "$cap_db" "$(dirname "$0")"
   cap_first="skipped"
   cap_last="skipped"
   cap_usage="skipped"
@@ -1961,7 +1936,7 @@ open('$cap_many_body', 'w').write(''.join(parts) + '--zz--\r\n')"
       "http://$HOST:$MULTIPART_PORT/multipart-files")
     rm -f "$cap_many_body"
   fi
-  stop_matching_servers "$TARGET_EXEC -h $HOST -p $MULTIPART_PORT -l /tmp/tests-cap.log"
+  stop_matching_servers "$TARGET_EXEC.*-l /tmp/tests-cap.log"
   rm -f "$cap_body" "$cap_db" "$cap_db"-*
   if [[ "$cap_first" == "200" && "$cap_last" == "200" \
         && "$cap_usage" == "rows:4096|index:true|scan:|evict:true" \
@@ -1991,9 +1966,13 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
   for log_guard_file in "$(dirname "$0")/inside-root.log" \
                         "$(dirname "$0")/.well-known/inside-root.log"; do
     rm -f "$log_guard_file"
-    require_free_port "$HOST" "$MULTIPART_PORT" "log path guard server"
-    "$TARGET_EXEC" -h "$HOST" -p "$MULTIPART_PORT" -l "$log_guard_file" \
-      -d "$log_guard_db" "$(dirname "$0")" > /tmp/tests-logguard.out 2>&1 &
+    # Starts and must refuse: no port is ever bound, but -p 0 keeps the check
+    # independent of whatever ports are in use. No disown here, so the exit
+    # status stays waitable below.
+    : > /tmp/tests-logguard.out
+    : > "$log_guard_file"
+    "$TARGET_EXEC" -h "$HOST" -p 0 -l "$log_guard_file" -d "$log_guard_db" \
+      "$(dirname "$0")" > /tmp/tests-logguard.out 2>&1 &
     log_guard_pid=$!
     for _ in $(seq 1 20); do
       kill -0 "$log_guard_pid" 2>/dev/null || break
@@ -2001,12 +1980,12 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
     done
     if kill -0 "$log_guard_pid" 2>/dev/null; then
       log_guard_state="started"
-      stop_matching_servers "$TARGET_EXEC -h $HOST -p $MULTIPART_PORT -l $log_guard_file"
+      stop_matching_servers "$TARGET_EXEC.*-l $log_guard_file"
     else
       wait "$log_guard_pid" 2>/dev/null
       log_guard_state="exit:$?"
     fi
-    stop_matching_servers "$TARGET_EXEC -h $HOST -p $MULTIPART_PORT -l $log_guard_file"
+    stop_matching_servers "$TARGET_EXEC.*-l $log_guard_file"
     rm -f "$log_guard_file"
     if [[ "$log_guard_state" != "exit:11" ]] ||
        ! grep -q "log file inside the app root" /tmp/tests-logguard.out; then
@@ -2032,14 +2011,11 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
   memclamp_line=$LINENO
   _test_start_ms=$(now_ms)
   memclamp_db="$(mktemp /tmp/bialet-memclamp.XXXXXX)"
-  require_free_port "$HOST" "$CRON_PORT" "memory clamp server"
-  "$TARGET_EXEC" -h "$HOST" -p "$CRON_PORT" -m 1024 -M 256 -d "$memclamp_db" \
-    -l /tmp/tests-memclamp.log "$(dirname "$0")" > /dev/null 2>&1 &
-  disown
-  wait_port "$HOST" "$CRON_PORT" 10
+  start_test_server CRON_PORT - -h "$HOST" -m 1024 -M 256 -d "$memclamp_db" \
+    -l /tmp/tests-memclamp.log "$(dirname "$0")"
   memclamp_code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 \
     "http://$HOST:$CRON_PORT/get?foo=bar")
-  stop_matching_servers "$TARGET_EXEC -h $HOST -p $CRON_PORT -m 1024 -M 256"
+  stop_matching_servers "$TARGET_EXEC.*-d $memclamp_db"
   memclamp_restarts=$(grep -c "Restarting" /tmp/tests-memclamp.log 2>/dev/null)
   rm -f "$memclamp_db" "$memclamp_db"-* /tmp/tests-memclamp.log
   if [[ "$memclamp_code" == "200" && "${memclamp_restarts:-0}" == "0" ]]; then
@@ -2064,12 +2040,9 @@ if [[ "$TARGET_EXEC" != "-" && "$IS_WINE" == 0 ]]; then
   cpukill_root=$(mktemp -d)
   cpukill_db=$(mktemp /tmp/bialet-cpukill.XXXXXX)
   printf 'return "alive"\n' > "$cpukill_root/index.wren"
-  require_free_port "$HOST" "$CRON_PORT" "worker restart server"
-  "$TARGET_EXEC" -h "$HOST" -p "$CRON_PORT" -q -c 1 -C 2 -d "$cpukill_db" \
-    "$cpukill_root" > /dev/null 2>&1 &
-  cpukill_sup=$!
-  disown
-  wait_port "$HOST" "$CRON_PORT" 10
+  start_test_server CRON_PORT - -h "$HOST" -q -c 1 -C 2 -d "$cpukill_db" \
+    "$cpukill_root"
+  cpukill_sup=$SERVER_PID
   for _ in $(seq 1 11); do
     # wait_http, not wait_port: the supervisor keeps the listener, so a connect
     # succeeds even while there is no worker behind it.
@@ -2084,7 +2057,7 @@ if [[ "$TARGET_EXEC" != "-" && "$IS_WINE" == 0 ]]; then
   done
   wait_http "http://$HOST:$CRON_PORT/" 200 10
   cpukill_after=$(curl -s --max-time 5 "http://$HOST:$CRON_PORT/")
-  stop_matching_servers "$TARGET_EXEC -h $HOST -p $CRON_PORT -q -c 1 -C 2"
+  stop_matching_servers "$TARGET_EXEC.*-d $cpukill_db"
   rm -rf "$cpukill_root" "$cpukill_db" "$cpukill_db"-*
   if [[ "$cpukill_after" == "alive" ]]; then
     report_result "Killed workers keep restarting" "$cpukill_line" 0
@@ -2123,11 +2096,8 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
   accesslog_root=$(mktemp -d)
   accesslog_file=$(mktemp /tmp/bialet-access.XXXXXX)
   printf 'return "access log body"\n' > "$accesslog_root/index.wren"
-  require_free_port "$HOST" "$MULTIPART_PORT" "access log server"
-  "$TARGET_EXEC" -q -h "$HOST" -p "$MULTIPART_PORT" -l "$accesslog_file" \
-    "$accesslog_root" > /dev/null 2>&1 &
-  disown
-  wait_port "$HOST" "$MULTIPART_PORT" 10
+  start_test_server MULTIPART_PORT - -q -h "$HOST" -l "$accesslog_file" \
+    "$accesslog_root"
   curl -s -o /dev/null --max-time 5 "http://$HOST:$MULTIPART_PORT/?probe=1"
   curl -s -o /dev/null --max-time 5 \
     "http://$HOST:$MULTIPART_PORT/definitely-missing"
@@ -2138,8 +2108,7 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
     'Request GET /definitely-missing status=404 bytes=[0-9]+ duration_ms=[0-9]+$')
   accesslog_head=$(tr -d '\r' < "$accesslog_file" | grep -Ec \
     'Request HEAD /\?probe=1 status=200 bytes=0 duration_ms=[0-9]+$')
-  stop_matching_servers \
-    "$TARGET_EXEC -q -h $HOST -p $MULTIPART_PORT -l $accesslog_file"
+  stop_matching_servers "$TARGET_EXEC.*-l $accesslog_file"
   rm -rf "$accesslog_root" "$accesslog_file"
   if [[ "$accesslog_hit" == "1" && "$accesslog_miss" == "1" &&
         "$accesslog_head" == "1" ]]; then
@@ -2166,10 +2135,8 @@ if [[ "$TARGET_EXEC" != "-" ]] && command -v python3 >/dev/null 2>&1; then
   # production default) made this test cost 15 s.
   stall_root=$(mktemp -d)
   printf 'return "ok"\n' > "$stall_root/index.wren"
-  require_free_port "$HOST" "$CRON_PORT" "stalled body server"
-  BIALET_SOCKET_TIMEOUT_MS=1000 "$TARGET_EXEC" -h "$HOST" -p "$CRON_PORT" -q \
-    "$stall_root" > /dev/null 2>&1 &
-  disown
+  BIALET_SOCKET_TIMEOUT_MS=1000 start_test_server CRON_PORT - -h "$HOST" -q \
+    "$stall_root"
   wait_http "http://$HOST:$CRON_PORT/" 200 10
   stall_out=$(python3 - "$HOST" "$CRON_PORT" <<'PY'
 import socket, sys, time
@@ -2215,7 +2182,7 @@ print("baseline=%.2f body=%.2f started=%.2f drain=%.2f" %
       (baseline, body, started_body, drain))
 PY
 )
-  stop_matching_servers "$TARGET_EXEC -h $HOST -p $CRON_PORT -q $stall_root"
+  stop_matching_servers "$TARGET_EXEC.*$stall_root"
   rm -rf "$stall_root"
   stall_body=$(printf '%s' "$stall_out" | sed -n 's/.*body=\([0-9.]*\).*/\1/p')
   stall_drain=$(printf '%s' "$stall_out" | sed -n 's/.*drain=\([0-9.]*\).*/\1/p')
@@ -2483,7 +2450,7 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
 
   secret_case() { # label file expected-text
     local label="$1" file="$2" needle="$3" out code
-    out=$("$TARGET_EXEC" -h "$HOST" -p "$CRON_PORT" "$secret_root" -k "$file" 2>&1)
+    out=$("$TARGET_EXEC" -h "$HOST" -p 0 "$secret_root" -k "$file" 2>&1)
     code=$?
     if [[ "$code" == "0" ]] || [[ "$out" != *"$needle"* ]]; then
       secret_guard_ok=0
@@ -2549,12 +2516,12 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
     db_link_dir=$(mktemp -d)
     ln -s "$db_link_root/data.sqlite3" "$db_link_dir/link.sqlite3"
     db_link_out=$(mktemp)
-    "$TARGET_EXEC" -h "$HOST" -p "$CRON_PORT" -d "$db_link_dir/link.sqlite3" \
-      "$db_link_root" > "$db_link_out" 2>&1 &
-    db_link_pid=$!
+    start_test_server db_link_port "$db_link_out" -h "$HOST" \
+      -d "$db_link_dir/link.sqlite3" "$db_link_root"
+    db_link_pid=$SERVER_PID
     for _ in $(seq 1 30); do kill -0 "$db_link_pid" 2>/dev/null || break; sleep 0.1; done
     if kill -0 "$db_link_pid" 2>/dev/null; then
-      stop_matching_servers "$TARGET_EXEC -h $HOST -p $CRON_PORT -d $db_link_dir"
+      stop_matching_servers "$TARGET_EXEC.*-d $db_link_dir"
       db_guard_ok=0
       printf '      dangling symlink: server started instead of refusing\n'
     elif ! grep -q "Database inside the app root" "$db_link_out"; then
@@ -2568,12 +2535,12 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
   db_wk_root=$(mktemp -d)
   mkdir -p "$db_wk_root/.well-known"
   db_wk_out=$(mktemp)
-  "$TARGET_EXEC" -h "$HOST" -p "$CRON_PORT" -d .well-known/app.db "$db_wk_root" \
-    > "$db_wk_out" 2>&1 &
-  db_wk_pid=$!
+  start_test_server db_wk_port "$db_wk_out" -h "$HOST" \
+    -d .well-known/app.db "$db_wk_root"
+  db_wk_pid=$SERVER_PID
   for _ in $(seq 1 30); do kill -0 "$db_wk_pid" 2>/dev/null || break; sleep 0.1; done
   if kill -0 "$db_wk_pid" 2>/dev/null; then
-    stop_matching_servers "$TARGET_EXEC -h $HOST -p $CRON_PORT -d .well-known/app.db"
+    stop_matching_servers "$TARGET_EXEC.*-d .well-known/app.db"
     db_guard_ok=0
     printf '      .well-known database: server started instead of refusing\n'
   elif ! grep -q "Database inside the app root" "$db_wk_out"; then
@@ -3688,11 +3655,8 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
   quiet_root_db="$(mktemp /tmp/bialet-quiet-root-db.XXXXXX)"
   printf 'return <h1>Quiet Root</h1>\n' > "$quiet_root/index.wren"
   printf 'return <h1>Quiet Page</h1>\n' > "$quiet_root/page.wren"
-  require_free_port "$HOST" "$ROOT_STDERR_PORT" "root stderr server"
-  "$TARGET_EXEC" -h "$HOST" -p "$ROOT_STDERR_PORT" -l "$quiet_root_log" \
-    -d "$quiet_root_db" "$quiet_root" > "$quiet_root_out" 2>&1 &
-  disown
-  wait_port "$HOST" "$ROOT_STDERR_PORT" 10
+  start_test_server ROOT_STDERR_PORT "$quiet_root_out" -h "$HOST" \
+    -l "$quiet_root_log" -d "$quiet_root_db" "$quiet_root"
   quiet_root_code=$(curl -s -o /dev/null -w "%{http_code}" \
     "http://$HOST:$ROOT_STDERR_PORT/")
   quiet_root_body=$(curl -s "http://$HOST:$ROOT_STDERR_PORT/")
@@ -3719,7 +3683,7 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
     quiet_long_expected_code=414
     quiet_long_expected_log=1
   fi
-  stop_matching_servers "$TARGET_EXEC -h $HOST -p $ROOT_STDERR_PORT"
+  stop_matching_servers "$TARGET_EXEC.*-l $quiet_root_log"
   rm -rf "$quiet_root" "$quiet_root_out" "$quiet_root_log" "$quiet_root_db" \
     "$quiet_root_db"-*
   if [[ "$quiet_root_code" == "200" && "$quiet_root_body" == *"Quiet Root"* \
@@ -3748,11 +3712,8 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
   show_errors_line=$LINENO
   _test_start_ms=$(now_ms)
   show_root="$(dirname "$0")/show-errors"
-  require_free_port "$HOST" "$SHOW_ERRORS_PORT" "show-errors server"
-  "$TARGET_EXEC" -h "$HOST" -p "$SHOW_ERRORS_PORT" -l /tmp/tests-show-errors.log \
-    "$show_root" > /dev/null 2>&1 &
-  disown
-  wait_port "$HOST" "$SHOW_ERRORS_PORT" 10
+  start_test_server SHOW_ERRORS_PORT - -h "$HOST" \
+    -l /tmp/tests-show-errors.log "$show_root"
   show_code=$(curl -s -o /dev/null -w "%{http_code}" \
     "http://$HOST:$SHOW_ERRORS_PORT/broken")
   show_body=$(curl -s "http://$HOST:$SHOW_ERRORS_PORT/broken")
@@ -3760,7 +3721,7 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
   show_run_code=$(curl -s -o /dev/null -w "%{http_code}" \
     "http://$HOST:$SHOW_ERRORS_PORT/boom")
   show_run_body=$(curl -s "http://$HOST:$SHOW_ERRORS_PORT/boom")
-  stop_matching_servers "$TARGET_EXEC -h $HOST -p $SHOW_ERRORS_PORT -l /tmp/tests-show-errors.log"
+  stop_matching_servers "$TARGET_EXEC.*-l /tmp/tests-show-errors.log"
   if [[ "$show_code" == "500" && "$show_body" == *"Compilation Error"* \
         && "$show_body" != *"Oops! Something broke"* \
         && "$show_run_code" == "500" && "$show_run_body" == *"Runtime Error"* \
@@ -3775,7 +3736,7 @@ else
 fi
 
 if [[ "$TARGET_EXEC" != "-" ]]; then
-  stop_matching_servers "$TARGET_EXEC -h $HOST -p $ECHO_PORT -l /tmp/tests-echo.log"
+  stop_matching_servers "$TARGET_EXEC.*-l /tmp/tests-echo.log"
 fi
 
 # Tests - Cron reload
@@ -3795,11 +3756,7 @@ if [[ "$TARGET_EXEC" != "-" && -z "$BIALET_SKIP_CRON_RELOAD_TEST" ]]; then
   _test_start_ms=$(now_ms)
   cron_root=$(mktemp -d)
   rm -f /tmp/tests-cron.log
-  require_free_port "$HOST" "$CRON_PORT" "cron reload server"
-  "$TARGET_EXEC" -h "$HOST" -p "$CRON_PORT" -l /tmp/tests-cron.log \
-    "$cron_root" > /dev/null 2>&1 &
-  disown
-  wait_port "$HOST" "$CRON_PORT" 10
+  start_test_server CRON_PORT - -h "$HOST" -l /tmp/tests-cron.log "$cron_root"
   cron_installs_before=$(grep -c "Installing cron" /tmp/tests-cron.log 2>/dev/null)
   cron_installs_before=${cron_installs_before:-0}
   # 30s per phase: on GitHub's macOS runners, FSEvents delivery for a
@@ -3822,7 +3779,7 @@ if [[ "$TARGET_EXEC" != "-" && -z "$BIALET_SKIP_CRON_RELOAD_TEST" ]]; then
     cron_installs_edit=${cron_installs_edit:-0}
     [[ $cron_installs_edit -le $cron_installs_create ]] && sleep 1
   done
-  stop_matching_servers "$TARGET_EXEC -h $HOST -p $CRON_PORT -l /tmp/tests-cron.log"
+  stop_matching_servers "$TARGET_EXEC.*-l /tmp/tests-cron.log"
   rm -rf "$cron_root"
   if [[ $cron_installs_create -gt $cron_installs_before \
         && $cron_installs_edit -gt $cron_installs_create ]]; then
@@ -3854,11 +3811,8 @@ Cron.every(1) { |d| System.print("CRON-EXEC-EVERY") }
 Cron.at(now.hours, now.minutes, now.dayOfWeek) { |d| System.print("CRON-EXEC-AT") }
 Cron.at((now.hours + 1) % 24, now.minutes) { |d| System.print("CRON-EXEC-MISS") }
 CRON_EOF
-  require_free_port "$HOST" "$CRON_PORT" "cron execution server"
-  "$TARGET_EXEC" -h "$HOST" -p "$CRON_PORT" -l "$cron_exec_log" \
-    "$cron_exec_root" > /dev/null 2>&1 &
-  disown
-  wait_port "$HOST" "$CRON_PORT" 10
+  start_test_server CRON_PORT - -h "$HOST" -l "$cron_exec_log" \
+    "$cron_exec_root"
   cron_exec_deadline=$(( $(now_ms) + 15000 ))
   while [[ $(now_ms) -lt $cron_exec_deadline ]]; do
     if grep -q "CRON-EXEC-EVERY" "$cron_exec_log" 2>/dev/null \
@@ -3867,7 +3821,7 @@ CRON_EOF
     fi
     sleep 0.5
   done
-  stop_matching_servers "$TARGET_EXEC -h $HOST -p $CRON_PORT -l $cron_exec_log"
+  stop_matching_servers "$TARGET_EXEC.*-l $cron_exec_log"
   rm -rf "$cron_exec_root"
   cron_every_ran=0
   cron_at_ran=0
@@ -3909,18 +3863,14 @@ WREN
 var row = `SELECT COUNT(*) AS n FROM cron_probe`.first()
 return "CRON-DB-COUNT=%(row["n"])"
 WREN
-  require_free_port "$HOST" "$CRON_PORT" "cron database server"
-  "$TARGET_EXEC" -h "$HOST" -p "$CRON_PORT" -l "$cron_db_log" \
-    "$cron_db_root" > /dev/null 2>&1 &
-  disown
-  wait_port "$HOST" "$CRON_PORT" 10
+  start_test_server CRON_PORT - -h "$HOST" -l "$cron_db_log" "$cron_db_root"
   cron_db_deadline=$(( $(now_ms) + 20000 ))
   while [[ $(now_ms) -lt $cron_db_deadline ]]; do
     grep -q "CRON-DB-WRITE" "$cron_db_log" 2>/dev/null && break
     sleep 0.5
   done
   cron_db_body=$(curl -s --max-time 5 "http://$HOST:$CRON_PORT/")
-  stop_matching_servers "$TARGET_EXEC -h $HOST -p $CRON_PORT -l $cron_db_log"
+  stop_matching_servers "$TARGET_EXEC.*-l $cron_db_log"
   rm -rf "$cron_db_root"
   if [[ "$cron_db_body" == "CRON-DB-COUNT=1" ]]; then
     report_result "Cron tick writes reach the DB" "$cron_db_line" 0
@@ -3946,22 +3896,19 @@ if [[ "$TARGET_EXEC" != "-" && "$IS_WINE" == 0 ]]; then
   rm -f "$align_log"
   printf 'System.print("ALIGN-TICK")\n' > "$align_root/_cron.wren"
   printf 'return "ok"\n' > "$align_root/index.wren"
-  require_free_port "$HOST" "$CRON_PORT" "cron alignment server"
   align_odd_start=0
   for _ in $(seq 1 60); do
     if [[ $((10#$(date +%S) % 2)) -eq 1 ]]; then align_odd_start=1; break; fi
     sleep 0.1
   done
-  BIALET_CRON_TICK_SECONDS=2 "$TARGET_EXEC" -h "$HOST" -p "$CRON_PORT" \
-    "$align_root" > "$align_log" 2>&1 &
-  disown
-  wait_port "$HOST" "$CRON_PORT" 10
+  BIALET_CRON_TICK_SECONDS=2 start_test_server CRON_PORT "$align_log" \
+    -h "$HOST" "$align_root"
   align_deadline=$(( $(now_ms) + 10000 ))
   while [[ $(grep -c "ALIGN-TICK" "$align_log" 2>/dev/null) -lt 4 \
         && $(now_ms) -lt $align_deadline ]]; do
     sleep 0.3
   done
-  stop_matching_servers "$TARGET_EXEC -h $HOST -p $CRON_PORT $align_root"
+  stop_matching_servers "$TARGET_EXEC.*$align_root"
   rm -rf "$align_root"
   align_even=0
   align_odd=0
@@ -4004,15 +3951,13 @@ Cron.every(1) { |d|
 }
 CRON_EOF
   printf 'return "ok"\n' > "$cron_start_root/index.wren"
-  require_free_port "$HOST" "$CRON_PORT" "cron startup server"
   cron_start_at=$(now_ms)
-  "$TARGET_EXEC" -h "$HOST" -p "$CRON_PORT" -l "$cron_start_log" \
-    "$cron_start_root" > /dev/null 2>&1 &
-  disown
+  start_test_server CRON_PORT - -h "$HOST" -l "$cron_start_log" \
+    "$cron_start_root"
   cron_start_ok=0
   wait_http "http://$HOST:$CRON_PORT/" 200 20 && cron_start_ok=1
   cron_start_ms=$(( $(now_ms) - cron_start_at ))
-  stop_matching_servers "$TARGET_EXEC -h $HOST -p $CRON_PORT -l $cron_start_log"
+  stop_matching_servers "$TARGET_EXEC.*-l $cron_start_log"
   rm -rf "$cron_start_root"
   if [[ "$cron_start_ok" == 1 && "$cron_start_ms" -lt 4000 ]]; then
     report_result "Cron does not delay server  " "$cron_start_line" 0
@@ -4044,10 +3989,8 @@ Cron.every(1) { |d|
 CRON_EOF
   printf 'return "alive"\n' > "$fork_warn_root/index.wren"
   printf 'var i = 0\nwhile (true) { i = i + 1 }\n' > "$fork_warn_root/spin.wren"
-  require_free_port "$HOST" "$CRON_PORT" "delayed fork server"
-  "$TARGET_EXEC" -h "$HOST" -p "$CRON_PORT" -c 1 -C 2 -l "$fork_warn_log" \
-    "$fork_warn_root" > /dev/null 2>&1 &
-  disown
+  start_test_server CRON_PORT - -h "$HOST" -c 1 -C 2 -l "$fork_warn_log" \
+    "$fork_warn_root"
   wait_http "http://$HOST:$CRON_PORT/" 200 20
   # Wait for the tick to be inside its 8 s spin before killing the worker, so
   # the replacement fork lands while the tick is still running.
@@ -4070,7 +4013,7 @@ CRON_EOF
     fi
     sleep 0.1
   done
-  stop_matching_servers "$TARGET_EXEC -h $HOST -p $CRON_PORT -c 1 -C 2 -l $fork_warn_log"
+  stop_matching_servers "$TARGET_EXEC.*-l $fork_warn_log"
   rm -rf "$fork_warn_root"
   if [[ "$fork_warn_spinning" == 1 && "$fork_warn_after" == "alive" \
      && "$fork_warn_restart_ms" -ge 0 && "$fork_warn_restart_ms" -lt 3000 ]]; then
@@ -4095,10 +4038,13 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
   dev_root="$(dirname "$0")/dev-app"
   dev_exec=$(realpath "$TARGET_EXEC")
   rm -f "$dev_root/_db.sqlite3"
-  require_free_port "$HOST" "$DEV_PORT" "bialet dev server"
-  (cd "$dev_root" && "$dev_exec" dev -q -h "$HOST" -p "$DEV_PORT" -l /tmp/tests-dev.log) \
+  # The banner for a `dev` start goes to the -l file, so read the port from
+  # there. A plain subshell keeps the `cd` and the `dev` subcommand.
+  : > /tmp/tests-dev.log
+  (cd "$dev_root" && "$dev_exec" dev -q -h "$HOST" -p 0 -l /tmp/tests-dev.log) \
     > /dev/null 2>&1 &
   disown
+  DEV_PORT=$(announced_port /tmp/tests-dev.log 10)
   wait_http "http://$HOST:$DEV_PORT/" 200 10
   dev_code=$(curl -s -o /dev/null -w "%{http_code}" "http://$HOST:$DEV_PORT/")
   dev_body=$(curl -s "http://$HOST:$DEV_PORT/")
@@ -4117,15 +4063,16 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
     [[ "$dev_v2" == "$dev_v1" ]] && sleep 1
   done
   rm -f "$dev_root/reload_scratch"
-  stop_matching_servers "$dev_exec dev -q -h $HOST -p $DEV_PORT -l /tmp/tests-dev.log"
+  stop_matching_servers "$dev_exec dev .*-l /tmp/tests-dev.log"
   # A plain start on the same database afterwards has neither feature.
-  require_free_port "$HOST" "$DEV_PORT" "plain server after dev"
-  (cd "$dev_root" && "$dev_exec" -q -h "$HOST" -p "$DEV_PORT" -l /tmp/tests-dev.log) \
+  : > /tmp/tests-dev.log
+  (cd "$dev_root" && "$dev_exec" -q -h "$HOST" -p 0 -l /tmp/tests-dev.log) \
     > /dev/null 2>&1 &
   disown
+  DEV_PORT=$(announced_port /tmp/tests-dev.log 10)
   wait_http "http://$HOST:$DEV_PORT/" 200 10
   dev_after=$(curl -s -o /dev/null -w "%{http_code}" "http://$HOST:$DEV_PORT/_livereload")
-  stop_matching_servers "$dev_exec -q -h $HOST -p $DEV_PORT -l /tmp/tests-dev.log"
+  stop_matching_servers "$dev_exec .*-l /tmp/tests-dev.log"
   if [[ "$dev_code" == "200" && "$dev_body" == *"Dev App"* && "$dev_live" == "1" \
         && "${dev_flags:-0}" == "0" && "$dev_after" == "403" \
         && "$dev_v1" != "$dev_v2" ]]; then
@@ -4159,12 +4106,8 @@ NOWATCH_MIG
   cat > "$nowatch_root/index.wren" <<'NOWATCH_PAGE'
 return `SELECT value FROM nowatch ORDER BY rowid DESC`.val
 NOWATCH_PAGE
-  require_free_port "$HOST" "$CRON_PORT" "no-watch server"
-  "$TARGET_EXEC" -W -q -h "$HOST" -p "$CRON_PORT" \
-    -l "$nowatch_log" -d "$nowatch_root/_db.sqlite3" "$nowatch_root" \
-    > /dev/null 2>&1 &
-  disown
-  wait_port "$HOST" "$CRON_PORT" 10
+  start_test_server CRON_PORT - -W -q -h "$HOST" \
+    -l "$nowatch_log" -d "$nowatch_root/_db.sqlite3" "$nowatch_root"
   nowatch_before=$(curl -s --max-time 5 "http://$HOST:$CRON_PORT/index")
   nowatch_notice=$(grep -c "File watching disabled" "$nowatch_log" 2>/dev/null)
   nowatch_notice=${nowatch_notice:-0}
@@ -4177,7 +4120,7 @@ NOWATCH_MIG
   # on the startup window); two seconds is ample and saves one.
   sleep 2
   nowatch_after=$(curl -s --max-time 5 "http://$HOST:$CRON_PORT/index")
-  stop_matching_servers "$TARGET_EXEC -W -q -h $HOST -p $CRON_PORT -l $nowatch_log"
+  stop_matching_servers "$TARGET_EXEC.*-l $nowatch_log"
   rm -rf "$nowatch_root"
   if [[ "$nowatch_before" == "v1" && "$nowatch_after" == "v1" \
         && "$nowatch_notice" -ge 1 ]]; then
@@ -4200,16 +4143,13 @@ fi
 if [[ "$TARGET_EXEC" != "-" ]]; then
   bind_line=$LINENO
   _test_start_ms=$(now_ms)
-  bind_port=$((PORT + 97))
+  bind_port=""
   bind_root=$(mktemp -d)
   printf 'bind probe\n' > "$bind_root/index.html"
-  require_free_port "127.0.0.1" "$bind_port" "port binding test"
 
   # Specific first, wildcard second: this is the reported case (`bialet -p N`
   # running, then `bialet -p N -h 0.0.0.0`).
-  "$TARGET_EXEC" -h 127.0.0.1 -p "$bind_port" "$bind_root" > /dev/null 2>&1 &
-  disown
-  wait_port "127.0.0.1" "$bind_port" 10
+  start_test_server bind_port - -h 127.0.0.1 "$bind_root"
   bind_out=$("$TARGET_EXEC" -h 0.0.0.0 -p "$bind_port" "$bind_root" 2>&1)
   bind_status=$?
   if [[ $bind_status -ne 0 && "$bind_out" == *"Could not bind port $bind_port"* ]]; then
@@ -4218,7 +4158,7 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
     report_result "Wildcard bind over busy port " "$bind_line" 1 \
       "Expected a non-zero exit and 'Could not bind port $bind_port'. Got $bind_status: $bind_out"
   fi
-  stop_matching_servers "$TARGET_EXEC -h 127.0.0.1 -p $bind_port"
+  stop_matching_servers "$TARGET_EXEC.*$bind_root"
   bind_deadline=$(( $(now_ms) + 5000 ))
   while check_port "127.0.0.1" "$bind_port" 0.2; do
     [[ $(now_ms) -lt $bind_deadline ]] || break
@@ -4226,9 +4166,7 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
   done
 
   # Wildcard first, specific second: the same shadowing running the other way.
-  "$TARGET_EXEC" -h 0.0.0.0 -p "$bind_port" "$bind_root" > /dev/null 2>&1 &
-  disown
-  wait_port "127.0.0.1" "$bind_port" 10
+  start_test_server bind_port - -h 0.0.0.0 "$bind_root"
   bind_out=$("$TARGET_EXEC" -h 127.0.0.1 -p "$bind_port" "$bind_root" 2>&1)
   bind_status=$?
   if [[ $bind_status -ne 0 && "$bind_out" == *"Could not bind port $bind_port"* ]]; then
@@ -4237,7 +4175,7 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
     report_result "Specific bind over busy port " "$bind_line" 1 \
       "Expected a non-zero exit and 'Could not bind port $bind_port'. Got $bind_status: $bind_out"
   fi
-  stop_matching_servers "$TARGET_EXEC -h 0.0.0.0 -p $bind_port"
+  stop_matching_servers "$TARGET_EXEC.*$bind_root"
   rm -rf "$bind_root"
 
   # An explicit `-p 0` asks the kernel for a free port. The banner and every
@@ -4292,16 +4230,11 @@ if [[ "$TARGET_EXEC" != "-" && "$IS_WINE" == 0 ]]; then
   qroot_prefix="${qroot_dir%%\?*}"
   mkdir -p "$qroot_prefix"
   printf 'return "OUTSIDE"\n' > "$qroot_prefix/index.wren"
-  qroot_port=$((PORT + 98))
-  require_free_port "$HOST" "$qroot_port" "question-mark root server"
-  "$TARGET_EXEC" -q -h "$HOST" -p "$qroot_port" "$qroot_dir" \
-    > /dev/null 2>&1 &
-  disown
-  wait_port "$HOST" "$qroot_port" 10
+  start_test_server qroot_port - -q -h "$HOST" "$qroot_dir"
   qroot_code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 \
     "http://$HOST:$qroot_port/")
   qroot_body=$(curl -s --max-time 5 "http://$HOST:$qroot_port/")
-  stop_matching_servers "$TARGET_EXEC -q -h $HOST -p $qroot_port"
+  stop_matching_servers "$TARGET_EXEC.*$qroot_parent"
   qroot_deadline=$(( $(now_ms) + 5000 ))
   while check_port "$HOST" "$qroot_port" 0.2; do
     [[ $(now_ms) -lt $qroot_deadline ]] || break
@@ -4328,12 +4261,7 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
   lrlog_root=$(mktemp -d)
   lrlog_file=$(mktemp /tmp/bialet-lrlog.XXXXXX)
   printf 'return "lrlog"\n' > "$lrlog_root/index.wren"
-  lrlog_port=$((PORT + 99))
-  require_free_port "$HOST" "$lrlog_port" "live reload access log server"
-  "$TARGET_EXEC" -q -h "$HOST" -p "$lrlog_port" -l "$lrlog_file" \
-    "$lrlog_root" > /dev/null 2>&1 &
-  disown
-  wait_port "$HOST" "$lrlog_port" 10
+  start_test_server lrlog_port - -q -h "$HOST" -l "$lrlog_file" "$lrlog_root"
   lrlog_poll_code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 \
     "http://$HOST:$lrlog_port/_livereload")
   lrlog_miss_code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 \
@@ -4348,8 +4276,7 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
   done
   lrlog_miss_logged=$(grep -Fc "Request GET /_nothere status=403" "$lrlog_file")
   lrlog_poll_logged=$(grep -Fc "Request GET /_livereload" "$lrlog_file")
-  stop_matching_servers \
-    "$TARGET_EXEC -q -h $HOST -p $lrlog_port -l $lrlog_file"
+  stop_matching_servers "$TARGET_EXEC.*-l $lrlog_file"
   rm -rf "$lrlog_root" "$lrlog_file"
   if [[ "$lrlog_poll_code" == "403" && "$lrlog_miss_code" == "403" &&
         "$lrlog_miss_logged" -ge 1 && "$lrlog_poll_logged" -ge 1 ]]; then

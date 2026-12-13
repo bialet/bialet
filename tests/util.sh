@@ -195,21 +195,88 @@ check_port() {
     return $status
 }
 
-# Abort before running a single test when a port this suite needs is already
-# held by another process. Without this the startup probes connect happily to
-# the foreign listener, every request goes to the wrong app, and the run ends
-# with a wall of meaningless 404s (e.g. another project's dev server sitting on
-# the default 7200). Failing loudly with the lsof hint is far clearer.
+# Abort before running a single test when a port given on the command line is
+# already held by another process. Without this the startup probes connect
+# happily to the foreign listener, every request goes to the wrong app, and the
+# run ends with a wall of meaningless 404s (e.g. another project's dev server
+# sitting on the port). Auxiliary servers never go through this: they are
+# started on a kernel-assigned port (see start_test_server below).
 require_free_port() {
     local host=$1 port=$2 what=$3
     if check_port "$host" "$port" 1; then
         echo -e "${RED}FAIL${NC}: $what port $host:$port is already in use"
         echo "  Something else is listening there, so tests would hit that server."
         echo "  Find it:   lsof -nP -iTCP:$port -sTCP:LISTEN"
-        echo "  Stop it, or run on other ports, e.g.:"
-        echo "    ./tests/run.sh ./build/bialet $host 7201 7200 7205 7202 7203"
+        echo "  Stop it, or omit the port argument to let the suite pick a free one."
         exit 1
     fi
+}
+
+# Reads back the port a server announced in its startup banner ("... is riding
+# on http://host:PORT") from FILE. With -p 0 the kernel assigns the port and the
+# banner is the only place it becomes known; it goes to the -l file when one was
+# given and to stdout otherwise. PID is optional: when it is passed the wait
+# stops as soon as the process dies, so a refused startup (a bad -k/-d/-l path)
+# does not cost the whole timeout. Prints nothing when no banner appeared.
+announced_port() {
+    local file=$1 timeout=${2:-10} pid=${3:-}
+    local deadline=$(( $(now_ms) + timeout * 1000 ))
+    local port=""
+    while [[ $(now_ms) -lt $deadline ]]; do
+        port=$(sed -n 's/.*http:\/\/[^\/:]*:\([0-9][0-9]*\).*/\1/p' \
+            "$file" 2>/dev/null | tail -1)
+        [[ -n "$port" ]] && break
+        [[ -n "$pid" ]] && ! kill -0 "$pid" 2>/dev/null && break
+        sleep 0.05
+    done
+    printf '%s' "$port"
+}
+
+# Starts $TARGET_EXEC on an OS-assigned port (-p 0) and stores the port the
+# kernel handed out in the variable named by the first argument, so the suite
+# never depends on a fixed port being free. OUT receives stdout and stderr, or
+# "-" for a throwaway file. When the arguments include -l FILE the banner is
+# written there instead of to stdout, so FILE is truncated first: a stale
+# banner from an earlier run must never be read as this server's port. Leaves
+# the supervisor PID in SERVER_PID and returns 1 when no port was announced.
+start_test_server() {
+    local var=$1 out=$2
+    shift 2
+    local log="" host="" prev="" arg
+    for arg in "$@"; do
+        case "$prev" in
+            -l|--log) log=$arg ;;
+            -h|--host) host=$arg ;;
+        esac
+        prev=$arg
+    done
+    [[ -z "$host" ]] && host=$HOST
+    local probe=$host
+    [[ "$probe" == "0.0.0.0" ]] && probe=127.0.0.1
+
+    local scratch=0
+    if [[ "$out" == "-" ]]; then
+        out=$(mktemp /tmp/bialet-server.XXXXXX)
+        scratch=1
+    else
+        : > "$out"
+    fi
+    [[ -n "$log" ]] && : > "$log"
+
+    "$TARGET_EXEC" "$@" -p 0 >> "$out" 2>&1 &
+    SERVER_PID=$!
+    disown
+
+    local scan=$out
+    [[ -n "$log" ]] && scan=$log
+    local port
+    port=$(announced_port "$scan" 10 "$SERVER_PID")
+    printf -v "$var" '%s' "$port"
+    # A throwaway stream has no later reader; an explicit one belongs to the
+    # caller (a startup message, a refused-path diagnostic) and is left alone.
+    [[ "$scratch" == 1 ]] && rm -f "$out"
+    [[ -n "$port" ]] || return 1
+    wait_port "$probe" "$port" 10
 }
 
 # Function to run and assert GET requests
@@ -473,25 +540,28 @@ print_summary() {
     fi
 }
 
-if [[ "${QUIET:-0}" != 1 ]]; then
-  echo -e "🚲Run tests with ${BLUE}$TARGET_EXEC${NC} server on ${BLUE}$HOST:$PORT${NC}\n"
-fi
-
 # Start server
 if [[ "$TARGET_EXEC" != "-" ]]; then
-  require_free_port "$HOST" "$PORT" "test server"
   # Deployment key for the Config.encrypt/decrypt tests: a known raw AES-256 key
   # in a 0600 file outside the app root. mktemp avoids the predictable-path
   # problem a fixed /tmp name would have.
   SECRET_KEY_FILE="$(mktemp /tmp/bialet-test-secret.XXXXXX)"
   printf '%s\n' "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f" > "$SECRET_KEY_FILE"
   [[ "${QUIET:-0}" != 1 ]] && echo -e -n "${BLUE}Start server process...\t"
-  $TARGET_EXEC -h $HOST -p $PORT -l /tmp/tests.log -k "$SECRET_KEY_FILE" $(dirname "$0") > /dev/null 2>&1 &
-  SERVER_PID=$!
-  disown
-
-  # Wait for server to start (poll the port instead of a fixed 3s sleep)
-  wait_port "$HOST" "$PORT" 10
+  if [[ -n "${PORT:-}" ]]; then
+    # The documented usage still names a port; use it and check it is free.
+    require_free_port "$HOST" "$PORT" "test server"
+    : > /tmp/tests.log
+    $TARGET_EXEC -h $HOST -p $PORT -l /tmp/tests.log -k "$SECRET_KEY_FILE" $(dirname "$0") > /dev/null 2>&1 &
+    SERVER_PID=$!
+    disown
+    wait_port "$HOST" "$PORT" 10
+  else
+    # No port given: let the kernel pick a free one and read it back from the
+    # startup banner, so a busy 7200 (or any other default) cannot break a run.
+    start_test_server PORT - -h "$HOST" -l /tmp/tests.log \
+      -k "$SECRET_KEY_FILE" "$(dirname "$0")"
+  fi
 
   # Check if the server we just spawned is still alive. Matching on the
   # command line via pgrep can hit an unrelated leftover process, which hides
@@ -503,6 +573,10 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
     echo -e "${RED}FAIL${NC}: server process did not start"
     exit 1
   fi
+fi
+
+if [[ "${QUIET:-0}" != 1 ]]; then
+  echo -e "🚲Run tests with ${BLUE}$TARGET_EXEC${NC} server on ${BLUE}$HOST:$PORT${NC}\n"
 fi
 
 # Check if server port is up
@@ -532,7 +606,7 @@ finish() {
     # the gcov counters the request-handling child accumulated are lost and
     # every file the HTTP surface touches reports 0%. SIGTERM lets it exit
     # cleanly (see tools/coverage.sh).
-    stop_matching_servers "$TARGET_EXEC -h $HOST -p $PORT -l /tmp/tests.log"
+    stop_matching_servers "$TARGET_EXEC.*-l /tmp/tests.log"
     [[ -n "${SECRET_KEY_FILE:-}" ]] && rm -f "$SECRET_KEY_FILE"
     [[ "${QUIET:-0}" != 1 ]] && echo -e " ${GREEN}OK${NC}"
   fi
