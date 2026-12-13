@@ -239,9 +239,9 @@ Built with Bialet
 
 `dev.ar <https://home.dev.ar/>`_ is a free ``.dev.ar`` subdomain service
 running on Bialet: server-rendered pages, a session login, and a redirect
-dashboard. Over 22 days it served about 160,000 requests — two-thirds of them
-scanner traffic answered with a 403 or 404 — with fewer than 0.1% 5xx
-responses. :doc:`showcase`
+dashboard. Over 22 days it served about 160,000 requests. Two-thirds of them
+were scanner traffic, answered with a 403 or 404. Fewer than 0.1% of the
+responses were 5xx. :doc:`showcase`
 
 .. raw:: html
 
