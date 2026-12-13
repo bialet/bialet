@@ -50,7 +50,7 @@ live reload, error display or opening the browser.
 On Windows, double-clicking `bialet.exe` in the project folder starts it in dev
 mode, just like `bialet dev`.
 
-For now you'll see a directory listing — we haven't created any `.wren` files
+For now you'll see a directory listing: we haven't created any `.wren` files
 yet.
 
 ## Restarting

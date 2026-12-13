@@ -237,6 +237,14 @@ check: $(BUILD_DIR)/$(TARGET_EXEC)
 	$(TEST_DIR)/run.sh
 	./$(BUILD_DIR)/$(TARGET_EXEC) -T $(TEST_DIR)
 	$(MAKE) check-examples
+	$(MAKE) check-docs-style
+
+# Ratchet over docs/STYLE.md: dashes, banned filler, and sentences over 20
+# words. docs/style_baseline.json records the debt that is still allowed, so
+# this fails only when a change makes a file worse. Lower the baseline with
+# `python3 tools/check_docs_style.py --update-baseline` after fixing a page.
+check-docs-style:
+	python3 tools/check_docs_style.py
 
 # Per-file line coverage of the C sources, built instrumented in build-cov/
 # (see tools/coverage.sh). clang by default; override with
@@ -350,4 +358,4 @@ static-musl:
 	@exit 1
 endif
 
-.PHONY: all clean wren_files check-wren-inc install uninstall check check-examples check-mingw check-release-links html static static-musl install-hooks coverage
+.PHONY: all clean wren_files check-wren-inc install uninstall check check-examples check-mingw check-release-links check-docs-style html static static-musl install-hooks coverage

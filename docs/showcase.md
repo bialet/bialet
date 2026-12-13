@@ -7,15 +7,15 @@ with one app and its actual numbers.
 ## dev.ar
 
 [dev.ar](https://home.dev.ar/) is a free `.dev.ar` subdomain service. You
-search for a name, sign in, and point the subdomain at whatever you want to run
-— a redirect, a server, a project. It is server-rendered HTML with a session
+search for a name, sign in, and point the subdomain at whatever you want to run:
+a redirect, a server, a project. It is server-rendered HTML with a session
 login and a dashboard, built and maintained by one developer, and it has been
 running on Bialet since 2023.
 
 It is not a showcase app written for this page. It is the site that pays for the
 framework's existence.
 
-### Traffic, 20 October – 11 November 2026
+### Traffic, 20 October to 11 November 2026
 
 > ℹ️ This is a small production app, not a benchmark. For latency, throughput,
 > and memory, see [Performance](performance.md).
@@ -65,5 +65,5 @@ everything else is a scanner.
 
 If you run something on Bialet and want it listed, open a thread in
 [GitHub Discussions](https://github.com/bialet/bialet/discussions). Small
-internal tools are as interesting as public sites — the point is the shape of
+internal tools are as interesting as public sites: the point is the shape of
 the app, not the visitor count.

@@ -1,11 +1,11 @@
 # Deployment
 
-Bialet is a single binary — copy it to your server alongside your `.wren`
+Bialet is a single binary: copy it to your server alongside your `.wren`
 files and you're deployed. This guide covers setting up a production-ready
 environment with a reverse proxy, systemd, and Docker.
 
-For the whole setup assembled in one place — immutable release directories, an
-external database, and versioned upgrades — see
+For the whole setup assembled in one place (immutable release directories, an
+external database, and versioned upgrades) see
 [Hosted Deployment](hosted-deployment.md). This page stays the reference for
 each piece.
 
@@ -16,11 +16,11 @@ response carries `Connection: close`: one request per connection, no
 keep-alive, no pipelining, no chunked bodies. Running it behind a reverse
 proxy (nginx, Apache, or Caddy) gives you:
 
-- **TLS termination** — HTTPS for your users
+- **TLS termination**: HTTPS for your users
 - **HTTP/1.1 or HTTP/2** between the client and the proxy
-- **Static file caching and gzip** — the proxy compresses and caches assets;
+- **Static file caching and gzip**: the proxy compresses and caches assets;
   Bialet does neither (see [Static Files](#static-files))
-- **Security** — Bialet only needs to listen on `127.0.0.1`, not the public
+- **Security**: Bialet only needs to listen on `127.0.0.1`, not the public
   internet
 
 You *can* expose Bialet directly with `-h 0.0.0.0`, but this is not
@@ -36,13 +36,13 @@ the proxy (see [Scaling](#scaling-multiple-workers-on-one-host)).
 
 The worker's listen backlog is 10, so a burst larger than that can be refused
 before the worker ever accepts it. The proxy holds the burst in its own event
-loop and feeds the worker only as it frees up — one more reason not to expose
+loop and feeds the worker only as it frees up: one more reason not to expose
 Bialet directly.
 
 Measured latency and throughput for one worker are in
 [Performance](performance.md); they are what makes the trade-off concrete.
 
-The proxy is therefore not just for TLS — it is the layer that absorbs slow
+The proxy is therefore not just for TLS: it is the layer that absorbs slow
 clients, connection churn, and request buffering, and, when you scale, the
 load balancer. Treat the proxy as part of your security posture, not a
 convenience (see [Security](security.md) and the hardening section below).
@@ -104,7 +104,7 @@ SQLite file, so the constraints of a single database still apply:
 - **One writer at a time.** SQLite serializes writes. A worker waits up to
   5 seconds for the lock (`sqlite3_busy_timeout`) and then returns an error.
   Enable WAL mode (`-w`) so readers do not block on a writer, and keep the app
-  and database on a local disk — not NFS or another network filesystem.
+  and database on a local disk, not NFS or another network filesystem.
 - **Sessions are shared.** They live in the `BIALET_SESSION` table, so any
   worker can serve any request. Sticky sessions are not required.
 - **Migrations run in every process at startup.** Keep `_migration.wren`
@@ -204,7 +204,7 @@ Markdown. Text types name UTF-8 explicitly. Anything else is sent as
 when you ship one there; otherwise Bialet answers with its embedded icon.
 
 That is all Bialet does for a static file: no `Cache-Control`, `ETag`,
-`Last-Modified` or `Content-Encoding`, and no conditional-request path — an
+`Last-Modified` or `Content-Encoding`, and no conditional-request path: an
 `If-None-Match` or `If-Modified-Since` request gets the full file back with
 `200`. Bialet never compresses a body either. Caching, revalidation and
 compression belong to the reverse proxy. Pick one of the two cache strategies
@@ -217,8 +217,8 @@ Wren is a dynamic response until the app says otherwise.
 
 ### Serve public assets from the proxy (recommended)
 
-A dedicated directory that holds only public assets — no `.wren` files, no
-`_db.sqlite3`, nothing private — answered by nginx instead of proxied:
+A dedicated directory that holds only public assets (no `.wren` files, no
+`_db.sqlite3`, nothing private), answered by nginx instead of proxied:
 
 ```nginx
 location /assets/ {
@@ -239,7 +239,7 @@ answers `If-None-Match`/`If-Modified-Since` with `304` on its own. Bialet never
 sees the request. Because the browser will not revalidate for a month, the URL
 must change when the file changes: add a version or a content hash
 (`/assets/app.css?v=42`, `app.9f3c1a.css`) and update the reference on every
-deploy. A fixed URL plus `max-age` is a trap — the old file stays in every
+deploy. A fixed URL plus `max-age` is a trap: the old file stays in every
 browser that saw it, with no way to revoke it. A missing asset is now nginx's
 `404`, not Bialet's page: the directory has to be complete.
 
@@ -251,8 +251,8 @@ browser that saw it, with no way to revoke it. A missing asset is now nginx's
 
 ### Cache Bialet responses with `proxy_cache` (alternative)
 
-If the assets cannot move — they live in the app directory, or Wren generates
-them — put nginx's cache in front. The only safe shape caches on the response
+If the assets cannot move (they live in the app directory, or Wren generates
+them), put nginx's cache in front. The only safe shape caches on the response
 headers Bialet sends and nothing else:
 
 ```nginx
@@ -275,8 +275,8 @@ server {
 - **Do not set `proxy_ignore_headers Cache-Control` or
   `proxy_ignore_headers Set-Cookie`.** With them, nginx caches Wren 200s and
   any 200 that carries `Set-Cookie`. Without them, Bialet's `no-store` keeps
-  every dynamic response out, and only static files — which send no
-  `Cache-Control` at all — are stored, plus any Wren response the app marked
+  every dynamic response out, and only static files (which send no
+  `Cache-Control` at all) are stored, plus any Wren response the app marked
   cacheable itself.
 - **Never derive the decision from the URL suffix or `Content-Type`.** See the
   pitfall below: `/notes/42.css` can be a page served by Wren.
@@ -521,7 +521,7 @@ a slow-drip client that would otherwise never trip the absolute timeout.
 
 ### Caddy
 
-Caddy is the simplest option — it handles TLS, HTTP/2 and compression
+Caddy is the simplest option: it handles TLS, HTTP/2 and compression
 automatically:
 
 ```
@@ -573,7 +573,7 @@ small (32 KiB) buffer that is flushed as it fills, so a larger response streams
 and a slow reader holds the worker for up to Bialet's 15 s per-response write
 ceiling. `response_buffers` (older Caddy builds spelled it `buffer_responses`)
 reads up to the given size from the backend before writing
-to the client, which is what shields the single-threaded worker — keep the size
+to the client, which is what shields the single-threaded worker: keep the size
 above your usual page; a body larger than it still streams. Do **not** set
 `flush_interval -1`: that is the streaming behaviour, not the fix. It flushes
 after every write and disables buffering entirely, which exists for
@@ -637,10 +637,10 @@ Key directives, regardless of which proxy you run:
   them, so a body can never stall the Wren runtime. The effective cap is the
   smaller of `-b` and a memory-safe ceiling (`-m` / 512) so a body can never
   push the fork()ed child past its `RLIMIT_AS` budget (Linux; other platforms
-  have no such budget, see Resource Limits) — at the default 128 MB
+  have no such budget, see Resource Limits), at the default 128 MB
   soft limit that ceiling is 256 KB, so the default `-b 128` is fully
   effective. Set the proxy's body limit to the smallest your
-  app needs — 1 MB is a sane default for the proxy.
+  app needs: 1 MB is a sane default for the proxy.
 - **Set a body-read deadline.** Bialet already bounds this itself: 5 seconds
   for the whole header block and 30 seconds for the body, with each `recv()`
   capped at 5 seconds, after which the connection is dropped. A proxy-side
@@ -699,7 +699,7 @@ server {
 Note: the `location ~ (^|/)[_.]` block matches any path segment that starts
 with `_` or `.`, which covers `_db.sqlite3`, `_app/` and dotfiles such as
 `.env`. If your app legitimately serves files with such names, drop this
-block — but prefer renaming those files.
+block, but prefer renaming those files.
 
 ### Apache
 
@@ -830,7 +830,7 @@ Security notes that still apply:
 
 Create a unit file to keep Bialet running and auto-start on boot.
 
-First, create a group service (optional — useful if you run multiple apps):
+First, create a group service (optional: useful if you run multiple apps):
 
 **`/etc/systemd/system/bialet.service`**
 
@@ -986,8 +986,8 @@ interfere with normal traffic.
 
 WAL mode creates two extra files alongside your database:
 
-- `_db.sqlite3-wal` — the write-ahead log (grows during writes)
-- `_db.sqlite3-shm` — shared memory index (small, fixed size)
+- `_db.sqlite3-wal`: the write-ahead log (grows during writes)
+- `_db.sqlite3-shm`: shared memory index (small, fixed size)
 
 The WAL file shrinks automatically on checkpoint. For most apps, it stays
 under a few megabytes.
@@ -1034,7 +1034,7 @@ no limit (the shell's `ulimit -t` still applies).
 
 Uploads are capped by `-u` and must also fit inside the body cap, so the
 effective per-file limit is the smaller of the two minus ~8 KB of multipart
-framing — about 120 KB at the defaults. Raise `-b` (and `-m` when the ceiling
+framing, about 120 KB at the defaults. Raise `-b` (and `-m` when the ceiling
 binds) together with `-u` to allow large files. See
 [File Size Limits](file.md). SQLite foreign keys (`-f`) and synchronous mode
 (`-s`) are also startup flags; see [Upload and SQLite Tuning](usage.md).
@@ -1086,15 +1086,15 @@ Application code needs no restart (see [No Restart Needed on
 Deploy](#no-restart-needed-on-deploy)). The binary does: stop the service,
 replace it, start it.
 
-1. **Back up first** — the database as above. A binary rollback cannot undo a
+1. **Back up first**: the database as above. A binary rollback cannot undo a
    migration that already ran. A migration that fails rolls back before the
    process exits, so the database keeps the schema the backup holds.
-2. **Keep the previous binary** — `cp bialet bialet.prev` before replacing it,
+2. **Keep the previous binary**: `cp bialet bialet.prev` before replacing it,
    or keep one directory per version and point `ExecStart=` at a symlink.
-3. **Replace atomically** — write the new binary next to the old one and
+3. **Replace atomically**: write the new binary next to the old one and
    `mv` it into place. Overwriting a running executable in place corrupts it
    on some platforms and leaves the service unable to restart.
-4. **Restart** — `systemctl restart bialet`, then check the logs and one real
+4. **Restart**: `systemctl restart bialet`, then check the logs and one real
    page, not just `/`.
 
 To roll back, restore `bialet.prev`, start it, and restore the database backup
@@ -1103,13 +1103,13 @@ app directory alone is not enough when a migration has run.
 
 ## Quick Deploy Checklist
 
-1. **Copy the binary** — `scp bialet user@host:/usr/local/bin/`
-2. **Copy your app** — `scp -r *.wren static/ user@host:/www/myapp/`
-3. **Set up the reverse proxy** — nginx, Apache, or Caddy (see above),
+1. **Copy the binary**: `scp bialet user@host:/usr/local/bin/`
+2. **Copy your app**: `scp -r *.wren static/ user@host:/www/myapp/`
+3. **Set up the reverse proxy**: nginx, Apache, or Caddy (see above),
    including the body-size cap, read timeout, and private-file deny from the
    hardening section
-4. **Create the systemd unit** — so it starts on boot and restarts on crash
-5. **Point your DNS** — A/AAAA record to your server's IP
-6. **Add TLS** — Let's Encrypt via certbot (nginx/Apache) or Caddy's auto-TLS
-7. **Schedule a backup** — the `.backup` command above, nightly, off the box
-8. **Restore one backup** — before you need it, into a scratch directory
+4. **Create the systemd unit**: so it starts on boot and restarts on crash
+5. **Point your DNS**: A/AAAA record to your server's IP
+6. **Add TLS**: Let's Encrypt via certbot (nginx/Apache) or Caddy's auto-TLS
+7. **Schedule a backup**: the `.backup` command above, nightly, off the box
+8. **Restore one backup**: before you need it, into a scratch directory

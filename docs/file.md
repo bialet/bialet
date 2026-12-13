@@ -47,7 +47,7 @@ bialet -m 1024 -M 2048 -b 1100 -u 1MB /path/to/app
 bialet -m 2100 -M 4200 -b 4200 -u 4MB /path/to/app
 ```
 
-A file larger than the body cap never reaches your code — the request is
+A file larger than the body cap never reaches your code: the request is
 answered with `413` before parsing and the server logs both sizes. A file over
 the effective per-file limit is skipped and logged with the maximum it will
 accept. Every accepted upload is stored in SQLite, so raising the limit also
@@ -96,8 +96,8 @@ return <!doctype html>
 
 ### Example 2: Temporary File Upload
 
-There are times that the file is used just to process it. An upload is already
-temporary, so simply not calling `.save` is enough; it will be deleted after a
+There are times that the file is used to process it. An upload is already
+temporary, so not calling `.save` is enough; it will be deleted after a
 short period of time.
 
 ```wren
@@ -162,8 +162,8 @@ the browser.
 The stored `Content-Type` comes from whoever uploaded the file, so it is not
 trusted. Only media types that cannot execute script in your origin are served
 inline: `image/png`, `image/jpeg`, `image/gif`, `image/webp`, `image/avif`,
-`application/pdf` and `text/plain`. Everything else — `text/html`,
-`image/svg+xml`, an unknown type — is sent as `application/octet-stream` with
+`application/pdf` and `text/plain`. Everything else (`text/html`,
+`image/svg+xml`, an unknown type) is sent as `application/octet-stream` with
 `Content-Disposition: attachment`, and responses carry
 `X-Content-Type-Options: nosniff`. This prevents a file uploaded as
 `payload.html` from running as a page on your site.

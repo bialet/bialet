@@ -31,7 +31,7 @@ import "gh:4lb0/emoji/export@1.0" for Emoji as EmojiV1
 import "gh:username/mylib/module@v2.1.0" for MyClass
 ```
 
-- The `.wren` extension is **automatically appended** — don't include it
+- The `.wren` extension is **automatically appended**: don't include it
   in the import path.
 - Default branch is `main` if you don't specify one.
 - Use `@branch` or `@tag` to pin a specific version.
@@ -52,21 +52,21 @@ import "https://raw.githubusercontent.com/4lb0/emoji/main/emoji.wren" for Emoji
 
 ## How It Works
 
-1. **Cache check** — Bialet checks whether the module is already cached in
+1. **Cache check**: Bialet checks whether the module is already cached in
    the `BIALET_REMOTE_MODULES` database table.
-2. **Download** — if not cached, it downloads the module via HTTP GET.
-3. **Validation** — checks for a 2xx status code.
-4. **Store** — the content is stored in the database, keyed by import
+2. **Download**: if not cached, it downloads the module via HTTP GET.
+3. **Validation**: checks for a 2xx status code.
+4. **Store**: the content is stored in the database, keyed by import
    path.
-5. **Load** — the module is loaded and made available to your code.
+5. **Load**: the module is loaded and made available to your code.
 
 The first load needs an internet connection; every load after that reads
-from the local database — fast, and works offline. Cached modules persist
+from the local database: fast, and works offline. Cached modules persist
 until you explicitly clear them.
 
 > ⚠️ Pitfall: cached modules don't auto-update. If you push a fix to the
 > `main` branch of an imported module, running instances keep using the
-> old cached copy until you clear the cache. This is deliberate — treat it
+> old cached copy until you clear the cache. This is deliberate: treat it
 > as a stability feature, not a bug.
 
 ## When to Use an External Module
@@ -81,7 +81,7 @@ your app.
 
 A one-line helper doesn't clear that bar. If a function fits in a few
 lines and has no dependencies of its own, write it directly in your domain
-class or a local `_app/*.wren` file — it costs nothing to maintain, has no
+class or a local `_app/*.wren` file: it costs nothing to maintain, has no
 network dependency, and can't change or disappear out from under you.
 
 Reach for an external import when the library does something genuinely
@@ -93,7 +93,7 @@ dependencies, not for saving five lines of typing.
 
 There is no package format, manifest, or build step. An external module
 is just a plain `.wren` file, reachable over HTTP, that defines one or
-more classes (or top-level vars) with a `construct`/static API — exactly
+more classes (or top-level vars) with a `construct`/static API: exactly
 like any local `_app/*.wren` file you'd `import` in your own project.
 
 ### Minimal Example
@@ -101,7 +101,7 @@ like any local `_app/*.wren` file you'd `import` in your own project.
 A single-file library published on GitHub, e.g. `4lb0/emoji/emoji.wren`:
 
 ```wren
-// emoji.wren — the entire module
+// emoji.wren: the entire module
 class Emoji {
   static shrug { "¯\\_(ツ)_/¯" }
   static wave(name) { "👋 %(name)" }
@@ -125,15 +125,15 @@ it from any URL that returns raw Wren source), and it's importable.
 - **PascalCase class names**, matching the rest of the Wren style used
   throughout Bialet apps.
 - **Avoid side effects at the top level.** Code outside a class body runs
-  the moment the module loads. Stick to class and method definitions —
+  the moment the module loads. Stick to class and method definitions:
   don't run queries, print logs, or mutate state just by being imported.
 - **Tag releases with git tags** (`v1.0`, `v1.1`, ...) instead of only
   publishing to `main`. Consumers pin `@v1.0` for stability; you keep
-  `main` for in-progress work. This is for *your* consumers' benefit —
+  `main` for in-progress work. This is for *your* consumers' benefit:
   :ref:`Cache Management` for why pinning matters on
   the consuming side.
 - **Document the exported API** with a `README.md` in the repo (a Wren
-  doc-comment format doesn't exist) — show the exact `import` line, since
+  doc-comment format doesn't exist): show the exact `import` line, since
   that's the one thing every consumer needs verbatim.
 - **Test it like any Bialet app** before publishing: point `bialet -t` at
   the file with a throwaway app root and exercise the exported classes.
@@ -143,7 +143,7 @@ it from any URL that returns raw Wren source), and it's importable.
 
 A relative import inside a remote module (e.g. `import "helper"` inside
 `gh:someuser/mylib/main.wren`) resolves relative to that module's own
-`owner/repo/path` — not your app's local files — so it correctly fetches
+`owner/repo/path` (not your app's local files), so it correctly fetches
 `gh:someuser/mylib/helper` from the same repo instead of looking for a
 local `helper.wren` in your app.
 
@@ -163,7 +163,7 @@ For anything you publish with tagged releases, always reference your own
 repo explicitly with the matching tag instead of a plain relative import:
 
 ```wren
-// ✅ Correct — the tag travels with the reference, the same way any
+// ✅ Correct: the tag travels with the reference, the same way any
 // consumer would pin it.
 // File: gh:someuser/mylib/main.wren, tagged v1.0
 import "gh:someuser/mylib/helper@v1.0" for Helper
@@ -205,7 +205,7 @@ reload) to re-download the modules.
 ### Refreshing a Module Programmatically
 
 Since the cache is just a table, you can clear a specific row from Wren
-code with a normal `Query` object — no shell access needed:
+code with a normal `Query` object, no shell access needed:
 
 ```wren
 `DELETE FROM BIALET_REMOTE_MODULES WHERE module = ?`.query("gh:yourorg/internal-lib/utils@main")
@@ -240,7 +240,7 @@ if (Request.isPost) {
 ```
 
 > ⚠️ Pitfall: this deliberately undoes the stability/security guarantee
-> described above — a module can now change between requests without a
+> described above: a module can now change between requests without a
 > deploy. Only wire this up for modules you own or fully trust, and never
 > for third-party libraries pinned to `main` for convenience.
 
@@ -269,14 +269,14 @@ https://raw.githubusercontent.com/owner/repo/refs/heads/branch/path.wren
 
 ## Error Handling
 
-**"Invalid GitHub URL"** — the import path doesn't follow
+**"Invalid GitHub URL"**: the import path doesn't follow
 `gh:owner/repo/path`; owner, repo, or file path is missing.
 
-**"Module not found in GitHub"** — file doesn't exist at that path, the
+**"Module not found in GitHub"**: file doesn't exist at that path, the
 branch/tag doesn't exist, the HTTP request returned a non-2xx status, or
 there's a network problem.
 
-**"Import type not supported"** — the import uses a protocol other than
+**"Import type not supported"**: the import uses a protocol other than
 `gh:`, `http://`, or `https://`.
 
 Check the Bialet logs for details:
@@ -294,7 +294,7 @@ System.print("Debug: attempting import...")
 - **Verify the source** before importing.
 - **Review the code** on GitHub when possible.
 - **Use version tags**, not `main`, for stability and predictability.
-- **Cache behavior is a security feature** — once downloaded, a module
+- **Cache behavior is a security feature**: once downloaded, a module
   won't silently change under you.
 
 ```wren
@@ -320,7 +320,7 @@ var result = ModuleV1.someFunction()
 **Module not found:**
 - Visit the GitHub URL in a browser to confirm the path exists.
 - Check your internet connection (required for first-time downloads).
-- Confirm the branch name — defaults to `main`, not `master`.
+- Confirm the branch name: defaults to `main`, not `master`.
 
 **Import fails silently:**
 - Check the Bialet server logs.
@@ -337,24 +337,24 @@ Then restart your Bialet application. Prefer version tags over branches
 going forward.
 
 **"Import type not supported":**
-- Use `gh:`, `http://`, or `https://` only — no `ftp://`, no `file://`.
+- Use `gh:`, `http://`, or `https://` only: no `ftp://`, no `file://`.
 - Check for typos in the import statement.
 
 ## Performance Tips
 
 1. Use version tags to avoid unnecessary cache invalidation.
-2. Import only what you need — every import adds to first-load time.
+2. Import only what you need: every import adds to first-load time.
 3. Pre-cache modules in development before deploying.
 4. Monitor cache size if you import many large modules.
 
 ## Key Takeaways
 
-- **`gh:` shorthand or full URLs** — both cached in `BIALET_REMOTE_MODULES`,
+- **`gh:` shorthand or full URLs**: both cached in `BIALET_REMOTE_MODULES`,
   never auto-updating once cached.
-- **Write small helpers locally** — a one-line function doesn't justify a
+- **Write small helpers locally**: a one-line function doesn't justify a
   remote dependency; reserve external imports for substantial libraries.
-- **Relative imports inside a remote module don't work** — a module's own
+- **Relative imports inside a remote module don't work**: a module's own
   internal imports must use full `gh:`/URL syntax pointing at itself.
 - **You can force a refresh** by deleting the module's row from
   `BIALET_REMOTE_MODULES` via a normal `Query`, but that trades away the
-  stability guarantee — only do it for libraries you own.
+  stability guarantee: only do it for libraries you own.

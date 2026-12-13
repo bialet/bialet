@@ -164,7 +164,7 @@ Stable `Util` helpers:
 | `Util.verify(password, hash)` | `true` when the password matches the hash |
 | `Util.toNum(value)` | `0` for null/garbage, otherwise the number |
 | `Util.htmlEscape(text)` | escaped HTML text |
-| `Util.isDigits(text)` | `true` when every character is `0`–`9` |
+| `Util.isDigits(text)` | `true` when every character is `0`-`9` |
 | `Util.secureEquals(a, b)` | constant-time string comparison |
 | `Util.encrypt(value, secret)` | AES-256-GCM envelope (text, storable) |
 | `Util.decrypt(envelope, secret)` | plaintext, or `null` if it does not authenticate |
@@ -205,8 +205,8 @@ The same rule applies to `.first`, `.val`, `.toNum`, `.query`, `.toBool` and
 
 ## Shared POST actions: one route, a hidden `action`
 
-A list page usually has several one-button POST operations — toggle, delete,
-rename — that all return to the same place. Post them to one route and dispatch
+A list page usually has several one-button POST operations (toggle, delete,
+rename) that all return to the same place. Post them to one route and dispatch
 on a hidden `action` field instead of copying the CSRF check into a file per
 operation. The form helper lives in `_app/`, so every template renders the
 token, the row id and the return path the same way.
@@ -236,7 +236,7 @@ class Actions {
 ```
 
 ```wren
-// actions.wren — every one-button POST lands here
+// actions.wren: every one-button POST lands here
 import "_app/actions" for Actions
 
 if (!Request.isPost) return Response.redirect("/")
@@ -255,7 +255,7 @@ return Response.redirect(back)
 ```
 
 ```wren
-// index.wren — one form per row operation
+// index.wren: one form per row operation
 return <ul>
   {{ tasks.map { |task| <li>
     {{ Actions.form("toggle", task.id, Request.uri, task.done ? "Undo" : "Done") }}
@@ -282,7 +282,7 @@ answers and whose `step` field names the next screen. Reload, Back and a shared
 link all keep working, and there is no server-side draft to expire.
 
 ```wren
-// survey.wren — /survey?step=plan&name=Ana
+// survey.wren: /survey?step=plan&name=Ana
 class Survey {
   static questions { ["name", "plan", "confirm"] }
 

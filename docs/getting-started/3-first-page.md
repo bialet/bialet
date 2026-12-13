@@ -13,7 +13,7 @@ World!"
 
 - `index.wren` is the default page, just like `index.html`
 - `return` finishes the script and sends the response
-- `<p>Hello World!</p>` is an **Inline HTML String** — you write HTML
+- `<p>Hello World!</p>` is an **Inline HTML String**: you write HTML
   directly in Wren
 
 ## Inline HTML Strings
@@ -27,7 +27,7 @@ return <h1>Hello {{ name }}!</h1>
 ```
 
 Everything inside `{{ }}` is evaluated as Wren code and the result is
-inserted into the HTML. You can use variables, conditionals, loops — any
+inserted into the HTML. You can use variables, conditionals, loops: any
 valid Wren expression.
 
 > **Security note:** `{{ }}` escapes plain values automatically, so

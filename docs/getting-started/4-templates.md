@@ -2,7 +2,7 @@
 
 To avoid repeating HTML across pages, we'll create a shared layout.
 
-Create `_app.wren` — a special file that Bialet loads automatically:
+Create `_app.wren`, a special file that Bialet loads automatically:
 
 ```wren
 class Template {
@@ -59,7 +59,7 @@ class Template {
 ```
 
 A Wren block with a single expression implicitly returns that expression's
-value — no `return` keyword needed.
+value: no `return` keyword needed.
 
 ## Copy the vote page
 

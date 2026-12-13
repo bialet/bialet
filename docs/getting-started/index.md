@@ -2,7 +2,7 @@
 
 In this tutorial we'll build a working poll application with Bialet. You'll
 learn how to write [Wren](../wren.md) files, query a SQLite database, handle
-form submissions, and render dynamic HTML — all with zero configuration.
+form submissions, and render dynamic HTML: all with zero configuration.
 
 
 ```{admonition} Building with an AI assistant instead?
@@ -18,7 +18,7 @@ what you want to build.
 > ℹ️ **Bialet has no router to configure.** Every `.wren` file is a URL at the
 > same path, just like a static HTML file: `about.wren` → `/about`.
 >
-> Dynamic data lives in the query string or the path — both are equal:
+> Dynamic data lives in the query string or the path, both are equal:
 > `article.wren` → `/article?id=123` with `var id = Request.get("id")`, or
 > `/article/my-post` with `var slug = Request.route(0)`. Keep routes
 > shallow; Bialet discourages complex routing. See
@@ -36,9 +36,9 @@ chapter-by-chapter tour.
 A simple poll that lets users vote "Yes" or "No" and see live results with
 percentage bars. [Check it live](https://poll.bialet.dev/).
 
-- **Vote page** — Form with radio buttons, styled with Tailwind
-- **Results page** — Progress bars showing vote distribution
-- **Database** — SQLite table for poll options and vote counts
+- **Vote page**: Form with radio buttons, styled with Tailwind
+- **Results page**: Progress bars showing vote distribution
+- **Database**: SQLite table for poll options and vote counts
 
 ![Poll Vote](../_static/poll-vote.png)
 ![Poll Results](../_static/poll-results.png)

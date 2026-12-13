@@ -1,6 +1,6 @@
 # Template
 
-Bialet renders pages using Inline HTML Strings — HTML written directly inside
+Bialet renders pages using Inline HTML Strings: HTML written directly inside
 your Wren `.wren` files. No template engine, no separate files, no build step.
 Write a `.wren` file, return an HTML string, and that's your page.
 
@@ -32,7 +32,7 @@ var sum = <p>{{ 5 + 3 }}</p>
 // Output: <p>8</p>
 ```
 
-Interpolation **escapes plain values automatically** — strings, numbers, and
+Interpolation **escapes plain values automatically**: strings, numbers, and
 other non-HTML values have `&`, `<`, `>`, `"`, and `'` replaced with their
 HTML entities. HTML string literals, nested `{{ }}` results, `.raw` strings,
 and `HtmlNode` values are already marked safe and are inserted verbatim. See
@@ -42,7 +42,7 @@ and `HtmlNode` values are already marked safe and are inserted verbatim. See
 
 Inside a `.wren` file, `return` sends the value as the HTTP response body
 and **stops execution immediately**. Nothing after `return` runs. This is how
-every page in Bialet works — the last statement is a `return` with the HTML.
+every page in Bialet works: the last statement is a `return` with the HTML.
 
 ```wren
 // index.wren
@@ -56,7 +56,7 @@ return <html>
 
 ### Attributes
 
-Attributes follow the same rules as regular HTML — lowercase names, quoted
+Attributes follow the same rules as regular HTML: lowercase names, quoted
 values. You can interpolate values with `{{ }}`.
 
 ```wren
@@ -77,7 +77,7 @@ var c = <div>one<br>two</div>    // <br> kept as written
 ```
 
 When a void element is the *outermost* tag of the string it must end with a
-space and slash — `<input value="{{ val }}" />` — so the parser knows the
+space and slash (`<input value="{{ val }}" />`) so the parser knows the
 string has ended. The output omits the space and slash:
 
 ```wren
@@ -129,14 +129,14 @@ leaves the outermost tag one close short.
 // Unclosed <div>: 2 open, 1 closed (string opened on line 1).
 var bad = <div><div>Hello</div>
 
-// Compilation error — the outer <div> is one close short; the message names
+// Compilation error: the outer <div> is one close short; the message names
 // the </section> that was mistaken for it
 // Unclosed <div>: 2 open, 1 closed. </section> does not close <div>
 // (string opened on line 1).
 var alsoBad = <div><div>Hello</section></div>
 
 // Compiles: </section> is not validated, and the outer <div> is closed twice.
-// The served markup is unbalanced — the browser repairs it.
+// The served markup is unbalanced: the browser repairs it.
 var accepted = <div><div>Hello</section></div></div>
 
 // Compilation error
@@ -145,7 +145,7 @@ var stillBad = <div><div>Hello</div></div></div>
 ```
 
 The `Unclosed` message counts how many copies of the outermost tag were opened
-and closed, then names the line the literal started on — the error itself is
+and closed, then names the line the literal started on: the error itself is
 reported where the file ended. When the literal was split by `{{ }}`, the line
 is still the one the literal opened on, not the line it resumed on.
 
@@ -154,23 +154,23 @@ error, because there is no content to read. It covers both a cut inside the tag
 name and one after it, in the attributes:
 
 ```wren
-// Compilation error — Expected '>' to close the opening <div> tag.
+// Compilation error: Expected '>' to close the opening <div> tag.
 var cut = <div
 
-// Compilation error — same message: the name is complete, the tag is not.
+// Compilation error, same message: the name is complete, the tag is not.
 var cutAttributes = <div class="a"
 ```
 
 **Mismatched closing tags are not validated.** The parser only tracks the tag
 name it is matching against. Inner tags with a different name are never checked
-for balance — everything before the outermost close tag is served verbatim,
+for balance: everything before the outermost close tag is served verbatim,
 unclosed inner tags included:
 
 ```wren
-// Compiles fine — <span> is never closed, the markup is served as-is
+// Compiles fine: <span> is never closed, the markup is served as-is
 var bad = <div><span>Hello</div>
 
-// Correct — close every tag yourself
+// Correct: close every tag yourself
 var good = <div><span>Hello</span></div>
 ```
 
@@ -182,10 +182,10 @@ the outermost name gets a clear message; one for any other name is only seen as
 stray tokens:
 
 ```wren
-// Compilation error — Unexpected </div>: <div> is already closed.
+// Compilation error: Unexpected </div>: <div> is already closed.
 var alsoBad = <div><span>Hello</div></div>
 
-// Compilation error — Error at '/': Expected expression.
+// Compilation error: Error at '/': Expected expression.
 var alsoBad2 = <div><span>Hello</div></span>
 ```
 
@@ -225,7 +225,7 @@ a newline returns immediately, and the tag on the next line is a separate
 expression that never reaches the response:
 
 ```wren
-// Wrong — returns null, then evaluates the tag as a statement
+// Wrong: returns null, then evaluates the tag as a statement
 return
   <p>Hola</p>
 ```
@@ -240,10 +240,10 @@ fails to compile with `Error at 'return': Expected expression.` Use the
 expression itself, without `return`:
 
 ```wren
-// Wrong — return is a statement, not an expression
+// Wrong: return is a statement, not an expression
 list.map { |x| return <div>{{ x }}</div> }
 
-// Correct — the block returns its expression implicitly
+// Correct: the block returns its expression implicitly
 list.map { |x| <div>{{ x }}</div> }
 ```
 
@@ -252,16 +252,16 @@ single-expression body, so `return` fails there too. Put the statement on its
 own line inside a multi-line body:
 
 ```wren
-// Wrong — the braces are a single-expression body
+// Wrong: the braces are a single-expression body
 greeting() { return "Hola" }
 
-// Correct — a multi-line statement body
+// Correct: a multi-line statement body
 greeting() {
   return "Hola"
 }
 ```
 
-**Files starting with `_` or `.` are private** — they return 403 if accessed
+**Files starting with `_` or `.` are private**: they return 403 if accessed
 directly. Use them for imports and internal logic only.
 
 ---
@@ -326,7 +326,7 @@ similar at the end of a line. An operator at the start of a line is a parse
 error (`Expected expression.`), exactly as in plain Wren.
 
 ```wren
-// Valid — the expression spans lines, operators end each line
+// Valid: the expression spans lines, operators end each line
 return <div>{{
   showClear &&
   <form method="post" action="/clear">
@@ -334,7 +334,7 @@ return <div>{{
   </form>
 }}</div>
 
-// Invalid — the operator starts a line
+// Invalid: the operator starts a line
 return <div>{{
   showClear
   && <form method="post" action="/clear">
@@ -415,17 +415,17 @@ if (task.finished) {
 <span class="{{ taskClass }}">{{ task.description }}</span>
 ```
 
-**Newlines outside HTML tags** — same rule as `&&`:
+**Newlines outside HTML tags**: same rule as `&&`:
 
 ```wren
-// Wrong — Wren code broken across lines outside the HTML string
+// Wrong: Wren code broken across lines outside the HTML string
 return <div>{{
   task.finished ?
   <span class="completed">Done</span> :
   <span class="pending">Pending</span>
 }}</div>
 
-// Correct — one expression, newlines inside the HTML strings
+// Correct: one expression, newlines inside the HTML strings
 return <div>{{ task.finished ? <span class="completed">
   Done
 </span> : <span class="pending">
@@ -438,7 +438,7 @@ return <div>{{ task.finished ? <span class="completed">
 ## Iteration with `map`
 
 Wren's `map` function transforms each element of a list into an HTML string.
-The callback body is a single Wren expression — either on the `{` line, or an
+The callback body is a single Wren expression: either on the `{` line, or an
 HTML literal starting on the next line. The literal itself can span many visual
 lines.
 
@@ -491,7 +491,7 @@ statement list, and a statement that ends in an HTML literal cannot close the
 block, so this form does not compile (`Expect newline after statement`):
 
 ```wren
-// Wrong — does not compile
+// Wrong: does not compile
 {{ tasks.map { |task|
   var icon = task.finished ? "✓" : "○"
   <li>{{ icon }} {{ task.description }}</li>
@@ -531,19 +531,19 @@ return <main>
 </main>
 ```
 
-**Large lists hurt performance.** Paginate or limit results in the controller —
+**Large lists hurt performance.** Paginate or limit results in the controller:
 `map` iterates everything you give it.
 
-**Newlines outside HTML tags** — an expression can start on the next line
+**Newlines outside HTML tags**: an expression can start on the next line
 inside `{{ }}`, but `return` still ends at its newline:
 
 ```wren
-// Valid — the interpolation expression starts on the next line
+// Valid: the interpolation expression starts on the next line
 return <div>{{
   tasks.map { |task| <li>{{ task.description }}</li> }
 }}</div>
 
-// Wrong — `return` on its own line returns immediately
+// Wrong: `return` on its own line returns immediately
 return
   <div>Nothing here is returned</div>
 ```
@@ -555,11 +555,11 @@ return
 Now that you know how to write HTML, here's how a complete `.wren` file is
 organized. Bialet follows an MVC-like pattern within a single file:
 
-- **Model** — Wren classes in separate files (e.g. `_domain.wren`), imported at
+- **Model**: Wren classes in separate files (e.g. `_domain.wren`), imported at
   the top
-- **Controller** — the logic at the top of the `.wren` file: routing decisions,
+- **Controller**: the logic at the top of the `.wren` file: routing decisions,
   POST handling, data fetching, redirects
-- **View** — the inline HTML at the bottom, passed to `return` to send the
+- **View**: the inline HTML at the bottom, passed to `return` to send the
   response and end the script
 
 ```wren
@@ -596,7 +596,7 @@ logic before the view.
 ## Model: Wren Classes
 
 Wren classes serve as the Model layer. They encapsulate data, database queries,
-and domain logic — keeping it out of your template code.
+and domain logic, keeping it out of your template code.
 
 ```wren
 // _domain.wren
@@ -630,7 +630,7 @@ class Post {
 ```
 
 Now the controller imports this class and the view iterates over `Post`
-instances — clean, testable, and separated from presentation.
+instances, clean, testable, and separated from presentation.
 
 ### Pitfall
 
@@ -639,7 +639,7 @@ operations:
 
 ```wren
 var count = Num.fromString(row["cnt"])
-// Wrong: row["cnt"] + 1  —  this concatenates strings
+// Wrong: row["cnt"] + 1, this concatenates strings
 ```
 
 ---
@@ -649,8 +649,8 @@ var count = Num.fromString(row["cnt"])
 The top of each `.wren` file handles the request. This is where you:
 
 1. Check the HTTP method (`Request.isPost`)
-2. Read form data (`Request.post("field")` — returns `null` when missing, use `|| ""`)
-3. Read query parameters (`Request.get("key")` — also returns `null`, handle accordingly)
+2. Read form data (`Request.post("field")`: returns `null` when missing, use `|| ""`)
+3. Read query parameters (`Request.get("key")`: also returns `null`, handle accordingly)
 4. Call model methods
 5. Redirect or prepare data for the view
 
@@ -670,26 +670,26 @@ var postId = Request.route(1)
 var post = Post.find(postId)
 ```
 
-Use `return Response.redirect(path)` to redirect after POST — this follows
+Use `return Response.redirect(path)` to redirect after POST: this follows
 the Post/Redirect/Get pattern and prevents duplicate form submissions.
 
 ### Pitfall
 
 **Forgetting `return` before `Response.redirect()`.** Code after a bare
-`Response.redirect(...)` still runs. There is no error — the server sends the
+`Response.redirect(...)` still runs. There is no error: the server sends the
 302 with its `Location` header and attaches whatever body the rest of the
 script returns. Always `return Response.redirect(...)` so the script stops at
 the redirect and no body is sent:
 
 ```wren
-// Wrong — the code below still runs and attaches a body to the 302
+// Wrong: the code below still runs and attaches a body to the 302
 if (Request.isPost) {
   task.save()
   Response.redirect("/")
 }
 return Template.new().layout(...)
 
-// Correct — return stops the script at the redirect
+// Correct: return stops the script at the redirect
 if (Request.isPost) {
   task.save()
   return Response.redirect("/")
@@ -769,12 +769,12 @@ return Template.new().layout(<main>
 ```
 
 A Wren block that contains a single expression implicitly returns that
-expression — no `return` keyword needed in the method body.
+expression: no `return` keyword needed in the method body.
 
 ### A component set
 
 Split the page by region: one class per region, one file per class. The
-`_app/components/` folder is a convention, not a framework requirement —
+`_app/components/` folder is a convention, not a framework requirement:
 anything behind a `_` path segment is importable and is never served.
 
 ```text
@@ -867,7 +867,7 @@ The route reads input, fetches the rows, and passes them in. It holds no markup
 beyond the sections the page itself is made of.
 
 ```wren
-// dashboard.wren — GET /
+// dashboard.wren: GET /
 import "_app/components/layout" for Layout
 import "_app/components/hud" for Hud
 import "_app/components/cards" for Cards
@@ -899,7 +899,7 @@ return Layout.page("Dashboard", user,
 of repeating the `<li>`:
 
 ```wren
-// missions.wren — GET /missions
+// missions.wren: GET /missions
 import "_app/components/layout" for Layout
 import "_app/components/cards" for Cards
 
@@ -918,7 +918,7 @@ A third page that needs the row is a third call. The `<li>` exists once.
 
 ### Pass data in, do not fetch it inside
 
-Components take what they render as parameters — a row, a Map, a string, a
+Components take what they render as parameters: a row, a Map, a string, a
 number. The route decides which row that is.
 
 ```wren
@@ -926,7 +926,7 @@ number. The route decides which row that is.
 ```
 
 ```wren
-// Wrong — the component owns a session lookup, a query and an id
+// Wrong: the component owns a session lookup, a query and an id
 class Cards {
   static tool(id) {
     var userId = Session.new().get("user_id")
@@ -939,7 +939,7 @@ class Cards {
 ```
 
 The second version cannot be reused on a page that already has the row, runs a
-query in the middle of rendering, and fails when there is no request behind it —
+query in the middle of rendering, and fails when there is no request behind it,
 in a unit test or a cron job, for example. See [Testing](tests.md) for the
 white-box pattern.
 
@@ -961,7 +961,7 @@ Use `static` when the component carries no state: `Cards.tool(item)`,
 `Hud.state(game)`, `Nav.bar(user)`.
 
 Use instance methods when the class is configured once and read by several
-methods — the `Template` example above stores `_title` and `_subtitle` in the
+methods: the `Template` example above stores `_title` and `_subtitle` in the
 constructor. Then instantiate it in the route and call the methods on the
 instance.
 
@@ -982,7 +982,7 @@ a statement list: it returns `null`, the interpolation renders nothing, and the
 compiler warns.
 
 ```wren
-// Wrong — the call starts on the next line
+// Wrong: the call starts on the next line
 <div class="grid">{{ tools.map { |t|
   Cards.tool(t)
 } }}</div>
@@ -1004,8 +1004,8 @@ An empty list renders nothing. Pair it with an empty state:
 
 ### Escaping
 
-Interpolation escapes plain values. A component returns `HtmlNode` — the type
-of every inline HTML literal — so interpolation inserts it as markup:
+Interpolation escapes plain values. A component returns `HtmlNode` (the type
+of every inline HTML literal), so interpolation inserts it as markup:
 
 ```wren
 <main>{{ Cards.tool(item) }}</main>   // the component's markup, rendered
@@ -1020,7 +1020,7 @@ escaped once. The only raw part is the tags you wrote yourself.
 > data embedded in it into markup:
 
 ```wren
-// Wrong — XSS in one line
+// Wrong: XSS in one line
 static tool(item) { ("<article>" + item["name"] + "</article>").raw }
 ```
 
@@ -1033,11 +1033,11 @@ A component file lives behind a `_` path segment: it is importable, and
 requesting it over HTTP returns 403. `_app/components/cards.wren` and
 `_cards.wren` both qualify; that is all a component file needs.
 
-- `_app/components/cards.wren` — one class per file, one file per region of the
+- `_app/components/cards.wren`: one class per file, one file per region of the
   page. The folder name is yours; this is a convention.
-- `_components/cards.wren` or `_cards.wren` at the app root — the same thing,
+- `_components/cards.wren` or `_cards.wren` at the app root: the same thing,
   flatter.
-- `_template.wren` or `_app/template.wren` — one file with the layout and a few
+- `_template.wren` or `_app/template.wren`: one file with the layout and a few
   helpers, for a small app.
 
 Import paths are relative to the importing file:
@@ -1078,7 +1078,7 @@ my-app/
   domain classes, migration, cron. Route files stay at the root, or in the
   folder that matches their URL.
 - **One class per UI concern.** `Cards`, `Hud`, `Nav`, `Layout`. When a template
-  class grows a second region's markup, split it by concern — do not keep adding
+  class grows a second region's markup, split it by concern; do not keep adding
   methods to one god `Template`.
 - **A route file is a controller.** Read input, call the domain, render a
   component. If a route contains a `<li>` that another route also needs, the
@@ -1116,10 +1116,10 @@ a method and call it from both.
 must instantiate the class:
 
 ```wren
-// Wrong — calls static layout, doesn't exist
+// Wrong: calls static layout, doesn't exist
 return Template.layout(...)
 
-// Correct — creates an instance first
+// Correct: creates an instance first
 return Template.new().layout(...)
 ```
 
@@ -1129,29 +1129,29 @@ Nested class hierarchies and deep abstraction layers work against Bialet's
 simplicity.
 
 Extract on the second or third repetition, and only when the markup carries a
-decision — a loop, a condition, a class toggled by data. A method per `<span>`
+decision: a loop, a condition, a class toggled by data. A method per `<span>`
 is worse than the markup it replaces.
 
 **String-concatenated markup.** HTML is a literal, not a string to assemble:
 
 ```wren
-// Wrong — no tag checks, and the value is now markup
+// Wrong: no tag checks, and the value is now markup
 static mission(row) { ("<li>" + row["title"] + "</li>").raw }
 
-// Correct — the literal is checked at compile time, the value is escaped
+// Correct: the literal is checked at compile time, the value is escaped
 static mission(row) { <li>{{ row["title"] }}</li> }
 ```
 
 **An HTML argument starts on a new line.** The lexer opens an inline HTML
-string after `=`, `return`, `(`, `[`, `{`, `|`, `:`, `&&`, `?` or a newline —
+string after `=`, `return`, `(`, `[`, `{`, `|`, `:`, `&&`, `?` or a newline,
 not after a comma. A literal written straight after a comma is read as a
 less-than comparison:
 
 ```wren
-// Wrong — "<section>" is parsed as a comparison
+// Wrong: "<section>" is parsed as a comparison
 return Layout.page("Dashboard", user, <section class="dashboard"></section>)
 
-// Correct — the newline opens the literal
+// Correct: the newline opens the literal
 return Layout.page("Dashboard", user,
   <section class="dashboard"></section>)
 ```
@@ -1176,7 +1176,7 @@ each method fit on a screen.
 ## Semantic HTML
 
 Prefer semantic elements that describe their purpose. Bialet's inline HTML is
-plain HTML — the browser treats it exactly as if you'd written an `.html` file.
+plain HTML: the browser treats it exactly as if you'd written an `.html` file.
 Use the right element for the job.
 
 | Instead of `<div>` | Use |
@@ -1224,15 +1224,15 @@ thank you).
 ### Pitfall
 
 **Same-tag nesting still needs matching close tags.** The outermost tag of an
-inline HTML string may repeat at any depth, but every copy has to be closed —
+inline HTML string may repeat at any depth, but every copy has to be closed:
 the string ends only at the close tag that brings the outermost one back to
 zero:
 
 ```wren
-// Wrong — the second <section> is never closed
+// Wrong: the second <section> is never closed
 var bad = <section><section>Nested section</section>
 
-// Correct — close the nested copy too
+// Correct: close the nested copy too
 var good = <section><section>Nested section</section></section>
 ```
 
@@ -1323,7 +1323,7 @@ Bialet outputs plain HTML and ships no stylesheet. Keep it that way unless the
 page needs presentation: semantic elements are readable on their own, and a
 small hand-written `style.css` is easier to keep than a framework.
 
-When you do want one, classless CSS frameworks fit the semantic markup best —
+When you do want one, classless CSS frameworks fit the semantic markup best,
 **µCSS** (<https://mucss.org/>) styles the elements with no classes:
 
 ```wren
@@ -1341,7 +1341,7 @@ components; Tailwind and plain CSS work too.
 
 ### Tailwind CSS
 
-Tailwind works in Bialet — it's just classes on HTML elements. For prototyping,
+Tailwind works in Bialet: it's classes on HTML elements. For prototyping,
 use the CDN script:
 
 ```wren
@@ -1407,16 +1407,16 @@ head { <head>
 Run Tailwind and Bialet side by side, in two terminals:
 
 ```bash
-# Terminal 1 — start Bialet
+# Terminal 1: start Bialet
 bialet .
 
-# Terminal 2 — compile CSS on every change
+# Terminal 2: compile CSS on every change
 npx @tailwindcss/cli -i _src/input.css -o style.css --watch
 ```
 
 With [live reload](live-reload.md) enabled, Bialet watches the whole app
 directory. Every time Tailwind writes a new `style.css`, the browser reloads
-automatically — a full Tailwind + Bialet dev loop with no extra tooling.
+automatically: a full Tailwind + Bialet dev loop with no extra tooling.
 
 #### Production: one-shot build
 
@@ -1427,7 +1427,7 @@ npx @tailwindcss/cli -i _src/input.css -o style.css --minify
 ```
 
 Commit `style.css` and deploy it alongside your `.wren` files. The server needs
-no Node.js — the compiled file is just a static asset. For caching and gzip on
+no Node.js: the compiled file is a static asset. For caching and gzip on
 the compiled CSS, see [Deployment](deployment.md).
 
 ### Pitfalls
@@ -1448,7 +1448,7 @@ return 403. Name your stylesheets without a leading underscore:
 <link rel="stylesheet" href="/_style.css" />
 ```
 
-This is why the input file lives in `_src/` — Bialet blocks HTTP access to it
+This is why the input file lives in `_src/`: Bialet blocks HTTP access to it
 while the CLI still reads it from disk. The output file (`style.css`) must not
 start with `_` or `.`.
 
@@ -1465,7 +1465,7 @@ text, so it cannot see classes assembled at runtime. This compiles fine:
 class="text-red-600"   // ✓
 ```
 
-This does not — Tailwind never sees the full class name:
+This does not: Tailwind never sees the full class name:
 
 ```wren
 class="text-{{ error ? "red" : "green" }}-600"   // ✗
@@ -1480,14 +1480,14 @@ the CSS from your app directory instead of loading it from a CDN.
 
 ## Escaping & Security
 
-The `{{ }}` interpolation **escapes HTML by default**. Plain values — strings
-from user input, database queries, or URL parameters — have `&`, `<`, `>`, `"`,
+The `{{ }}` interpolation **escapes HTML by default**. Plain values (strings
+from user input, database queries, or URL parameters) have `&`, `<`, `>`, `"`,
 and `'` replaced with their HTML entities before they reach the page.
 
 ```wren
 var userInput = "<script>alert('xss')</script>"
 
-// Safe — HTML characters are escaped automatically
+// Safe: HTML characters are escaped automatically
 var safe = <p>{{ userInput }}</p>
 // Renders: <p>&lt;script&gt;alert(&#x27;xss&#x27;)&lt;/script&gt;</p>
 ```
@@ -1511,7 +1511,7 @@ result of a nested `{{ }}` block, `HtmlNode` values, and `String.raw`. See
 
 ## Common Pitfalls
 
-- **Tag nesting:** Any tag may contain any other tag, including its own name —
+- **Tag nesting:** Any tag may contain any other tag, including its own name,
   `<div><div>...</div></div>` compiles. Every copy of the outermost tag must
   still be closed: a missing close tag or an extra one is a compile error. A
   close tag with a different name is not validated, so it only fails when it
@@ -1520,23 +1520,23 @@ result of a nested `{{ }}` block, `HtmlNode` values, and `String.raw`. See
   matched; `<div><span>Hello</div>` compiles and is served verbatim (the
   browser auto-closes the `<span>`). Write well-formed HTML yourself.
 - **Invalid tag names:** Tag names must be lowercase, start with a letter, and
-  contain only letters, numbers, and hyphens — no underscores or uppercase.
+  contain only letters, numbers, and hyphens: no underscores or uppercase.
   Hyphens enable custom elements like `<my-element>`. Use classes and semantic
   tags otherwise.
 - **Interpolation depth:** Maximum 9 nested `{{ }}` levels.
 - **Forgetting `return`:** Without `return`, the response body is empty.
 - **`_`/`.`-prefixed files:** Private, return 403 if accessed directly.
 - **Newlines inside `{{ }}`:** The Wren expression can span lines, but an
-  infix operator must end its line — a leading operator is a parse error.
+  infix operator must end its line: a leading operator is a parse error.
 - **Map callback is a single expression:** An HTML body may start on the next
   line; a code body must start on the `{` line, or it becomes a statement body
   whose value is discarded (warned inside `{{ }}`, silent elsewhere).
-- **Empty lists in `map`:** Produce empty output — pair with `&&` for empty
+- **Empty lists in `map`:** Produce empty output: pair with `&&` for empty
   states.
 - **`return` terminates immediately:** Code after `return` never executes.
 - **DB values are strings:** Convert with `Num.fromString()` before math.
 - **Forgetting `return` before `Response.redirect()`:** The code after it
-  still runs and attaches a body to the 302 — no error, just a redirect with
+  still runs and attaches a body to the 302: no error, a redirect with
   an unexpected body. Always `return Response.redirect(...)`.
 - **Instance vs static methods:** Instance methods need `new()`; static methods
   don't.

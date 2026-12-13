@@ -43,7 +43,7 @@ Concatenates the raw HTML with `other.toString`, returning a new `HtmlNode`.
 
 ### raw
 
-Returns `this` — the node is already safe.
+Returns `this`: the node is already safe.
 
 ## External Classes
 
@@ -579,7 +579,7 @@ fresh 16-byte random salt). Store the whole string; `verify` parses it back out.
 The call costs about 100 ms on purpose: that is what makes an offline attack on
 a stolen database expensive. See
 [Password Storage](security.md#password-storage) for the cost model and how to
-throttle logins. Aborts when `password` is `null` — a missing form field must
+throttle logins. Aborts when `password` is `null`: a missing form field must
 not turn into the password `"null"`.
 
 - `password`: The password to hash.
@@ -765,7 +765,7 @@ Retrieves a numeric configuration value.
 ### enable(key)
 
 Sets a configuration option to `"1"`. Convenience method for enabling a
-feature flag — equivalent to `Config.set(key, "1")`.
+feature flag: equivalent to `Config.set(key, "1")`.
 
 - `key`: The key of the configuration option to enable.
 
@@ -777,7 +777,7 @@ Config.bool("beta_features")    // true
 ### disable(key)
 
 Sets a configuration option to `"0"`. Convenience method for disabling a
-feature flag — equivalent to `Config.set(key, "0")`.
+feature flag: equivalent to `Config.set(key, "0")`.
 
 - `key`: The key of the configuration option to disable.
 
@@ -813,7 +813,7 @@ Encrypts `value` with AES-256-GCM under the deployment key from
 ```wren
 Config.encrypt("stripe_key", "sk_live_...")
 Config.decrypt("stripe_key")            // "sk_live_..."
-Config.get("stripe_key")                // "bgcm1$0$-..." — never the plaintext
+Config.get("stripe_key")                // "bgcm1$0$-...", never the plaintext
 ```
 
 The config key name is authenticated with the ciphertext, so copying an
@@ -1010,7 +1010,7 @@ if (ok) {
 
 ### call(url, options)
 
-Performs the request. Returns `true` when the transport succeeded — note this
+Performs the request. Returns `true` when the transport succeeded: note this
 includes non-2xx HTTP responses.
 
 - `url`: The URL to send the request to.
@@ -1548,8 +1548,8 @@ Cron.every(10) { |d| System.log("Running every 10 minutes at %(d)") }
 
 Runs the job at a specific hour and minute.
 
-- `hour` (Number): Hour of the day (0–23).
-- `minute` (Number): Minute of the hour (0–59).
+- `hour` (Number): Hour of the day (0-23).
+- `minute` (Number): Minute of the hour (0-59).
 - `job` (Fn): The callback function to execute.
 
 ```wren
@@ -1560,8 +1560,8 @@ Cron.at(9, 0) { |d| System.log("Running at 9:00 AM") }
 
 Runs the job at a specific hour, minute, and day of the week.
 
-- `hour` (Number): Hour of the day (0–23).
-- `minute` (Number): Minute of the hour (0–59).
+- `hour` (Number): Hour of the day (0-23).
+- `minute` (Number): Minute of the hour (0-59).
 - `dayOfWeek` (Number): Day of the week (0=Sunday, 6=Saturday).
 - `job` (Fn): The callback function to execute.
 
@@ -1706,7 +1706,7 @@ Escapes special HTML characters in a string to prevent XSS attacks. Replaces `&`
 ```
 
 `{{ }}` interpolation already calls this for plain values, so you do not need
-`.safe` inside templates — adding it escapes the text twice. Use `.safe` when
+`.safe` inside templates: adding it escapes the text twice. Use `.safe` when
 building HTML from strings outside of interpolation, or to pre-escape a value
 before storing it.
 
