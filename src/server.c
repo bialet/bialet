@@ -2371,8 +2371,15 @@ void handle_client(bialet_socket_t client_socket) {
         free(hm->routes.str);
         const char* route_prefix = path + root_len;
         hm->routes = create_string(route_prefix, strlen(route_prefix));
-        strncpy(path, wren_path, PATH_SIZE - 1);
-        path[PATH_SIZE - 1] = '\0'; // Ensure null termination
+        // The probe guard above keeps wren_path shorter than PATH_SIZE; copy
+        // the known length explicitly (snprintf/strncpy both let GCC diagnose a
+        // possible truncation under -fsanitize, and a truncation here would
+        // serve the wrong file name).
+        size_t wren_len = strlen(wren_path);
+        if(wren_len >= PATH_SIZE)
+          wren_len = PATH_SIZE - 1;
+        memcpy(path, wren_path, wren_len);
+        path[wren_len] = '\0';
       }
     }
   }

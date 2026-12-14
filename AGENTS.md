@@ -104,7 +104,28 @@ the tag. This gate is not advisory and has no "state it as a gap" escape: a
 platform that cannot be checked locally is a release blocker, not a caveat.
 1.4.0 was tagged after a macOS-only gate and Linux x86_64, Linux arm64, Windows
 and Docker all failed on `-Wformat-truncation`; the tag is public and has no
-release.
+release. 1.4.5 and 1.4.6 repeated it in smaller form: a clang-only local
+sanitizer build missed GCC's `-Werror=stringop-truncation`, and the Windows
+suite under Wine was never run locally, so both failed after the tag.
+
+**The gate is one command:** `make check-release` runs every job below, in the
+same containers and with the same flags as CI and the release workflow. Run it
+from a clean tree and paste its final summary into the release notes. Do not
+tag while any line says `FAIL`. The individual commands remain documented for
+debugging a failing job, but running a subset is not the gate.
+
+**The rule is enforced mechanically, not by this document:**
+
+- `make check-release` writes `.git/bialet-release-gate` with the commit SHA
+  only when every job passed.
+- `.githooks/pre-push` (installed by `make install-hooks`) refuses to push any
+  `v*` tag unless that marker matches the tagged commit and is younger than 7
+  days. A hand-made `git tag` cannot be published without it.
+- `make tag VERSION=X.Y.Z` creates the annotated tag only for a clean tree with
+  a matching marker; it is the normal way to tag.
+- The release workflow's `Guard` job queries GitHub for the CI run of the
+  tagged commit and fails before any build when its conclusion is not
+  `success`. A tag on a red commit cannot publish a release.
 
 - **macOS arm64 (host):**
   `make clean && make && make check && make check-mingw && make check-musl`.

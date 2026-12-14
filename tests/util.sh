@@ -263,7 +263,12 @@ start_test_server() {
     fi
     [[ -n "$log" ]] && : > "$log"
 
-    "$TARGET_EXEC" "$@" -p 0 >> "$out" 2>&1 &
+    # TEST_SERVER_EXTRA_ARGS exists for an emulated target: a Rosetta-translated
+    # x86_64 binary cannot mmap its translation cache inside the default
+    # RLIMIT_AS (128 MB), so every worker dies at startup. The local release
+    # gate raises the limit for that leg only; native runs keep the defaults.
+    # shellcheck disable=SC2086
+    "$TARGET_EXEC" ${TEST_SERVER_EXTRA_ARGS:-} "$@" -p 0 >> "$out" 2>&1 &
     SERVER_PID=$!
     disown
 

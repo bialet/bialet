@@ -4,6 +4,27 @@ Releases 1.2.6–1.2.13 were tagged and published on the
 [releases page](https://github.com/bialet/bialet/releases); this file resumes at
 1.2.14.
 
+## 1.4.7 — 2026-12-14
+
+### Fixed
+
+- `--watch-skip` did nothing on Windows: the watcher reports paths with
+  backslashes, so a pattern written with slashes (`css/site.min.css`) never
+  matched. The generated file counted as a change, re-ran the command and
+  reloaded the page in a loop.
+- The GCC AddressSanitizer build crashed on the first statement of a startup
+  migration (inside `sqlite3PagerSharedLock`, from its `memcpy` interceptor).
+  SQLite memory-mapping is disabled under ASan; a normal build is unchanged.
+  This is what made the 1.4.5 and 1.4.6 sanitizer CI job red.
+
+### Changed
+
+- Release tags are gated mechanically: `make check-release` runs every CI and
+  release job locally (including the GCC sanitizer build and the Windows suite
+  under Wine) and writes a marker; `.githooks/pre-push` refuses a `v*` tag
+  without a fresh marker for its commit, and the release workflow refuses to
+  publish when CI on the tagged commit is not green.
+
 ## 1.4.6 — 2026-12-14
 
 ### Fixed

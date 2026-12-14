@@ -241,6 +241,25 @@ MUSL_CHECK_ARGS ?=
 check-musl:
 	./tools/check_musl_build.sh $(MUSL_CHECK_ARGS)
 
+# Every CI and release job, run locally before a tag: host make check, the
+# Linux arm64 and x86_64 suites, musl, the GCC sanitizer build and the Windows
+# static build under Wine. The tag is public before the release workflow runs,
+# so a failure there costs a patch release; this target is the gate that
+# prevents it. Needs Docker.
+check-release:
+	./tools/check_release.sh $(RELEASE_CHECK_ARGS)
+
+# Creates the annotated release tag, but only for a clean tree whose commit has
+# a fresh marker from a fully green `make check-release`. The pre-push hook
+# repeats the marker check, so a tag made with plain `git tag` cannot be
+# published either.
+tag:
+	@test -n "$(VERSION)" || { echo "usage: make tag VERSION=X.Y.Z"; exit 1; }
+	@test -z "$$(git status --porcelain)" || { echo "error: working tree is not clean"; exit 1; }
+	@test "$$(git rev-parse HEAD)" = "$$(sed -n 's/^sha=//p' .git/bialet-release-gate 2>/dev/null)" || { echo "error: run 'make check-release' for this commit first"; exit 1; }
+	git tag -a "v$(VERSION)" -m "bialet $(VERSION)"
+	@echo "Tagged v$(VERSION). Push it with: git push origin v$(VERSION)"
+
 check: $(BUILD_DIR)/$(TARGET_EXEC)
 	@$(MAKE) --no-print-directory check-wren-inc
 	$(TEST_DIR)/run.sh
@@ -276,7 +295,9 @@ install: $(BUILD_DIR)/$(TARGET_EXEC)
 
 install-hooks:
 	git config core.hooksPath .githooks
-	@echo "Pre-commit hook installed (clang-format validation + make check)."
+	chmod +x .githooks/pre-commit .githooks/pre-push
+	@echo "Hooks installed: pre-commit (clang-format + make check) and pre-push"
+	@echo "(a v* tag needs a fresh 'make check-release' marker for its commit)."
 
 uninstall:
 	rm -f $(INSTALL_DIR)/$(TARGET_EXEC)
@@ -367,4 +388,4 @@ static-musl:
 	@exit 1
 endif
 
-.PHONY: all clean wren_files check-wren-inc install uninstall check check-examples check-mingw check-release-links check-docs-style html static static-musl install-hooks coverage
+.PHONY: all clean wren_files check-wren-inc install uninstall check check-examples check-mingw check-musl check-release tag check-release-links check-docs-style html static static-musl install-hooks coverage

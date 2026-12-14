@@ -1,0 +1,63 @@
+#!/bin/bash
+#
+# Pre-push hook: refuse to publish a release tag that did not pass the full
+# local gate for the exact commit it points at.
+#
+# `tools/check_release.sh` (make check-release) runs every CI and release job
+# locally -- host checks, Linux arm64 and x86_64 suites, musl, the GCC
+# sanitizer build and the Windows suite under Wine -- and only on success
+# writes .git/bialet-release-gate with the commit SHA. This hook is the hard
+# rule: a v* tag whose commit has no fresh marker is not pushed.
+#
+# 1.4.5 and 1.4.6 were tagged after partial local gates (clang-only sanitizers,
+# no Wine) and both failed in the release workflow. This makes that impossible
+# from a checkout that has the hook installed (`make install-hooks`).
+set -u
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT" || exit 1
+
+MARKER=".git/bialet-release-gate"
+# A marker older than this is not trusted: the tree may have changed.
+MAX_AGE_SECONDS=$((7 * 24 * 60 * 60))
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  case "$remote_ref" in
+    refs/tags/v*) ;;
+    *) continue ;;
+  esac
+
+  tag="${remote_ref#refs/tags/}"
+  # An annotated tag is required by the release guard and by `make tag`.
+  if [ "$(git cat-file -t "$local_sha" 2>/dev/null)" != "tag" ]; then
+    echo "pre-push: refusing to push $tag: it is not an annotated tag." >&2
+    echo "          Create it with: make tag VERSION=${tag#v}" >&2
+    exit 1
+  fi
+
+  commit="$(git rev-parse "$local_sha^{commit}")"
+  if [ ! -f "$MARKER" ]; then
+    echo "pre-push: refusing to push $tag: no local release gate marker." >&2
+    echo "          Run 'make check-release' (every CI and release job, including" >&2
+    echo "          the GCC sanitizer build and the Windows suite under Wine) first." >&2
+    exit 1
+  fi
+
+  marker_sha="$(sed -n 's/^sha=//p' "$MARKER")"
+  marker_epoch="$(sed -n 's/^epoch=//p' "$MARKER")"
+  if [ "$marker_sha" != "$commit" ]; then
+    echo "pre-push: refusing to push $tag: the release gate ran for ${marker_sha:-unknown}," >&2
+    echo "          not for $commit." >&2
+    echo "          Run 'make check-release' on the commit being tagged." >&2
+    exit 1
+  fi
+  if [ -z "$marker_epoch" ] || [ $(( $(date +%s) - marker_epoch )) -gt "$MAX_AGE_SECONDS" ]; then
+    echo "pre-push: refusing to push $tag: the release gate marker is older than 7 days." >&2
+    echo "          Run 'make check-release' again." >&2
+    exit 1
+  fi
+
+  echo "pre-push: $tag passed the local release gate for $commit."
+done
+
+exit 0

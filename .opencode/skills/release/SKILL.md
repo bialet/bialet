@@ -131,7 +131,24 @@ version and the changelog (plus any stale doc string). Do not tag yet.
 
 ## Phase 2 — Tests on every platform
 
-Run locally on macOS:
+**Run the one local gate, and do not tag if it prints any `FAIL`:**
+
+```bash
+tools/check_release.sh          # or: make check-release
+```
+
+It runs every job the CI and release workflows run, in the same containers and
+with the same flags: host `make check` + `check-mingw`, the Linux arm64 and
+x86_64 builds with both suites, musl, the **GCC** ASan+UBSan build and `-T`,
+and the **Windows static build with the full suite under Wine**. It takes
+30–60 minutes. Its final summary is the gate; paste it into the release notes.
+
+Running a subset is not the gate. 1.4.5 and 1.4.6 were tagged after a clang-only
+sanitizer build (which cannot see GCC's `-Werror=stringop-truncation`) and
+without the Wine suite, and both failed after the tag. The individual commands
+below are for debugging a failing job, not for deciding whether to tag.
+
+The host pieces are:
 
 ```bash
 make clean && make
@@ -173,13 +190,14 @@ summary.
 
 Honest matrix:
 
-| Platform              | Where it really runs                                  |
-| --------------------- | ----------------------------------------------------- |
-| macOS arm64 (host)    | local `make check` above, plus CI                     |
-| Linux x86_64          | CI `build-linux` + `smoke-test-linux` on Ubuntu 24.04 |
-| Linux arm64           | CI build only, no suite                               |
-| macOS arm64 (runner)  | CI suite                                              |
-| Windows x86_64 (Wine) | CI cross-compile + suite under Wine                   |
+| Platform              | Local gate (`check_release.sh`)                        | CI                        |
+| --------------------- | ------------------------------------------------------ | ------------------------- |
+| macOS arm64 (host)    | `make check` + `check-mingw`                           | suite                     |
+| Linux x86_64          | Ubuntu 24.04 container, full suite + `-T`              | suite                     |
+| Linux arm64           | Ubuntu 22.04 container, full suite + `-T`              | suite                     |
+| Linux musl            | Alpine container build                                 | musl job                  |
+| Sanitizers            | Ubuntu 24.04 **GCC** ASan+UBSan, `-T`, docs examples    | sanitizer job             |
+| Windows x86_64 (Wine) | MinGW static build + full suite under Wine             | cross-compile + Wine suite |
 
 The authoritative runs are the workflow jobs. The `release` job `needs` every
 platform job, so a red suite blocks publication before any asset is published.
@@ -420,7 +438,7 @@ OpenCode, Zed), so no extra step is needed there.
 | ----- | ------------------------------------------------------------------ |
 | 0     | Clean tree, on `main`, no tag for the target version, `gh` logged in |
 | 1     | `chore(release): bump to X.Y.Z` commit; version, changelog, docs agree |
-| 2     | `make check` and `make check-mingw` green on macOS                  |
+| 2     | `make check-release` green: every CI/release job, including Wine and GCC sanitizers |
 | 3     | No confirmed high or critical finding in `git diff PREV..HEAD`      |
 | 4     | Bump commit on `origin/main`; annotated `vX.Y.Z` pushed             |
 | 5     | All workflow jobs `success`; 4 archives + `SHA256SUMS` verified     |

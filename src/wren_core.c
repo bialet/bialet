@@ -2076,21 +2076,13 @@ DEF_PRIMITIVE(test_runRequest) {
   char path[4096];
   char filePath[4096];
   int  routesLen = 0;
-  {
-    char tmp[4096];
-    snprintf(tmp, sizeof(tmp), "%s%.*s.wren", rootDir, routePathLen, route);
-    strncpy(path, tmp, sizeof(path) - 1);
-    path[sizeof(path) - 1] = '\0';
-  }
+  snprintf(path, sizeof(path), "%s%.*s.wren", rootDir, routePathLen, route);
 
   // Check if file exists, otherwise try index.wren
   extern char* read_file(const char* path);
   char*        code = read_file(path);
   if(code == NULL) {
-    char tmp2[4096];
-    snprintf(tmp2, sizeof(tmp2), "%s%.*s/index.wren", rootDir, routePathLen, route);
-    strncpy(path, tmp2, sizeof(path) - 1);
-    path[sizeof(path) - 1] = '\0';
+    snprintf(path, sizeof(path), "%s%.*s/index.wren", rootDir, routePathLen, route);
     code = read_file(path);
     if(code != NULL)
       routesLen = routePathLen;
@@ -2109,10 +2101,7 @@ DEF_PRIMITIVE(test_runRequest) {
       if(slash <= 0)
         break; // reached the root: no folder name to name a route file after
       prefixLen = slash;
-      char tmp3[4096];
-      snprintf(tmp3, sizeof(tmp3), "%s%.*s.wren", rootDir, prefixLen, route);
-      strncpy(path, tmp3, sizeof(path) - 1);
-      path[sizeof(path) - 1] = '\0';
+      snprintf(path, sizeof(path), "%s%.*s.wren", rootDir, prefixLen, route);
       code = read_file(path);
       if(code != NULL) {
         routesLen = prefixLen;

@@ -53,8 +53,18 @@
 #define BIALET_SQLITE_ERROR 11
 #define BIALET_SQLITE_BUSY_TIMEOUT 5000
 #define BIALET_SQLITE_JOURNAL_SIZE "67108864" // 64 mb
-#define BIALET_SQLITE_MMAP_SIZE "134217728"   // 128 mb
-#define BIALET_SQLITE_CACHE_SIZE "-10000"     // It's in kb, so 10 mb
+#ifdef __SANITIZE_ADDRESS__
+/* GCC's ASan intercepts memcpy and checks the caller's pointers against its
+ * shadow. SQLite's mmap'd pager adds its own file mappings, and with the
+ * distro SQLite built without ASan the check faults inside
+ * sqlite3PagerSharedLock on the first statement (a -T startup migration).
+ * Turning mmap off under ASan keeps the sanitizer job meaningful without
+ * changing a normal build. Clang does not define this macro. */
+#define BIALET_SQLITE_MMAP_SIZE "0"
+#else
+#define BIALET_SQLITE_MMAP_SIZE "134217728" // 128 mb
+#endif
+#define BIALET_SQLITE_CACHE_SIZE "-10000" // It's in kb, so 10 mb
 #define MAX_URL_LEN 1024
 // Module names are absolute, canonical paths, so this prefix needs room for a
 // real deploy path plus " line N". 1 KiB fits macOS PATH_MAX (1024) and stays
@@ -678,8 +688,7 @@ static WrenLoadModuleResult bialet_wren_load_module(WrenVM* vm, const char* name
                       BIALET_EXTERNAL_MODULE_LEN) == 0) {
       name += BIALET_EXTERNAL_MODULE_LEN; // Remove gh:
       char name_copy[MAX_URL_LEN];
-      strncpy(name_copy, name, sizeof(name_copy));
-      name_copy[sizeof(name_copy) - 1] = '\0';
+      snprintf(name_copy, sizeof(name_copy), "%s", name);
       char* at = strchr(name_copy, '@');
       char* branch = BIALET_REMOTE_MODULE_DEFAULT_BRANCH;
       if(at != NULL) {

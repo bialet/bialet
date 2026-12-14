@@ -440,6 +440,14 @@ static unsigned long long watch_now_ms(void) {
 /* Whole-string glob match for --watch-skip: '*' matches any run of characters
  * (including '/', so `*.css` also covers `css/site.min.css`), '?' one
  * character, and every other character itself. */
+// Windows reports watched paths with backslashes while --watch-skip is written
+// with slashes ("css/site.min.css"). Compare both spellings as one separator,
+// otherwise the skip list silently does nothing on Windows and the generated
+// file reloads the page and re-runs the command in a loop.
+static char watch_sep(char c) {
+  return c == '\\' ? '/' : c;
+}
+
 static int watch_glob_match(const char* pattern, size_t plen, const char* text) {
   size_t pi = 0, ti = 0, star_pi = 0, star_ti = 0;
   int    have_star = 0;
@@ -448,7 +456,8 @@ static int watch_glob_match(const char* pattern, size_t plen, const char* text) 
       have_star = 1;
       star_pi = ++pi;
       star_ti = ti;
-    } else if(pi < plen && (pattern[pi] == '?' || pattern[pi] == text[ti])) {
+    } else if(pi < plen && (pattern[pi] == '?' ||
+                            watch_sep(pattern[pi]) == watch_sep(text[ti]))) {
       pi++;
       ti++;
     } else if(have_star) {

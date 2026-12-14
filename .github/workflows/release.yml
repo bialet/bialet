@@ -43,11 +43,32 @@ jobs:
     runs-on: ubuntu-22.04
     permissions:
       contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      # Hard rule: a tag is not a release until CI on that exact commit is
+      # green. 1.4.5 and 1.4.6 were tagged on commits whose CI run had failed
+      # (the GCC sanitizer job and the Wine suite), so the release workflow
+      # spent its time building artifacts that could not publish. This fails
+      # before any build starts.
+      - name: CI on the tagged commit must be green
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha=$(git rev-parse "${GITHUB_SHA}^{commit}")
+          conclusion=$(gh api \
+            "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${sha}&event=push&per_page=1" \
+            --jq '.workflow_runs[0].conclusion // "missing"')
+          if [ "$conclusion" != "success" ]; then
+            echo "::error::CI on ${sha} is '${conclusion}'; refusing to release a commit whose checks did not pass"
+            exit 1
+          fi
+          echo "CI on ${sha}: success"
 
       - name: Tag must be on main
         run: |
