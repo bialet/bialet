@@ -52,6 +52,10 @@ Releases 1.2.6–1.2.13 were tagged and published on the
   the ciphertext.
 - `make check-examples` fails when it finds no examples instead of reporting
   success, and the landing page has a validated snippet again.
+- CI builds the musl, arm64 and Windows targets before a tag instead of after
+  it, runs the suite under ASan and UBSan, and the release gate runs the
+  in-process `-T` suite in addition to `run.sh`. The Docker image waits for the
+  same platform jobs before it is pushed, and its base image is pinned.
 - `Request.post` parses a form body for PUT, PATCH and DELETE too, not only
   POST, so `csrfOk` and form handlers work on those methods.
 - An HTTP/1.1 request with a missing or duplicate `Host`, or a version other
