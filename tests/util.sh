@@ -557,7 +557,9 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
     # The documented usage still names a port; use it and check it is free.
     require_free_port "$HOST" "$PORT" "test server"
     : > /tmp/tests.log
-    $TARGET_EXEC -h $HOST -p $PORT -l /tmp/tests.log -k "$SECRET_KEY_FILE" $(dirname "$0") > /dev/null 2>&1 &
+    # shellcheck disable=SC2086
+    $TARGET_EXEC ${TEST_SERVER_EXTRA_ARGS:-} -h $HOST -p $PORT -l /tmp/tests.log \
+      -k "$SECRET_KEY_FILE" $(dirname "$0") > /dev/null 2>&1 &
     SERVER_PID=$!
     disown
     wait_port "$HOST" "$PORT" 10

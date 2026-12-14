@@ -148,6 +148,10 @@ if [ "$SKIP_WINDOWS" -eq 0 ]; then
     make clean && CC=x86_64-w64-mingw32-gcc make static
     mount -t binfmt_misc binfmt_misc /proc/sys/fs/binfmt_misc 2>/dev/null || true
     echo ":WinePE:M::MZ::/usr/bin/wine64:" > /proc/sys/fs/binfmt_misc/register
+    # Create the Wine prefix up front. The first wine invocation initialises it,
+    # and on this emulated runner that can take longer than the suite's startup
+    # wait, which then reports "server port never came up" with no test running.
+    WINEDEBUG=-all wineboot -u >/dev/null 2>&1 || true
     WINEDEBUG=-all ./tests/run.sh ./build/bialet.exe 127.0.0.1 7221'
   record "Windows x86_64 (Wine suite)" $?
 else

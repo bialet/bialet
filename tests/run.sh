@@ -4343,7 +4343,8 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
   # The banner for a `dev` start goes to the -l file, so read the port from
   # there. A plain subshell keeps the `cd` and the `dev` subcommand.
   : > /tmp/tests-dev.log
-  (cd "$dev_root" && "$dev_exec" dev -q -h "$HOST" -p 0 -l /tmp/tests-dev.log) \
+  # shellcheck disable=SC2086
+  (cd "$dev_root" && "$dev_exec" dev ${TEST_SERVER_EXTRA_ARGS:-} -q -h "$HOST" -p 0 -l /tmp/tests-dev.log) \
     > /dev/null 2>&1 &
   disown
   DEV_PORT=$(announced_port /tmp/tests-dev.log 10)
@@ -4368,7 +4369,8 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
   stop_matching_servers "$dev_exec dev .*-l /tmp/tests-dev.log"
   # A plain start on the same database afterwards has neither feature.
   : > /tmp/tests-dev.log
-  (cd "$dev_root" && "$dev_exec" -q -h "$HOST" -p 0 -l /tmp/tests-dev.log) \
+  # shellcheck disable=SC2086
+  (cd "$dev_root" && "$dev_exec" ${TEST_SERVER_EXTRA_ARGS:-} -q -h "$HOST" -p 0 -l /tmp/tests-dev.log) \
     > /dev/null 2>&1 &
   disown
   DEV_PORT=$(announced_port /tmp/tests-dev.log 10)
@@ -4616,7 +4618,8 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
   port0_root=$(mktemp -d /tmp/bialet-port0.XXXXXX)
   port0_log="$port0_root/server.log"
   printf 'port0 ok\n' > "$port0_root/index.html"
-  "$TARGET_EXEC" -h 127.0.0.1 -p 0 "$port0_root" > "$port0_log" 2>&1 &
+  # shellcheck disable=SC2086
+  "$TARGET_EXEC" ${TEST_SERVER_EXTRA_ARGS:-} -h 127.0.0.1 -p 0 "$port0_root" > "$port0_log" 2>&1 &
   disown
   port0_deadline=$(( $(now_ms) + 10000 ))
   port0_port=""
