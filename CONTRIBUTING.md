@@ -297,6 +297,22 @@ The pre-commit hook (`.githooks/pre-commit`) validates clang-format on staged
 C/H files and runs `make check` on every commit. Skip it selectively with
 `SKIP_CLANG_FORMAT=1` and/or `SKIP_BIALET_TESTS=1`.
 
+### Versioning and deprecation
+
+Bialet follows semantic versioning for the public surface: the Wren API in
+`src/bialet.wren` and `src/wren_core.wren`, the CLI flags, the HTTP behaviour,
+and the app file layout.
+
+- A patch release fixes behaviour without requiring an app change.
+- A minor release adds API, flags or features; existing apps keep working.
+- A major release may remove or change any of them.
+
+Only the latest release receives security fixes. When something has to go, it
+is deprecated in a minor release first: the release notes name the replacement,
+the old spelling keeps working with a note, and removal happens no earlier than
+the next major. `CHANGELOG.md` history is not rewritten, so a version that
+never shipped is not listed as if it had.
+
 ## Code Style
 
 ### C Code

@@ -4,7 +4,7 @@ Releases 1.2.6–1.2.13 were tagged and published on the
 [releases page](https://github.com/bialet/bialet/releases); this file resumes at
 1.2.14.
 
-## 1.4.5 — 2026-12-13
+## 1.4.5 — 2026-12-14
 
 ### Added
 
@@ -21,6 +21,106 @@ Releases 1.2.6–1.2.13 were tagged and published on the
   `--no-watch` reduces `--watch-run` to its startup run. A command that fails is
   reported (`Watch command failed ...`) and the server keeps serving the
   previous files, the way a failed startup migration does not stop it.
+
+### Changed
+
+- `Query.save()` with an `id` is `INSERT ... ON CONFLICT(id) DO UPDATE`, not
+  `REPLACE INTO`. The row is updated in place: columns absent from the value
+  keep their contents, and `ON DELETE CASCADE` no longer deletes the row's
+  children. Without an `id`, a `UNIQUE` conflict is now an error instead of a
+  silent replacement.
+- A session identifier is adopted only when this server issued it. A client
+  that plants `BIALETSESSID` before login gets a freshly minted id instead;
+  `Session.rotate()` remains the way to drop an anonymous pre-login session.
+- Request headers are capped at a fixed 16 KiB on every platform (it was
+  `BUFSIZ * 4`: 4 KiB on macOS and musl, 32 KiB on glibc). An oversized header
+  block is answered with `431 Request Header Fields Too Large` after the unread
+  bytes are drained, so the client receives the status instead of a TCP reset.
+- A failed startup migration exits the process instead of serving an incomplete
+  schema. A failure while reloading `_migration.wren` keeps the previous files
+  serving.
+- Cron ticks run with the same `-m/-M/-c/-C` limits as the HTTP worker; a
+  looping job is killed instead of holding the supervisor forever.
+- `Http` buffers at most 32 MiB of response body and 64 KiB of response
+  headers, and a response body may contain NUL bytes.
+- The secret key file must hold 64 hex characters or a passphrase of at least
+  16 bytes; a shorter key was accepted with only its (tiny) entropy protecting
+  the ciphertext.
+- `make check-examples` fails when it finds no examples instead of reporting
+  success, and the landing page has a validated snippet again.
+- `Request.post` parses a form body for PUT, PATCH and DELETE too, not only
+  POST, so `csrfOk` and form handlers work on those methods.
+- An HTTP/1.1 request with a missing or duplicate `Host`, or a version other
+  than 1.0/1.1, is refused (400/505) instead of being parsed as 1.1.
+- `Http` returns response bodies byte for byte (no `trim()`), and
+  `Cookie.forceSecure = true` marks every cookie `Secure` without trusting
+  `X-Forwarded-Proto`.
+- `-h localhost` (or any hostname) resolves to its IPv4 address; a host that
+  cannot be resolved is reported as such instead of as "port in use".
+- `bialet -v` also prints the embedded SQLite and curl versions.
+- `Query` refuses a result with more than 100 columns instead of silently
+  cutting the row, and a numeric option with an empty or non-numeric value
+  (`-m ""`, `-p ""`) is refused instead of read as 0.
+- A cron job that throws is reported and no longer skips the jobs after it.
+  On shutdown the supervisor waits briefly for the worker and then kills it,
+  so a wedged handler cannot outlive the supervisor on the port.
+- Uploaded files are inserted in one transaction instead of one per part, and
+  the framework tables are created after an app migration that did not call
+  `Db.init`.
+
+### Fixed
+
+- `List.join(sep)` with a non-String separator segfaulted the worker
+  (`join(null)`) or copied adjacent heap bytes into the result (`join([","])`).
+  It raises a Wren error now.
+- A handler that returned a byte string containing NUL had its body truncated
+  at the first zero byte while `Content-Length` described the short copy.
+- `Query.save()` on a `UNIQUE` conflict deleted the existing row, reset the
+  columns absent from the map and cascaded its children away.
+- A session identifier adopted from a client before login stayed adopted after
+  login, which is session fixation. Only issued ids are accepted.
+- A forged `Util.decrypt` envelope could ask for more PBKDF2 work than this
+  build uses (up to about 1.6 s of the only worker). A raw key now requires
+  `iterations=0`, and a passphrase may not request more work than the build
+  itself uses.
+- SQL: text after the first statement was silently dropped
+  (`CREATE TABLE a; CREATE TABLE b` created only `a`), the placeholder count
+  and bind return codes were ignored (`UPDATE ... SET b = ?` with no arguments
+  wrote NULL over every row), every number was bound as REAL, `busy_timeout`
+  was set after the PRAGMAs, an aborted `Query.each` left its cursor open, and
+  `Db.clean` expired a session a row at a time, stripping the login row from a
+  session used every day. `ATTACH` and `writable_schema` are disabled.
+- `Query` and cookie parsing split on every `=`, so base64 padding and
+  `?x=abc==` were truncated.
+- `read_file()` reported a truncated read (or a directory) as a successful,
+  shorter file, so a half-read migration or module could be compiled and run.
+- Outbound `Http`: `HEAD` waited for a body until the timeout, a body with a NUL
+  was sent truncated, an empty POST/PUT went out without `Content-Length`, the
+  cookie jar replayed `tok=YWJjZA==` as `tok=YWJjZA`, and the Windows URL
+  parser read past a short URL.
+- Wren: `0...Num.fromString(\"nan\")` never terminated, `Num.fromString` accepted
+  `nan`/`inf` and aborted on `1e999`, an allocation failure dereferenced NULL,
+  recursion had no depth limit, `List.filled`/`String *`/`List *` were
+  unbounded, and `List.sort` was quadratic on sorted input.
+- `Json.parse` accepted numbers that are not JSON (`0x10`, `01`, `1.`),
+  unescaped control bytes and embedded NULs, and had no input cap;
+  `Json.stringify` emitted `infinity`/`nan` and bare numeric keys.
+- `Markdown.html` returned an empty page for a document that begins with `---`
+  and has no closing `---`, accepted a backslash-prefixed URL as relative, and
+  dereferenced an unchecked `strdup`.
+- The `-x` bytecode cache checked only the number of method symbols before
+  replaying a blob, so a module could call the wrong method (or crash) when the
+  symbol table had the same size in a different order.
+- `read(/dev/urandom)` exiting on `EINTR` could kill the process during
+  session-id generation.
+- The signed-char DJB2 fallback produced a different password digest on x86-64
+  and arm64 for a non-ASCII password; both spellings are now accepted when
+  verifying an old hash.
+- A static file named `a..b.txt` was rejected with 403 because the traversal
+  check looked for `..` anywhere in the path instead of as a component.
+- The Windows transport opened the browser through `system("start ...")` with
+  the `--host` value, and waited for a body on a `HEAD`/204/304 response until
+  the call timed out.
 
 ## 1.4.4 — 2026-12-13
 

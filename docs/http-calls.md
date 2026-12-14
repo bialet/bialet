@@ -381,6 +381,10 @@ if (!http.call("https://api.example.com/health",
   bodiless request that some servers answer with `411 Length Required`.
 - **A body may contain NUL bytes.** The length is sent from the Wren string, not
   measured with `strlen`, so binary payloads are not truncated.
+- **A response body is delivered byte for byte**, with no trimming of leading or
+  trailing whitespace. An API that answers with a trailing newline includes it.
+  Header values are lower-cased, as documented under
+  [Response Handling](#response-handling).
 
 (ssrf)=
 

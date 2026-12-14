@@ -63,7 +63,9 @@ Out of scope:
 
 These are design decisions, not vulnerabilities:
 
-- Apps run in a child process confined by `RLIMIT_AS` (128 MB by default)
+- On Linux, apps run in a child process confined by `RLIMIT_AS` (128 MB by
+  default) and `RLIMIT_CPU`; macOS enforces the CPU limit only, and Windows has
+  no supervisor and no limit
 - Core dumps are disabled by default (`RLIMIT_CORE` is set to 0), because a
   dump would contain the in-memory secret key; `BIALET_ALLOW_CORE_DUMPS`
   exists for local debugging and must not be shipped

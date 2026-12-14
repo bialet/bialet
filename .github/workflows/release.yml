@@ -128,7 +128,12 @@ jobs:
         run: make clean && make static MIMALLOC=1 MIMALLOC_LIBS="-L/usr/local/lib -lmimalloc"
 
       - name: Run test suite
-        run: ./tests/run.sh ./build/bialet
+        # The HTTP suite plus the in-process one: the release gate used to run
+        # only run.sh, so the -T checks (sessions, cookies, JSON, the Wren API)
+        # never gated a tag.
+        run: |
+          ./tests/run.sh ./build/bialet
+          ./build/bialet -T tests
 
       - name: Package
         run: |
@@ -344,7 +349,9 @@ jobs:
         # Not reproducible on a local macOS install, so skip only here.
         env:
           BIALET_SKIP_CRON_RELOAD_TEST: "1"
-        run: ./tests/run.sh ./build/bialet
+        run: |
+          ./tests/run.sh ./build/bialet
+          ./build/bialet -T tests
 
       - name: Package
         run: |
@@ -437,7 +444,16 @@ jobs:
   # DOCKERHUB_USERNAME and DOCKERHUB_TOKEN repository secrets.
   docker:
     name: Docker image
-    needs: guard
+    # The image used to be built and pushed after the tag with only the guard
+    # satisfied, so a broken suite could publish a `:latest` that never ran the
+    # tests. Gate it on the same platform jobs the GitHub release waits for.
+    needs:
+      - build-linux
+      - smoke-test-linux
+      - build-linux-musl
+      - build-linux-arm64
+      - build-macos-arm64
+      - build-windows
     runs-on: ubuntu-latest
     # Gate the job behind a protected environment (Settings -> Environments):
     # add required reviewers or a wait timer there to hold publishing.

@@ -218,8 +218,17 @@ Cookies set through `Cookie.set` get secure defaults:
 | `Secure`    | auto       | Added when the request arrives over HTTPS  |
 
 You can override any of these by passing an options map, for example
-`Cookie.set("pref", "dark", {"SameSite": "Strict"})`. Be careful overriding
-`HttpOnly` or `Secure`, both are there for a reason.
+`Cookie.set("pref", "dark", {"SameSite": "Strict"})`. Option names are
+case-insensitive. Be careful overriding `HttpOnly` or `Secure`, both are there
+for a reason.
+
+`Secure` is decided from the request's `X-Forwarded-Proto`, which a client can
+set unless the proxy overwrites it. Behind a TLS-terminating proxy that does not
+guarantee the header, mark every cookie Secure explicitly:
+
+```wren
+Cookie.forceSecure = true
+```
 
 ### Regenerate the session id on login
 

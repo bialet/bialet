@@ -58,9 +58,18 @@ All methods receive the following parameters:
 
 - `()`: No parameters.
 - `(params)`: An array of parameters.
-- `(param1)`: Any non array parameter is converted to String.
-- `(param1, param2)`: Convert all parameters to String.
+- `(param1)`: Any non-array parameter is bound as one value.
+- `(param1, param2)`: Bind each parameter in order.
 - `(param1, ..., param7)`: Up to seven positional parameters.
+
+Null and Bool bind as SQL NULL and 0/1, a Wren Num binds as INTEGER when it is
+integral and REAL otherwise, and a String binds as text. Values that are not
+one of those (a Date, an HtmlNode) are stringified with `toString`. Results come
+back as text: convert with `Num.fromString(row["count"])`.
+
+The number of parameters must match the number of `?` placeholders. A mismatch
+is an error instead of binding nothing, which used to leave every placeholder
+NULL.
 
 Methods accept at most **seven** positional parameters. More than seven must be
 passed as an array (`([param1, ..., param8])`).
