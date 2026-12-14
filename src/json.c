@@ -17,7 +17,10 @@
 // Largest document Json.parse accepts. The collector is paused for the parse,
 // so peak memory is proportional to the input; a 50 MB Http body could
 // otherwise be parsed against a 128 MB soft limit.
-#define MAX_JSON_INPUT (16 * 1024 * 1024)
+// 8 MiB: the collector is paused for the parse and every array element is a
+// full Value, so 16 MiB of "0," was about 8M values (~64-128 MB) against a
+// 128 MB default soft limit.
+#define MAX_JSON_INPUT (8 * 1024 * 1024)
 
 static void skip_ws(const char** p) {
   while(**p == ' ' || **p == '\t' || **p == '\n' || **p == '\r') {

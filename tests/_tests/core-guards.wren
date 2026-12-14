@@ -20,6 +20,22 @@ var filled = Fiber.new { List.filled(100000000, 0) }
 filled.try()
 Test.assert(filled.error != null, "List.filled has a size ceiling")
 
+var filledSmall = Fiber.new { List.filled(2000000, 0) }
+filledSmall.try()
+Test.assert(filledSmall.error != null, "List.filled rejects a list past 1M")
+
+// An empty receiver made the product-based cap no cap at all: the loop still
+// ran `count` times.
+Test.assert("" * 1000000000 == "", "repeating an empty string returns empty")
+Test.assert(([] * 1000000000).count == 0, "repeating an empty list returns empty")
+
+var bigMultiplier = Fiber.new { "x" * 1000001 }
+bigMultiplier.try()
+Test.assert(bigMultiplier.error != null, "String * caps the multiplier")
+var bigListMultiplier = Fiber.new { [1] * 1000001 }
+bigListMultiplier.try()
+Test.assert(bigListMultiplier.error != null, "List * caps the multiplier")
+
 var repeat = Fiber.new { "x" * 1000000000 }
 repeat.try()
 Test.assert(repeat.error != null, "String * has a size ceiling")

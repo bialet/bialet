@@ -1393,14 +1393,25 @@ int main(int argc, char* argv[]) {
           // Shutting down with the worker still alive (a wedged handler does
           // not notice the forwarded SIGTERM). Give it a moment, then kill it:
           // exiting while it lives leaves it bound to the port as an orphan.
+          int child_reaped = 0;
           for(int grace = 0; grace < 20; grace++) {
             pid_t reaped = waitpid(pid, &status, WNOHANG);
-            if(reaped == pid || (reaped < 0 && errno == ECHILD))
+            if(reaped == pid) {
+              child_reaped = 1;
               break;
+            }
+            if(reaped < 0 && errno == ECHILD) {
+              child_reaped = 1; // already reaped elsewhere; do not signal
+              break;
+            }
             usleep(100000);
           }
-          kill(pid, SIGKILL);
-          while(waitpid(pid, &status, 0) < 0 && errno == EINTR) {
+          // Only signal a pid that is still ours: after the child was reaped,
+          // the number can already belong to a cron tick.
+          if(!child_reaped) {
+            kill(pid, SIGKILL);
+            while(waitpid(pid, &status, 0) < 0 && errno == EINTR) {
+            }
           }
           break;
         }

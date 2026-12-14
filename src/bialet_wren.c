@@ -952,6 +952,16 @@ static int sql_has_more_statements(const char* tail) {
         tail++;
       continue;
     }
+    // A trailing /* block comment */ is not another statement, and refusing a
+    // valid query (or, at startup, a migration) over it is a compatibility bug.
+    if(tail[0] == '/' && tail[1] == '*') {
+      tail += 2;
+      while(*tail != '\0' && !(tail[0] == '*' && tail[1] == '/'))
+        tail++;
+      if(*tail != '\0')
+        tail += 2;
+      continue;
+    }
     return *tail != '\0';
   }
 }
@@ -1046,9 +1056,12 @@ static int bind_query_parameters(WrenVM* vm, const BialetQuery* query,
         const char* text = query->parameters[i].value;
         char*       end = NULL;
         double      number = strtod(text, &end);
+        // Strict upper bound: 2^63 is exactly representable as a double and
+        // casting it to sqlite3_int64 is undefined (it landed on INT64_MIN, so
+        // a stored 9223372036854775808 became negative).
         if(end != text && *end == '\0' && isfinite(number) &&
-           number == floor(number) && number >= -9.2233720368547758e18 &&
-           number <= 9.2233720368547758e18) {
+           number == floor(number) && number >= -9223372036854775808.0 &&
+           number < 9223372036854775808.0) {
           rc = sqlite3_bind_int64(stmt, bind, (sqlite3_int64)number);
         } else {
           rc = sqlite3_bind_double(stmt, bind, number);
@@ -1334,6 +1347,9 @@ struct MultipartInfo {
   size_t head_len;
   int    is_multipart;
   int    storage_full;
+  /* The single upload transaction could not be committed. The handler must not
+     run: every file id it would see was rolled back. */
+  int commit_failed;
 };
 
 struct FieldBuf {
@@ -1592,6 +1608,7 @@ int save_uploaded_files(struct HttpMessage* hm, char* filesIds,
   mp->fields_len = 0;
   mp->is_multipart = 0;
   mp->storage_full = 0;
+  mp->commit_failed = 0;
 
   const char* msg = hm->message.str;
   size_t      msg_len = hm->message.len;
@@ -1956,6 +1973,9 @@ int save_uploaded_files(struct HttpMessage* hm, char* filesIds,
       message(red("Upload Error"), "Could not commit uploaded files: ",
               commit_err ? commit_err : sqlite3_errmsg(db));
       sqlite3_exec(db, "ROLLBACK", NULL, NULL, NULL);
+      // Reporting success would run the handler with ids that were rolled
+      // back, so a refused upload looked accepted.
+      mp->commit_failed = 1;
     }
     sqlite3_free(commit_err);
   }
@@ -2090,16 +2110,19 @@ struct BialetResponse bialet_run_file(char* module, char* code,
     // Save uploaded files with size validation (max_upload_size config) and
     // collect the text fields of a multipart body.
     save_uploaded_files(hm, filesIds, &mp);
-    if(mp.storage_full) {
-      // The aggregate temporary-upload ceiling is exhausted. Answer explicitly
-      // instead of running the handler with the file missing, so the client
-      // cannot mistake a refused upload for a successful one.
+    if(mp.storage_full || mp.commit_failed) {
+      // The aggregate temporary-upload ceiling is exhausted, or the one upload
+      // transaction could not be committed. Answer explicitly instead of
+      // running the handler with the files missing or rolled back, so the
+      // client cannot mistake a refused upload for a successful one.
       free(mp.fields);
       wrenReleaseHandle(vm, requestClass);
       wrenReleaseHandle(vm, initMethod);
       retire_vm(vm, defer_vm);
-      r.status = 507;
-      r.body = string_safe_copy("Temporary upload storage is full");
+      r.status = mp.storage_full ? 507 : 500;
+      r.body =
+          string_safe_copy(mp.storage_full ? "Temporary upload storage is full"
+                                           : "Could not store the uploaded files");
       r.body_owned = 1;
       r.header = (char*)"Content-Type: text/plain; charset=UTF-8\r\n"
                         "X-Content-Type-Options: nosniff\r\n";
@@ -3864,6 +3887,24 @@ static void sqlite_exec_checked(const char* sql) {
   sqlite3_free(errmsg);
 }
 
+// Denies the SQL that can write outside this connection's database even
+// without ATTACH: VACUUM INTO is an SQLITE_COPY, and ATTACH/DETACH open another
+// file. DEFENSIVE and SQLITE_LIMIT_ATTACHED cover attach and schema writes, not
+// VACUUM INTO: an injected query could copy the whole database (sessions,
+// password hashes) to a public name inside the served tree.
+static int sqlite_deny_external_writes(void* unused, int action, const char* arg1,
+                                       const char* arg2, const char* dbname,
+                                       const char* trigger) {
+  (void)unused;
+  (void)arg1;
+  (void)arg2;
+  (void)dbname;
+  (void)trigger;
+  if(action == SQLITE_ATTACH || action == SQLITE_DETACH || action == SQLITE_COPY)
+    return SQLITE_DENY;
+  return SQLITE_OK;
+}
+
 static void apply_sqlite_pragmas() {
   char pragma_cmd[256];
 
@@ -3902,6 +3943,9 @@ static void apply_sqlite_pragmas() {
   sqlite_exec_checked("PRAGMA journal_size_limit = " BIALET_SQLITE_JOURNAL_SIZE ";");
   sqlite_exec_checked("PRAGMA mmap_size = " BIALET_SQLITE_MMAP_SIZE ";");
   sqlite_exec_checked("PRAGMA cache_size = " BIALET_SQLITE_CACHE_SIZE ";");
+
+  // Installed after the PRAGMAs above, which the authorizer would deny.
+  sqlite3_set_authorizer(db, sqlite_deny_external_writes, NULL);
 }
 
 // Exits when [real_db] (a resolved path) names a public file inside the app

@@ -76,3 +76,28 @@ Test.assert(`PRAGMA foreign_keys`.toNum == 1, "foreign_keys pragma is on")
 var orphan = Fiber.new { `INSERT INTO t_child (parent_id) VALUES (999)`.query }
 orphan.try()
 Test.assert(orphan.error != null, "an orphan row is rejected")
+
+// A trailing comment is not a second statement: refusing it would reject a
+// valid query (and, at startup, abort a migration).
+Test.assert(`SELECT 42 AS v; /* trailing note */`.first()["v"] == "42",
+            "a trailing block comment is allowed")
+Test.assert(`SELECT 43 AS v;`.first()["v"] == "43",
+            "a trailing semicolon still takes a LIMIT")
+
+// 2^63 is exactly representable as a double; casting it to int64 landed on
+// INT64_MIN, so the stored value became negative.
+`DROP TABLE IF EXISTS t_bigint`.query
+`CREATE TABLE t_bigint (v)`.query
+`INSERT INTO t_bigint (v) VALUES (?)`.query(9223372036854775808)
+Test.assert(Num.fromString(`SELECT v FROM t_bigint`.first()["v"]) > 0,
+            "a value at 2^63 does not wrap negative")
+
+// The authorizer denies SQL that writes outside this database even without
+// ATTACH. VACUUM INTO copies the whole file (sessions, password hashes).
+var vacuumPath = "/tmp/bialet-authorizer-should-not-exist.db"
+var vacuum = Fiber.new { Query.fromString("VACUUM INTO '%(vacuumPath)'", []) }
+vacuum.try()
+Test.assert(vacuum.error != null, "VACUUM INTO is denied")
+var attach = Fiber.new { Query.fromString("ATTACH DATABASE '%(vacuumPath)' AS x", []) }
+attach.try()
+Test.assert(attach.error != null, "ATTACH is denied")

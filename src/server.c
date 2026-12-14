@@ -30,6 +30,7 @@
 #include <fcntl.h>
 #include <netdb.h>
 #include <poll.h>
+#include <signal.h>
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <sys/uio.h>
@@ -820,6 +821,9 @@ static void free_response_owned(struct BialetResponse* response);
 static void request_timer_start(void) {
   if(bialet_config.request_timeout_seconds <= 0)
     return;
+  // An ignored disposition is inherited across fork/exec, so a service manager
+  // that sets SIG_IGN for SIGALRM would silently lose the only wall-clock cap.
+  signal(SIGALRM, SIG_DFL);
   struct itimerval timer;
   memset(&timer, 0, sizeof(timer));
   timer.it_value.tv_sec = bialet_config.request_timeout_seconds;
@@ -1958,7 +1962,10 @@ void handle_client(bialet_socket_t client_socket) {
     size_t request_line_len = (size_t)(request_line_end - buffer);
     int    http11 = request_line_len >= 8 &&
                     ci_ncmp(buffer + request_line_len - 8, "HTTP/1.1", 8) == 0;
-    if(http11 && count_header(buffer, hdr_len, "Host", 4) != 1) {
+    int    host_count = count_header(buffer, hdr_len, "Host", 4);
+    // A duplicate Host is ambiguous for any version; a missing one is only
+    // required for HTTP/1.1.
+    if(host_count > 1 || (http11 && host_count != 1)) {
       reject_request(client_socket, buffer, total_read, request_started, 400);
       return;
     }
@@ -2055,9 +2062,17 @@ void handle_client(bialet_socket_t client_socket) {
   if(hdr_len != 0) {
     static const char kExpect[] = "Expect";
     const char* expect = find_header(buffer, hdr_len, kExpect, sizeof(kExpect) - 1);
-    if(expect != NULL && ci_ncmp(expect, "100-continue", 12) == 0) {
-      (void)send_head_and_body(client_socket, "HTTP/1.1 100 Continue\r\n\r\n", 25,
-                               NULL, 0, NULL);
+    if(expect != NULL) {
+      // Measure the value before comparing: ci_ncmp read a fixed 12 bytes, so
+      // a short "Expect: x" at the end of a full buffer read past it.
+      const char* expect_end = expect;
+      while(*expect_end != '\0' && *expect_end != '\r' && *expect_end != '\n')
+        expect_end++;
+      if((size_t)(expect_end - expect) == 12 &&
+         ci_ncmp(expect, "100-continue", 12) == 0) {
+        (void)send_head_and_body(client_socket, "HTTP/1.1 100 Continue\r\n\r\n", 25,
+                                 NULL, 0, NULL);
+      }
     }
   }
 

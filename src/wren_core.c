@@ -324,7 +324,9 @@ DEF_PRIMITIVE(fn_toString) {
 // Creates a new list of size args[1], with all elements initialized to args[2].
 // The size has a ceiling so one request cannot allocate an arbitrarily large
 // list (List.filled(100000000, 0) was a worker-killing allocation).
-#define BIALET_MAX_LIST_FILL 10000000.0
+// 1M elements is 8 MB: below the 128 MB default soft limit even with the VM's
+// own heap, and far above any list an app builds on purpose.
+#define BIALET_MAX_LIST_FILL 1000000.0
 
 DEF_PRIMITIVE(list_filled) {
   if(!validateInt(vm, args[1], "Size"))
@@ -2625,6 +2627,10 @@ DEF_PRIMITIVE(date_format) {
   for(int i = 2; i <= 7; i++) {
     if(!validateNum(vm, args[i], "Date field"))
       return false;
+    double field = AS_NUM(args[i]);
+    // The C code casts each field to int: 1e300 is a number but not one.
+    if(!isfinite(field) || field < -2147483648.0 || field > 2147483647.0)
+      RETURN_ERROR("Date field is out of range.");
   }
   const char* format = AS_CSTRING(args[1]);
   int         year = AS_NUM(args[2]);
@@ -2740,6 +2746,9 @@ DEF_PRIMITIVE(date_unix) {
   for(int i = 1; i <= 6; i++) {
     if(!validateNum(vm, args[i], "Date field"))
       return false;
+    double field = AS_NUM(args[i]);
+    if(!isfinite(field) || field < -2147483648.0 || field > 2147483647.0)
+      RETURN_ERROR("Date field is out of range.");
   }
   int         year = AS_NUM(args[1]);
   int         month = AS_NUM(args[2]);

@@ -37,6 +37,12 @@ class Request {
     while (__uri.startsWith("//")) {
       __uri = __uri[1...__uri.byteCount_]
     }
+    // The matched route prefix comes from the raw path, so it needs the same
+    // normalization; otherwise "//admin/x" kept a route of "//admin" and the
+    // segment split disagreed with the same request spelled "/admin/x".
+    while (route.startsWith("//")) {
+      route = route[1...route.byteCount_]
+    }
     var routeRest = (route.count > 0 && __uri.startsWith(route)) ? __uri[route.byteCount_..-1] : __uri
     __segments = routeRest.trimStart("/").split("/")
     var startBody = false
@@ -523,6 +529,10 @@ class Session {
       // Record the id so the next request recognizes it as issued. A session
       // with no rows at all is indistinguishable from an attacker's guess.
       `REPLACE INTO BIALET_SESSION (id, key, val, updatedAt) VALUES (?, '_bialet_issued', '1', CURRENT_TIMESTAMP)`.query([_id])
+      // This insert runs on every cookie-less request, including read-only
+      // pages and bots. The cap/expiry sweep lives on the write path, so it has
+      // to run here too or the table grows without bound.
+      if (Session.sweepDue_) Session.sweep_()
     }
     __values = {}
     var res = `SELECT key, val FROM BIALET_SESSION WHERE id = ? ORDER BY updatedAt DESC`.fetch([_id])

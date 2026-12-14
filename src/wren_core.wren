@@ -339,15 +339,29 @@ class String is Sequence {
     if (!(count is Num) || !count.isInteger || count < 0) {
       Fiber.abort("Count must be a non-negative integer.")
     }
-    // "x" * 1000000 held the only worker for over 30 s, and []*1e12 for hours.
-    // Cap the result, not the multiplier.
-    if (count * this.byteCount_ > 67108864) {
+    // The multiplier needs its own ceiling: with an empty receiver the product
+    // is 0 whatever the count, so `"" * 1e12` passed the size check and still
+    // looped 1e12 times. Both an empty receiver and a huge count return here.
+    if (this.count == 0 || count == 0) return ""
+    if (count > 1000000) {
+      Fiber.abort("Count is too large.")
+    }
+    // 32 MiB, not 64: the doubling below keeps one extra chunk alive, so the
+    // peak is about twice the result.
+    if (count * this.byteCount_ > 33554432) {
       Fiber.abort("Resulting string is too large.")
     }
 
+    // Build by doubling. Concatenating one copy at a time is quadratic (each
+    // `+` allocates and copies the whole prefix), so "x" * 1000000 took over
+    // 30 s of the only worker even though the result is 1 MB.
     var result = ""
-    for (i in 0...count) {
-      result = result + this
+    var chunk = this
+    var remaining = count
+    while (remaining > 0) {
+      if (remaining % 2 == 1) result = result + chunk
+      remaining = (remaining / 2).truncate
+      if (remaining > 0) chunk = chunk + chunk
     }
     return result
   }
@@ -578,7 +592,13 @@ class List is Sequence {
     if (!(count is Num) || !count.isInteger || count < 0) {
       Fiber.abort("Count must be a non-negative integer.")
     }
-    // Same ceiling as String * : []*1e12 used to run for hours.
+    // Same rules as String * : an empty receiver would make the product check
+    // pass while the loop still ran `count` times, and the multiplier needs a
+    // ceiling of its own (10,000,000 one-element addAll calls is minutes).
+    if (this.count == 0 || count == 0) return []
+    if (count > 1000000) {
+      Fiber.abort("Count is too large.")
+    }
     if (count * this.count > 10000000) {
       Fiber.abort("Resulting list is too large.")
     }
@@ -1060,8 +1080,17 @@ class Query {
     // lands after the RETURNING clause, which most versions reject. A SELECT
     // that already has a top-level LIMIT is left untouched, so `.first()` is
     // idempotent.
-    var sql = "%(this)"
-    if (sql.trim().upper.startsWith("SELECT") && !Query.hasLimit_(sql)) {
+    var sql = "%(this)".trim()
+    // Drop a trailing semicolon first: "SELECT ...; " + " LIMIT 1" became a
+    // second statement (the prepare path now refuses that) instead of a limit.
+    while (sql.byteCount_ > 0 && sql[sql.byteCount_ - 1] == ";") {
+      sql = sql[0...sql.byteCount_ - 1].trim()
+    }
+    // A trailing comment would swallow the appended LIMIT, so leave the query
+    // as written and take the first row below.
+    var trailingComment = sql.byteCount_ >= 2 &&
+        (sql[sql.byteCount_ - 2...sql.byteCount_] == "*/" || sql.contains("--"))
+    if (sql.upper.startsWith("SELECT") && !Query.hasLimit_(sql) && !trailingComment) {
       sql = sql + " LIMIT 1"
     }
     var res = fetch_(sql, params)

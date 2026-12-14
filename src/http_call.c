@@ -45,6 +45,23 @@ static int method_is(const char* method, const char* name) {
   return *method == '\0' && *name == '\0';
 }
 
+/* RFC 7230 token: the only bytes a method (or any other token) may contain.
+ * The Wren layer passes the method through, and on the Windows transport it is
+ * formatted straight into the request line, so "GET\r\nHost: x" would inject a
+ * second request with the app's credentials. */
+static int http_method_valid(const char* method) {
+  if(method == NULL || *method == '\0')
+    return 0;
+  for(const char* p = method; *p != '\0'; p++) {
+    unsigned char c = (unsigned char)*p;
+    if((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+       strchr("!#$%&'*+-.^_`|~", c) != NULL)
+      continue;
+    return 0;
+  }
+  return 1;
+}
+
 // Hard ceiling on a single outbound HTTP response body. The write callback
 // below refuses to grow past it, so a malicious or misbehaving server cannot
 // exhaust heap memory (or, in the remote-module loader path, amplify disk
@@ -1372,7 +1389,12 @@ static int response_complete(const char* raw, size_t len, int closed,
     if(sp != NULL) {
       int         status = 0;
       const char* q = sp + 1;
-      while(*q >= '0' && *q <= '9') {
+      // Exactly the three status digits, and only inside the bytes that
+      // arrived: the old loop ran to the first non-digit, which can be past
+      // raw[len] (uninitialized heap, since the terminator is written after
+      // this call) and overflowed int on a long digit run.
+      for(int digits = 0; digits < 3 && q < raw + len && *q >= '0' && *q <= '9';
+          digits++) {
         status = status * 10 + (*q - '0');
         q++;
       }
@@ -1434,6 +1456,11 @@ void http_call_perform(struct HttpRequest* request, struct HttpResponse* respons
    * this is a no-op there. */
   if(http_stub_respond(request, response))
     return;
+  if(!http_method_valid(request->method != NULL ? request->method : "GET")) {
+    response->error = 1;
+    response->error_message = string_safe_copy("Invalid HTTP method");
+    return;
+  }
 
 #ifndef _WIN32
   struct memory      chunk = {0, 0, MAX_HTTP_RESPONSE_SIZE};

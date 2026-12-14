@@ -249,9 +249,11 @@ if (Util.verify(password, user["password"])) {
 ```
 
 `Session.rotate()` deletes the old id's rows, mints a fresh 40-character id, and
-sets the cookie. Without it a planted id cannot become authenticated, but an
-anonymous session (a cart, a CSRF token issued before login) is carried into the
-logged-in one.
+sets the cookie. Only an id this server issued is ever adopted, so guessing one
+is worthless; planting a *real* identifier (cookie tossing from a sibling host,
+a shared domain) still attaches the victim to that session, which is what
+`rotate()` stops. Without it an anonymous session (a cart, a CSRF token issued
+before login) is carried into the logged-in one.
 
 Sessions are stored in SQLite in the `BIALET_SESSION` table. The session
 cookie (`BIALETSESSID` by default) holds only a 40-character random ID; all

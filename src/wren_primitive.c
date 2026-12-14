@@ -1,5 +1,6 @@
 #include "wren_primitive.h"
 
+#include <limits.h>
 #include <math.h>
 
 // Validates that [value] is an integer within `[0, count)`. Also allows
@@ -38,7 +39,10 @@ bool validateIntValue(WrenVM* vm, double value, const char* argName) {
   // NaN and infinities fail trunc(value) == value in the NaN case only for
   // infinity; both used to reach a cast to uint32_t/int, which is undefined
   // behavior (List.filled(1/0, 0), String.fromCodePoint(1e300)).
-  if(isfinite(value) && trunc(value) == value)
+  // Range too: callers cast the double to int/uint32_t immediately after, and
+  // 1e300 is integral but not representable (undefined behavior).
+  if(isfinite(value) && trunc(value) == value && value >= (double)INT_MIN &&
+     value <= (double)INT_MAX)
     return true;
   RETURN_ERROR_FMT("$ must be an integer.", argName);
 }
