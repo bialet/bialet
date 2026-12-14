@@ -120,6 +120,10 @@ A login form with CSRF protection and password verification:
 ```wren
 // login.wren
 
+// A real PBKDF2 hash of an unguessable value, checked when the user is missing
+// so a failed lookup costs the same as a wrong password.
+var DUMMY = "pbkdf2$600000$43c091ff44934c13a9e95332a26d058c$b980f3135aaabe051d8e26c914ba98df7349403113c425c6bee9eb22f126ae9a"
+
 var session = Session.new()
 var email = Request.post("email") || ""
 var error = null
@@ -131,7 +135,9 @@ if (Request.isPost) {
     var password = Request.post("password") || ""
     var user = `SELECT * FROM users WHERE email = ?`.first(email)
 
-    if (user && Util.verify(password, user["password"])) {
+    // Always verify: a missing row falls back to a fixed dummy hash, so the
+    // timing does not reveal which emails are registered.
+    if (user && Util.verify(password, user ? user["password"] : DUMMY)) {
       Session.rotate()
       session.set("user_id", user["id"])
       return Response.redirect("/dashboard")
@@ -161,9 +167,10 @@ Key points:
 - `var error` with `{{ error && <p class="error">{{ error }}</p> }}` shows
   the message inline on a single form, no duplication
 - `value="{{ email }}"` preserves the email on failed login
-- `Session.rotate()` mints a new session id on login, so an identifier planted
-  before authentication is worthless afterwards. Call it **before** the first
-  authenticated write; then `session.set("user_id", ...)` stores the user
+- `Session.rotate()` mints a new session id on login, so an anonymous pre-login
+  session and its CSRF token are not carried into the authenticated one. Call
+  it **before** the first authenticated write; then
+  `session.set("user_id", ...)` stores the user
 - `return Response.redirect(...)` on success, no redirect on failure
 
 > ⚠️ Pitfall: never store plaintext passwords. Use `Util.hash(password)` to

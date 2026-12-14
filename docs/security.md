@@ -46,6 +46,22 @@ standalone helper `Util.htmlEscape(str)` returns the same result:
 var escaped = Util.htmlEscape(userInput)
 ```
 
+> ⚠️ Pitfall: escaping is for HTML text and quoted attribute values, and it is
+> **not** enough in these places:
+>
+> - **Unquoted attributes.** `<input value={{ x }}>` with
+>   `x = "x onfocus=alert(1) autofocus"` becomes `value=x onfocus=...`: the
+>   space ends the value and the browser sees two more attributes. Always quote
+>   (`value="{{ x }}"`).
+> - **JavaScript and CSS.** A `{{ x }}` inside `onclick="go('{{ x }}')"` is
+>   HTML-escaped, then the browser **decodes** the entities before running the
+>   script, so `');alert(1);//` executes. Do not build script from interpolated
+>   data; put the value in a `data-` attribute and read it with
+>   `dataset`.
+> - **URLs.** `href="{{ x }}"` with `javascript:` is still a script URL. An app
+>   that lets a user choose a link target has to validate the scheme itself;
+>   template escaping will not.
+
 > ⚠️ Pitfall: **Do not add `.safe` inside `{{ }}`.** Since interpolation
 > already escapes, `{{ userInput.safe }}` escapes the text twice
 > (`&amp;lt;` instead of `&lt;`). Drop `.safe` from templates.
@@ -207,9 +223,13 @@ You can override any of these by passing an options map, for example
 
 ### Regenerate the session id on login
 
-The session id is adopted from the client when it has a valid shape, so an
-attacker who plants an identifier before the victim logs in keeps reading the
-authenticated session unless the app rotates it:
+The session id is adopted only when this server issued it: an identifier that
+looks well formed but has no rows in `BIALET_SESSION` is discarded and replaced
+with a fresh one. Planting `BIALETSESSID=AAAA` before login therefore does not
+attach the victim to the attacker's session.
+
+Rotating after login is still worth doing. It makes the pre-login identifier
+worthless and is what the documented login handler does:
 
 ```wren
 if (Util.verify(password, user["password"])) {
@@ -220,8 +240,9 @@ if (Util.verify(password, user["password"])) {
 ```
 
 `Session.rotate()` deletes the old id's rows, mints a fresh 40-character id, and
-sets the cookie. An app that skips it is session-fixation vulnerable, and the
-CSRF token is stored under the same id, so the planter gets a valid token too.
+sets the cookie. Without it a planted id cannot become authenticated, but an
+anonymous session (a cart, a CSRF token issued before login) is carried into the
+logged-in one.
 
 Sessions are stored in SQLite in the `BIALET_SESSION` table. The session
 cookie (`BIALETSESSID` by default) holds only a 40-character random ID; all
@@ -285,8 +306,21 @@ Two consequences you have to design around:
   so those 100 ms are 100 ms in which nobody else is served. Hashing 50 users in
   a loop is a 5-second stall, not a 5-second startup; seed users once, not on
   every request.
-- **An unthrottled login endpoint is a CPU-exhaustion vector.** Every POST burns
-  ~100 ms whether or not the account exists. Throttle it ([below](#login-throttling)).
+- **An unthrottled login endpoint is a CPU-exhaustion vector.** Every verified
+  attempt burns ~100 ms. Throttle it ([below](#login-throttling)).
+
+> ⚠️ Pitfall: `user && Util.verify(password, user["password"])` is a username
+> oracle. When the user does not exist the `&&` short-circuits and the request
+> returns in about a millisecond; when it does, the KDF runs for ~100 ms, and the
+> difference tells an attacker which addresses are registered. If usernames are
+> secret, verify against a fixed dummy hash on the miss so both paths cost the
+> same:
+>
+> ```wren
+> var DUMMY = "pbkdf2$600000$43c091ff44934c13a9e95332a26d058c$b980f3135aaabe051d8e26c914ba98df7349403113c425c6bee9eb22f126ae9a"
+> var stored = user ? user["password"] : DUMMY
+> var ok = Util.verify(password, stored) && user
+> ```
 
 > ⚠️ Pitfall: do not lower the iteration count because login *feels* slow. Fewer
 > attempts is the fix; a cheaper hash is not. A hash that takes an attacker a
@@ -361,7 +395,9 @@ if (Request.isPost) {
   }
   var password = Request.post("password") || ""
   var user = `SELECT * FROM users WHERE email = ?`.first(email)
-  if (user && Util.verify(password, user["password"])) {
+  // DUMMY is the fixed hash from the username-oracle note above.
+  var stored = user ? user["password"] : DUMMY
+  if (user && Util.verify(password, stored)) {
     LoginAttempts.clear(key)
     Session.rotate()
     // ... authenticated work
@@ -405,13 +441,14 @@ bialet -k /etc/myapp/secret.key /www/myapp
 ```
 
 The file holds either 64 hex characters (used directly as the AES-256 key) or
-a passphrase, which is stretched with PBKDF2-HMAC-SHA256 (600,000 iterations)
-and a per-message random salt. Prefer the raw key: `openssl rand -hex 32`, a
+a passphrase of at least 16 bytes, which is stretched with PBKDF2-HMAC-SHA256
+(600,000 iterations) and a per-message random salt. Prefer the raw key: `openssl rand -hex 32`, a
 systemd `LoadCredential=`, a Docker secret, or a Kubernetes Secret all produce
 one, and the passphrase path costs a few hundred milliseconds per call.
 
 `-k` is refused at startup when the file is missing, is not a regular file, is
-empty, is larger than 4 KB, contains a NUL byte, or resolves inside the app root:
+empty or shorter than 16 bytes, is larger than 4 KB, contains a NUL byte, or
+resolves inside the app root:
 the tree that gets copied along with the database. A key file readable by
 group or others still starts the server, but prints a warning to stderr.
 Leading and trailing whitespace is trimmed, so a passphrase cannot begin or end

@@ -16,7 +16,7 @@ released.
 
 Include what you have:
 
-- Affected version (`bialet` with no arguments prints it) and platform
+- Affected version (`bialet -v` prints it) and platform
 - The smallest app or request that reproduces the problem
 - What you expected and what happened
 - Whether the process crashed, returned wrong data, or read or wrote a file it
@@ -40,8 +40,10 @@ In scope:
   escapes from the app root (`realpath` checks)
 - The Wren bindings in `src/bialet_wren.c`: sandbox escapes, host function
   abuse, memory safety in the VM glue
-- SQLite integration and query binding in `src/database.c`
-- TLS handling in `src/http_call.c` and `src/utils.c`
+- SQLite integration and query binding in `src/bialet_wren.c`,
+  `src/wren_core.c`, `src/wren_core.wren` and `src/bialet.wren`
+- TLS handling in `src/http_call.c` (the POSIX libcurl path and the Windows
+  socket/TLS path)
 - Leakage of the secret key, or of any file the app root does not serve
 - Crashes reachable from a request (plain DoS by volume is not in scope)
 

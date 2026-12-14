@@ -742,9 +742,7 @@ var allowedSorts = ["id", "name", "email", "createdAt"]
 var sortCol = Request.get("sort", "id")
 var sortDir = Request.get("order", "asc")
 
-var users = `SELECT * FROM users`
-  .order(sortCol, sortDir, allowedSorts)
-  .fetch
+var users = `SELECT * FROM users`.order(sortCol, sortDir, allowedSorts).fetch
 ```
 
 Invalid columns fall back to the first entry in `allowedColumns`: this

@@ -85,7 +85,10 @@ The filename is the route. Three files, three jobs, no router.
 
 Bialet integrates the object-oriented [Wren language](https://wren.io) with an
 HTTP server and a built-in SQLite database, in a single binary. There are no
-configuration files, no runtime dependencies, and no build step. Routes follow
+configuration files, no service to run, and no build step. The Linux archives
+link the platform libraries (glibc, libsqlite3, libcurl, OpenSSL), and the
+`-musl` archive is fully static; see
+[Installation](docs/installation.md). Routes follow
 the filesystem: each `.wren` file is a handler that returns a response body.
 Bialet is written in C17 and runs on Linux, macOS, and Windows.
 
@@ -292,7 +295,8 @@ See [ROADMAP.md](ROADMAP.md) for planned features and improvements.
 ## License
 
 Bialet is released under the MIT license. You can use, modify, and distribute
-it with few restrictions.
+it with few restrictions. The embedded Wren runtime and the linked libraries
+carry their own notices; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Credits
 

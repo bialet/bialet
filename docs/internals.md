@@ -76,10 +76,15 @@ migrations get a cold VM.
 
 ## A request, step by step
 
-1. Read. `handle_client` (`src/server.c:1759`) reads headers into a stack
-   buffer under a deadline. A malformed or incomplete header block is a 400
-   (`:1807`). Duplicate `Content-Length` or any `Transfer-Encoding` is a 400
-   (`:1830`). An oversized body drains and returns 413 (`:1872`).
+1. Read. `handle_client` (`src/server.c:1759`) reads headers into a 16 KiB
+   stack buffer under a deadline. The ceiling is fixed, not `BUFSIZ * 4`: that
+   made it 4 KiB on macOS and musl and 32 KiB on glibc, so the same release
+   refused a routine 5 KiB cookie header on two of its five targets. A header
+   block that does not fit is a 431 after the unread bytes are drained, so the
+   response is not replaced by a TCP reset. A malformed or incomplete header
+   block is a 400, and duplicate `Content-Length` or any `Transfer-Encoding` is
+   a 400. An oversized body drains and returns 413. `Expect: 100-continue` gets
+   its interim response before the body is read.
 2. Parse. `parse_request()` (`:1274`) fills `HttpMessage` with the raw framed
    message, method, and URI. The `headers` member exists but is never populated
    (`src/server.h:29`); nothing reads it.
@@ -132,9 +137,10 @@ The ledger is `BIALET_MIGRATIONS (version, hash, createdAt)`
 row under the lock, runs, inserts, and commits (`:1176`). A changed hash on an
 applied migration warns and does not re-run (`:1278`).
 
-One hazard: at startup the result of `trigger_reload_files()` is discarded
-(`src/main.c:386`), so a failed migration leaves the server running against a
-partially migrated schema. Under `-T` the same failure fails the run.
+A failed startup migration is fatal: the process logs the diagnostics and exits
+instead of serving against a partially migrated schema. A failure during a
+file-watch reload is not fatal, because the process is already serving with the
+previous code and schema. Under `-T` the same failure fails the run.
 
 ## Limits and the sandbox
 
@@ -152,7 +158,9 @@ with `SIGXCPU` or `SIGKILL`. A failed allocation either exits through
 connection and the supervisor restarts the worker.
 
 Request size is what produces a status: 413 (`src/server.c:1893`), with the body
-cap derived from the memory limit (`src/main.c:807`).
+cap derived from the memory limit (`src/main.c:807`), and 431 for a header block
+over 16 KiB. Cron ticks get the same `-m/-M/-c/-C` limits as the HTTP worker;
+before that, a looping job ran with no limit at all.
 
 ## The secret key
 
@@ -253,12 +261,13 @@ C.
 5. A response carries `Connection: close`, and the worker handles one request at
    a time.
 6. A VM never serves two requests.
-7. A failed migration is visible. Today startup discards it; keep that in mind
-   before changing the return path.
+7. A failed startup migration is fatal. A failure on a file-watch reload keeps
+   the previous files serving.
 
 ## Known rough edges
 
 - `HttpMessage.headers` is declared and never filled.
-- A failed startup migration is logged but not fatal.
+- A failed startup migration exits the process; there is no flag to serve
+  anyway.
 - Windows has no supervisor, so a crash takes the server down.
 - The migration hash check warns instead of refusing a changed migration.

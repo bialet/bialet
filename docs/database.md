@@ -131,9 +131,7 @@ var allowedSorts = ["id", "name", "email", "created_at"]
 var sortCol = Request.get("sort") ? Request.get("sort") : "id"
 var sortDir = Request.get("order") ? Request.get("order") : "asc"
 
-var users = `SELECT * FROM users`
-  .order(sortCol, sortDir, allowedSorts)
-  .fetch
+var users = `SELECT * FROM users`.order(sortCol, sortDir, allowedSorts).fetch
 
 // Combined with filtering: see Optional Filters Without Concatenation below
 // for why the WHERE clause is written this way
@@ -144,14 +142,10 @@ var users = `
 `.order(sortCol, sortDir, allowedSorts).fetch([search, search])
 
 // With limit for pagination
-var topUsers = `SELECT * FROM users`
-  .order("score", "desc", ["score", "created_at"], 10)
-  .fetch
+var topUsers = `SELECT * FROM users`.order("score", "desc", ["score", "created_at"], 10).fetch
 
 // Invalid columns are rejected
-var users = `SELECT * FROM users`
-  .order("malicious_col", "desc", ["id", "name"])
-  .fetch
+var users = `SELECT * FROM users`.order("malicious_col", "desc", ["id", "name"]).fetch
 // Will use "id" instead of "malicious_col"
 ```
 
@@ -249,9 +243,7 @@ Response.json({
 For a quick "top N" query without counting, use `.order()` with its optional limit parameter instead of manual `LIMIT`/`OFFSET`:
 
 ```wren
-var topUsers = `SELECT * FROM users`
-  .order("score", "desc", ["score", "created_at"], 10)
-  .fetch
+var topUsers = `SELECT * FROM users`.order("score", "desc", ["score", "created_at"], 10).fetch
 ```
 
 See [Safe Sorting](#safe-sorting-with-order) for the full `.order()` API. It
@@ -306,14 +298,33 @@ Use `save()` on a table name to persist an object. The method inspects the
 `id` field:
 
 - **No `id`** → INSERT (creates a new row)
-- **Has `id`** → UPDATE (replaces the existing row)
+- **Has `id`** → UPSERT on the primary key (updates the existing row)
 
 `save()` works with both Map objects and class instances. It returns the
 row id.
 
+With an `id`, the write is `INSERT ... ON CONFLICT(id) DO UPDATE`: only the
+columns in the value are changed, and every other column keeps its value. The
+older implementation used `REPLACE INTO`, which deletes the conflicting row
+first, so columns not present in the map were reset to their defaults and
+`ON DELETE CASCADE` foreign keys fired.
+
+Without an `id`, a column that violates a `UNIQUE` constraint raises the
+constraint error instead of replacing the row that already holds the value.
+Handle that case explicitly, or look the row up first:
+
+```wren
+var existing = `SELECT * FROM users WHERE email = ?`.first(email)
+if (existing != null) {
+  // update the row the email belongs to, or show "email already in use"
+} else {
+  `users`.save({"email": email, "name": name})
+}
+```
+
 ```wren
 // INSERT: new object, no id
-var user = new User()
+var user = User.new()
 user.name = "John"
 user.email = "john@example.com"
 var id = `users`.save(user)

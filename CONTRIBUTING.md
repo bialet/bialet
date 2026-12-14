@@ -387,9 +387,11 @@ Five GitHub Actions workflows:
   in the Alpine image the release ships (`Linux musl (Alpine)`); and runs the
   suite on `ubuntu-22.04-arm` (`Test (gcc, ubuntu-22.04-arm)`). Those last three
   cover the artifacts `make check` never builds, which used to fail only after
-  the tag. All seven jobs are required status checks on `main`: `Lockfile /
-  Verify actions.lock`, the three `Test` legs, `Windows syntax (MinGW)`,
-  `Linux musl (Alpine)` and `Test (gcc, ubuntu-22.04-arm)`. Renaming a job drops
+  the tag. `Sanitizers (ASan + UBSan)` builds with both sanitizers and fails on
+  any report. All eight jobs are required status checks on `main`: `Lockfile /
+  Verify actions.lock`, the three `Test` legs, `Sanitizers (ASan + UBSan)`,
+  `Windows syntax (MinGW)`, `Linux musl (Alpine)` and
+  `Test (gcc, ubuntu-22.04-arm)`. Renaming a job drops
   the requirement silently, so update the branch protection rule in the same
   change
 - **release.yml**: on version tags (`v*`): a guard job first refuses a tag that

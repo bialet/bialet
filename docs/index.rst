@@ -172,6 +172,20 @@ your Wren code. There is no stack to assemble around it.
 
 ----
 
+A page is a file
+----------------
+
+A route is a Wren file at the matching path. Whatever it returns is the
+response body, and HTML literals are escaped for you:
+
+.. code-block:: wren
+
+   // index.wren
+   var name = Request.get("name") || "world"
+   return <h1>Hello, {{ name }}!</h1>
+
+----
+
 What it costs
 -------------
 

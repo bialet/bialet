@@ -373,8 +373,52 @@ if (!http.call("https://api.example.com/health",
   `Http.stripHeaders = ["X-Api-Key"]` at the top of the route file (or a module
   it imports) before its calls. The per-call list is added to that class-wide
   list; both are per-request state, not saved configuration.
-- **Response bodies are not size-capped**: a malicious endpoint could return
-  an unbounded body. Only call APIs you trust.
+- **Response size caps.** One call buffers at most 32 MiB of body and 64 KiB of
+  response headers. A larger response is a transfer error, not a truncated
+  body. This is what keeps one call from exhausting the worker's memory under
+  the default `-m 128` limit.
+- **An empty POST/PUT/PATCH still sends `Content-Length: 0`**, instead of a
+  bodiless request that some servers answer with `411 Length Required`.
+- **A body may contain NUL bytes.** The length is sent from the Wren string, not
+  measured with `strlen`, so binary payloads are not truncated.
+
+(ssrf)=
+
+## Security: outbound requests and SSRF
+
+`Http` has no address allowlist. It will connect to whatever URL the code
+passes, including loopback, link-local (the cloud metadata service at
+`169.254.169.254`), a private RFC 1918 range, or a redirect to one of them.
+The only restriction is the scheme: `http` and `https`, on the initial request
+and on every redirect hop.
+
+That is the right default for an app that calls its own sidecar or a
+development server, and it is a full-read SSRF primitive for an app that passes
+a user-supplied URL to `Http`:
+
+- a webhook tester, feed reader, image proxy or link preview;
+- an OIDC discovery or JWKS fetch whose issuer URL comes from the request;
+- any endpoint that lets a client choose a "callback" or "return URL".
+
+If user input can reach the URL, validate it in the app before the call:
+allowlist the hosts you actually use, or parse the URL and refuse loopback,
+link-local and private addresses. The check has to run after DNS resolution
+(when you can) and again on every redirect hop, because a public hostname can
+resolve to `127.0.0.1` or redirect there. `Http.safeUrl()` is not that check: it
+only rejects control bytes, so the URL cannot inject a second request line.
+
+```wren
+var PUBLIC_HOSTS = ["api.example.com", "hooks.example.net"]
+
+static allowed_(url) {
+  var host = url[url.indexOf("://") + 3..-1].split("/")[0].split(":")[0].lower
+  return PUBLIC_HOSTS.contains(host)
+}
+```
+
+That example is a host allowlist, which is the only form that does not need a
+DNS lookup in the request path. A blocklist of private ranges is weaker: it
+misses DNS rebinding and every new cloud metadata address.
 
 ## Stubbing Calls in Tests
 

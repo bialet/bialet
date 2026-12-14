@@ -173,9 +173,10 @@ request, so there's no extra round trip to justify a JS version:
 ```wren
 var sort = Request.get("sort") || "created_at"
 var allowed = ["created_at", "title", "views"]
-if (!allowed.contains(sort)) sort = "created_at"
 
-var posts = `SELECT * FROM posts ORDER BY {{ sort }} DESC`.fetch
+// order() validates the column against the allow-list and the direction, and
+// appends ORDER BY: an unknown column falls back to the first allowed one.
+var posts = `SELECT * FROM posts`.order(sort, "desc", allowed).fetch
 
 return <main>
   <nav>
@@ -190,8 +191,10 @@ return <main>
 ```
 
 Note the sort column is checked against an allow-list before reaching the
-SQL string: interpolating a raw query param into `ORDER BY` is a SQL
-injection hole, allow-list or reject it. See [Security](security.md).
+SQL string: a column name cannot be a `?` placeholder, and interpolating a raw
+query param into `ORDER BY` is a SQL injection hole. Do not put `{{ }}` inside a
+backtick SQL literal either: it is not interpolated there. See
+[Security](security.md).
 
 Pagination and filtering follow the same shape: read query params, adjust
 the SQL, render links to the next state. It's slower to click through

@@ -40,7 +40,7 @@ var fromDb = Date.new(row["createdAt"])            // "YYYY-MM-DD[ HH:MM:SS]" st
 var instant = Date.new(1700000000, "UTC")          // epoch SECONDS + zone (like Date.fromUnix)
 
 d.year; d.month; d.day                             // singular
-d.hours; d.minutes; d.seconds                      // PLURAL -- d.hour raises an error
+d.hours; d.minutes; d.seconds                      // plural; d.hour/.minute/.second also work
 d.unix                                              // Unix timestamp (seconds)
 d.format("#Y-#m-#d")                                // strftime-style tokens, # not %
 d1 < d2; d1 == d2; d2 - d1; d1.diff(d2)             // comparisons; subtracting dates gives seconds
@@ -122,12 +122,16 @@ Session data is server-side and per visitor. You always work with an
   `.set(key, value)`, `.csrf`, `.csrfOk`
 
 ```wren
+// Fixed PBKDF2 hash checked when the user is missing, so a failed lookup costs
+// the same as a wrong password (no username oracle).
+var DUMMY = "pbkdf2$600000$43c091ff44934c13a9e95332a26d058c$b980f3135aaabe051d8e26c914ba98df7349403113c425c6bee9eb22f126ae9a"
+
 var session = Session.new()
 
 // Login
 if (Request.isPost) {
   var user = `SELECT * FROM users WHERE email = ?`.first(Request.post("email", ""))
-  if (user && Util.verify(Request.post("password", ""), user["password"])) {
+  if (user && Util.verify(Request.post("password", ""), user ? user["password"] : DUMMY)) {
     Session.rotate()            // before any authenticated write
     session.set("userId", user["id"])
     return Response.redirect("/dashboard")
