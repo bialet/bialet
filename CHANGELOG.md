@@ -4,6 +4,21 @@ Releases 1.2.6–1.2.13 were tagged and published on the
 [releases page](https://github.com/bialet/bialet/releases); this file resumes at
 1.2.14.
 
+## 1.4.6 — 2026-12-14
+
+### Fixed
+
+- `save()` on a class instance requires a field for every column. The explicit
+  column list is derived from `PRAGMA table_info` order zipped with the
+  instance's fields, so an instance missing a column wrote its values into the
+  first columns instead of failing the way the old column-less INSERT did. It
+  now aborts with the field/column counts and writes nothing.
+- The suite's overlong-URI test expected the Windows build to answer 400
+  without logging, which was true only while its header buffer was 2 KiB. With
+  the fixed 16 KiB buffer Windows returns 414 and logs the refusal like every
+  other platform, so the test now asserts that everywhere. This is a test fix;
+  1.4.5's Windows release job failed on it.
+
 ## 1.4.5 — 2026-12-14
 
 ### Added

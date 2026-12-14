@@ -3972,10 +3972,10 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
   quiet_page_body=$(curl -s "http://$HOST:$ROOT_STDERR_PORT/page")
   quiet_root_noise=$(grep -c "Path too long" "$quiet_root_out" 2>/dev/null)
   # A URI that would not fit in PATH_SIZE is refused with 414 before the router
-  # builds a truncated path, and the refusal is logged once. Windows cannot
-  # reach that branch at all: its header buffer is BUFSIZ * 4 = 2048 bytes, so
-  # any URI that could overflow PATH_SIZE is refused as a malformed request
-  # (400) before the probe.
+  # builds a truncated path, and the refusal is logged once. Windows used to
+  # answer 400 without the log because its header buffer was BUFSIZ * 4 = 2048
+  # bytes, so the URI never reached the router; the buffer is a fixed 16 KiB on
+  # every platform now, so the expected result is the same everywhere.
   quiet_long_uri=$(head -c 2100 /dev/zero | tr '\0' 'a')
   quiet_long_code=$(curl -s -o /dev/null -w "%{http_code}" \
     "http://$HOST:$ROOT_STDERR_PORT/$quiet_long_uri")
@@ -3983,13 +3983,8 @@ if [[ "$TARGET_EXEC" != "-" ]]; then
   # longer uses perror, and why with -l given it goes to the file alone.
   quiet_long_log=$(grep -c "URI too long" "$quiet_root_log" 2>/dev/null)
   quiet_long_noise=$(grep -c "URI too long" "$quiet_root_out" 2>/dev/null)
-  if [[ "$IS_WINE" == 1 ]]; then
-    quiet_long_expected_code=400
-    quiet_long_expected_log=0
-  else
-    quiet_long_expected_code=414
-    quiet_long_expected_log=1
-  fi
+  quiet_long_expected_code=414
+  quiet_long_expected_log=1
   stop_matching_servers "$TARGET_EXEC.*-l $quiet_root_log"
   rm -rf "$quiet_root" "$quiet_root_out" "$quiet_root_log" "$quiet_root_db" \
     "$quiet_root_db"-*
