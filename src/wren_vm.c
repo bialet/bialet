@@ -9,6 +9,8 @@
 #include "wren_primitive.h"
 #include <ctype.h>
 #include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #if WREN_OPT_META
@@ -34,7 +36,18 @@ static void* defaultReallocate(void* ptr, size_t newSize, void* userData) {
     return NULL;
   }
 
-  return realloc(ptr, newSize);
+  void* result = realloc(ptr, newSize);
+  if(result == NULL) {
+    // Returning NULL here used to hand every caller a pointer to dereference:
+    // wrenReallocate() unchecked, wrenNewVM() memsets it, List.filled() writes
+    // through it. Under RLIMIT_AS the process is going to die anyway; abort
+    // with a diagnostic instead of corrupting memory on the way.
+    fprintf(stderr, "bialet: out of memory allocating %lu bytes in the Wren VM\n",
+            (unsigned long)newSize);
+    fflush(stderr);
+    abort();
+  }
+  return result;
 }
 
 int wrenGetVersionNumber() {
@@ -199,6 +212,13 @@ void wrenCollectGarbage(WrenVM* vm) {
          (unsigned long)(before - vm->bytesAllocated), (unsigned long)vm->nextGC,
          elapsed * 1000.0);
 #endif
+}
+
+void wrenFatalError(WrenVM* vm, const char* message) {
+  (void)vm;
+  fprintf(stderr, "bialet: %s\n", message);
+  fflush(stderr);
+  abort();
 }
 
 void* wrenReallocate(WrenVM* vm, void* memory, size_t oldSize, size_t newSize) {

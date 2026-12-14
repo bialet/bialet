@@ -128,6 +128,7 @@ class Sequence {
   join() { join("") }
 
   join(sep) {
+    if (!(sep is String)) Fiber.abort("Separator must be a string.")
     var strings = []
     for (element in this) {
       strings.add(element.toString)
@@ -338,6 +339,11 @@ class String is Sequence {
     if (!(count is Num) || !count.isInteger || count < 0) {
       Fiber.abort("Count must be a non-negative integer.")
     }
+    // "x" * 1000000 held the only worker for over 30 s, and []*1e12 for hours.
+    // Cap the result, not the multiplier.
+    if (count * this.byteCount_ > 67108864) {
+      Fiber.abort("Resulting string is too large.")
+    }
 
     var result = ""
     for (i in 0...count) {
@@ -516,19 +522,45 @@ class List is Sequence {
   }
 
   partition_(low, high, comparer) {
+    // Median-of-three pivot. Taking the last element made an already sorted
+    // list the worst case (O(n^2): 12,000 sorted items took 14.6 s of the only
+    // worker). Ordering low/mid/high first also leaves the three ranges
+    // balanced on the inputs that page data actually produces.
+    var mid = low + ((high - low) / 2).truncate
+    var t
+    if (comparer.call(this[mid], this[low])) {
+      t = this[mid]
+      this[mid] = this[low]
+      this[low] = t
+    }
+    if (comparer.call(this[high], this[low])) {
+      t = this[high]
+      this[high] = this[low]
+      this[low] = t
+    }
+    if (comparer.call(this[high], this[mid])) {
+      t = this[high]
+      this[high] = this[mid]
+      this[mid] = t
+    }
+    // Put the median (at mid) where the partition loop expects the pivot.
+    t = this[mid]
+    this[mid] = this[high]
+    this[high] = t
+
     var p = this[high]
     var i = low - 1
     for (j in low..(high-1)) {
       if (comparer.call(this[j], p)) {
         i = i + 1
-        var t = this[i]
+        var swap = this[i]
         this[i] = this[j]
-        this[j] = t
+        this[j] = swap
       }
     }
-    var t = this[i+1]
+    var last = this[i+1]
     this[i+1] = this[high]
-    this[high] = t
+    this[high] = last
     return i+1
   }
 
@@ -545,6 +577,10 @@ class List is Sequence {
   *(count) {
     if (!(count is Num) || !count.isInteger || count < 0) {
       Fiber.abort("Count must be a non-negative integer.")
+    }
+    // Same ceiling as String * : []*1e12 used to run for hours.
+    if (count * this.count > 10000000) {
+      Fiber.abort("Resulting list is too large.")
     }
 
     var result = []
@@ -1131,17 +1167,23 @@ class Query {
     var table = Query.identifier_(this, "table name")
     if (table.upper.startsWith("BIALET_")) return false
     var keys = []
+    var cols = []
     var bind = []
     var params = []
+    var colValues = []
     var v
     for (val in values) {
       v = val
+      var isColumn = false
       if (v is MapEntry) {
         v = val.value
-        keys.add("`%(Query.identifier_(val.key, "column name"))`")
+        var name = Query.identifier_(val.key, "column name")
+        keys.add("`%(name)`")
+        cols.add(name)
+        isColumn = true
       }
-      if (val is Date) {
-        v = val.toString.replace("T", " ")
+      if (v is Date) {
+        v = v.toString.replace("T", " ")
       }
       if (v is Query) {
         bind.add(v.toString)
@@ -1149,8 +1191,47 @@ class Query {
         bind.add("?")
         params.add(v)
       }
+      if (isColumn) colValues.add(v)
     }
+    // An instance iterates its field values, not MapEntries, so its column
+    // names are unknown. They are the table's own columns in order, which is
+    // also the order the fields were assigned (and the order a column-less
+    // INSERT used). Without this the id could not be found and an instance
+    // with an id went down the plain-INSERT path.
+    if (cols.count == 0 && !(values is Map)) {
+      var info = Query.fetchFromString("PRAGMA table_info(`%(table)`)", [])
+      for (i in 0...info.count) {
+        if (i >= bind.count) break
+        var name = "%(info[i]["name"])"
+        cols.add(name)
+        keys.add("`%(name)`")
+      }
+      colValues = params
+    }
+    var idIndex = cols.indexOf("id")
+    var hasId = idIndex >= 0 && idIndex < colValues.count && colValues[idIndex] != null
+    var idValue = hasId ? colValues[idIndex] : null
     var k = keys.count > 0 ? "(%(keys.join(",")))" : ""
-    return Query.fromString("REPLACE INTO `%(table)` %(k) VALUES (%(bind.join(',')))", params)
+    var insert = "INSERT INTO `%(table)` %(k) VALUES (%(bind.join(',')))"
+    // No id: a plain INSERT. REPLACE INTO silently deleted the row a UNIQUE
+    // column collided with (and cascaded its children), so a signup form built
+    // on the documented save() overwrote an existing account.
+    if (!hasId) return Query.fromString(insert, params)
+    // With an id: update the row in place. Only the listed columns change;
+    // every other column keeps its value, and ON DELETE CASCADE never fires.
+    var updates = []
+    for (col in cols) {
+      if (col != "id") updates.add("`%(col)` = excluded.`%(col)`")
+    }
+    // Query.fromString() executes (queryRaw_) and returns last_insert_rowid();
+    // the value is discarded because it does not move on an upsert update.
+    if (updates.count == 0) {
+      Query.fromString("%(insert) ON CONFLICT(`id`) DO NOTHING", params)
+    } else {
+      Query.fromString("%(insert) ON CONFLICT(`id`) DO UPDATE SET %(updates.join(","))", params)
+    }
+    // An upsert-update does not move sqlite3_last_insert_rowid(), so the native
+    // query() would return a stale id. The caller supplied this one.
+    return "%(idValue)"
   }
 }

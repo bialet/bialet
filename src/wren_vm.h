@@ -10,6 +10,11 @@
 // at one time.
 #define WREN_MAX_TEMP_ROOTS 8
 
+// A call stack deeper than this is a runaway recursion, not an application. It
+// used to grow until the process died with 3 GB of frames (or the kernel
+// refused an allocation); a cap turns that into a bounded, reported failure.
+#define WREN_MAX_CALL_FRAMES 10000
+
 typedef enum {
 #define OPCODE(name, _) CODE_##name,
 #include "wren_opcodes.h"
@@ -205,10 +210,17 @@ int wrenDeclareVariable(WrenVM* vm, ObjModule* module, const char* name,
 int wrenDefineVariable(WrenVM* vm, ObjModule* module, const char* name,
                        size_t length, Value value, int* line);
 
+// Reports a fatal VM condition (allocation failure, call-stack limit) on stderr
+// and aborts. Defined in wren_vm.c so this header does not need stdio.
+void wrenFatalError(WrenVM* vm, const char* message);
+
 // Pushes [closure] onto [fiber]'s callstack to invoke it. Expects [numArgs]
 // arguments (including the receiver) to be on the top of the stack already.
 static inline void wrenCallFunction(WrenVM* vm, ObjFiber* fiber, ObjClosure* closure,
                                     int numArgs) {
+  if(fiber->numFrames + 1 > WREN_MAX_CALL_FRAMES)
+    wrenFatalError(vm, "Call stack too deep (runaway recursion).");
+
   // Grow the call frame array if needed.
   if(fiber->numFrames + 1 > fiber->frameCapacity) {
     int max = fiber->frameCapacity * 2;

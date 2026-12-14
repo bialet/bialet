@@ -2,6 +2,7 @@
 
 #include "wren_primitive.h"
 #include <errno.h>
+#include <limits.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -12,6 +13,11 @@
 // Maximum container nesting depth. Deeply nested JSON exhausts the C stack
 // via parse_value/parse_array/parse_object recursion; reject it instead.
 #define MAX_JSON_DEPTH 128
+
+// Largest document Json.parse accepts. The collector is paused for the parse,
+// so peak memory is proportional to the input; a 50 MB Http body could
+// otherwise be parsed against a 128 MB soft limit.
+#define MAX_JSON_INPUT (16 * 1024 * 1024)
 
 static void skip_ws(const char** p) {
   while(**p == ' ' || **p == '\t' || **p == '\n' || **p == '\r') {
@@ -172,6 +178,12 @@ static Value parse_string(WrenVM* vm, const char** p) {
           return JSON_ERROR;
       }
     } else {
+      /* An unescaped control byte is not valid JSON. It used to be copied
+       * through into the Wren string, which then reached headers and HTML. */
+      if((unsigned char)*s < 0x20) {
+        free(buf);
+        return JSON_ERROR;
+      }
       buf[out++] = *s;
       s++;
     }
@@ -193,11 +205,44 @@ static Value parse_number(WrenVM* vm, const char** p) {
   /* (void) rather than __attribute__((unused)), which is a GNU extension. */
   (void)vm;
   const char* s = *p;
+  /* strtod alone accepted "0x10", "01", "1." and "-.5", so Json.parse could
+   * not be used as input validation. Walk the JSON grammar first, then convert
+   * the exact span. */
+  const char* q = s;
+  if(*q == '-')
+    q++;
+  if(*q == '0') {
+    q++;
+  } else if(*q >= '1' && *q <= '9') {
+    while(*q >= '0' && *q <= '9')
+      q++;
+  } else {
+    return JSON_ERROR;
+  }
+  if(*q == '.') {
+    q++;
+    if(!(*q >= '0' && *q <= '9'))
+      return JSON_ERROR;
+    while(*q >= '0' && *q <= '9')
+      q++;
+  }
+  if(*q == 'e' || *q == 'E') {
+    q++;
+    if(*q == '+' || *q == '-')
+      q++;
+    if(!(*q >= '0' && *q <= '9'))
+      return JSON_ERROR;
+    while(*q >= '0' && *q <= '9')
+      q++;
+  }
+  if(q == s)
+    return JSON_ERROR;
+
   errno = 0;
-  char*  end;
+  char*  end = (char*)q;
   double num = strtod(s, &end);
 
-  if(end == s)
+  if(end != q)
     return JSON_ERROR;
   if(errno == ERANGE)
     return JSON_ERROR;
@@ -337,9 +382,24 @@ bool prim_json_parse_primitive(WrenVM* vm, Value* args) {
   if(!IS_STRING(args[1])) {
     RETURN_ERROR("Invalid JSON: expected a string");
   }
-  const char* json = AS_CSTRING(args[1]);
-  if(json == NULL || *json == '\0') {
+  /* A Wren string is length-counted: measure it instead of trusting the NUL
+   * terminator, so an embedded NUL cannot truncate the document into a
+   * syntactically valid prefix, and cap the size. The collector is paused for
+   * the whole parse, so peak memory grows with the input. A primitive reads
+   * args[] directly; wrenGetSlotBytes() indexes the API stack, which is not
+   * set up here. */
+  ObjString*  json_string = AS_STRING(args[1]);
+  size_t      json_len_size = json_string->length;
+  const char* json = json_string->value;
+  int         json_len = json_len_size > INT_MAX ? INT_MAX : (int)json_len_size;
+  if(json == NULL || json_len <= 0) {
     RETURN_ERROR("Invalid JSON: empty input");
+  }
+  if(json_len > MAX_JSON_INPUT) {
+    RETURN_ERROR("Invalid JSON: input is too large");
+  }
+  if(memchr(json, '\0', (size_t)json_len) != NULL) {
+    RETURN_ERROR("Invalid JSON: input contains a NUL byte");
   }
   const char* p = json;
 

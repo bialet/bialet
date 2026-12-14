@@ -30,7 +30,7 @@
 // Bumped when the blob layout (not the Wren bytecode) changes. Blobs never
 // leave the process in v1, so this is only a self-check; a disk cache would
 // need it plus an ABI stamp for the binary itself.
-#define CACHE_BLOB_VERSION 1u
+#define CACHE_BLOB_VERSION 2u
 
 // Sanity ceilings for values read back from a blob. They mirror the compiler's
 // own limits (MAX_CONSTANTS in wren_compiler.c, MAX_MODULE_VARS and
@@ -284,6 +284,30 @@ static void writer_u8(CacheWriter* w, uint8_t value) {
   writer_bytes(w, &value, 1);
 }
 
+/* Fingerprint of the method-symbol names already in the VM before this module
+ * adds its own. The count alone is not enough: two routes that each import the
+ * same module compile in the same process, and a blob built with symbols
+ * [a,b] replayed into a VM holding [b,a] produced calls to the wrong method.
+ * FNV-1a over each name's length and bytes; names come from source code, not
+ * from request data, so a deliberate collision is not part of the threat
+ * model. */
+static uint64_t symbol_prefix_hash(WrenVM* vm, int count) {
+  uint64_t hash = 1469598103934665603ull;
+  for(int i = 0; i < count; i++) {
+    ObjString* name = vm->methodNames.data[i];
+    uint32_t   len = (uint32_t)name->length;
+    for(int b = 0; b < 4; b++) {
+      hash ^= (uint64_t)((len >> (b * 8)) & 0xffu);
+      hash *= 1099511628211ull;
+    }
+    for(size_t b = 0; b < name->length; b++) {
+      hash ^= (uint64_t)(uint8_t)name->value[b];
+      hash *= 1099511628211ull;
+    }
+  }
+  return hash;
+}
+
 static void writer_u32(CacheWriter* w, uint32_t value) {
   uint8_t bytes[4];
   bytes[0] = (uint8_t)(value & 0xff);
@@ -401,9 +425,13 @@ static bool write_module_state(CacheWriter* w, WrenVM* vm, ObjModule* module,
   int symbol_count = vm->methodNames.count - symbol_base;
   int var_count = module->variables.count - var_base;
 
+  uint64_t prefix = symbol_prefix_hash(vm, symbol_base);
+
   writer_u8(w, is_core ? 1 : 0);
   writer_u32(w, (uint32_t)symbol_base);
   writer_u32(w, (uint32_t)symbol_count);
+  writer_u32(w, (uint32_t)(prefix & 0xffffffffu));
+  writer_u32(w, (uint32_t)(prefix >> 32));
   for(int i = 0; i < symbol_count; i++) {
     ObjString* name = vm->methodNames.data[symbol_base + i];
     writer_u32(w, name->length);
@@ -723,6 +751,12 @@ static bool validate_module_state(CacheReader* r, WrenVM* vm, ObjModule* module,
   // symbol indices would name different methods.
   if(symbol_base != (uint32_t)vm->methodNames.count)
     return false;
+  uint32_t prefix_lo, prefix_hi;
+  if(!reader_u32(r, &prefix_lo) || !reader_u32(r, &prefix_hi))
+    return false;
+  uint64_t prefix = ((uint64_t)prefix_hi << 32) | prefix_lo;
+  if(prefix != symbol_prefix_hash(vm, (int)symbol_base))
+    return false;
   if(symbol_count > CACHE_MAX_SYMBOLS)
     return false;
 
@@ -1038,11 +1072,15 @@ static bool build_module_vars(CacheReader* r, WrenVM* vm, ObjModule* module) {
 // original compile gave it.
 static bool build_symbols(CacheReader* r, WrenVM* vm) {
   uint8_t  core_flag;
-  uint32_t symbol_base, symbol_count;
+  uint32_t symbol_base, symbol_count, prefix_lo, prefix_hi;
   if(!reader_u8(r, &core_flag) || !reader_u32(r, &symbol_base) ||
-     !reader_u32(r, &symbol_count))
+     !reader_u32(r, &symbol_count) || !reader_u32(r, &prefix_lo) ||
+     !reader_u32(r, &prefix_hi))
     return false;
+  // The prefix fingerprint was already checked against the VM; skip it here.
   (void)core_flag;
+  (void)prefix_lo;
+  (void)prefix_hi;
 
   for(uint32_t i = 0; i < symbol_count; i++) {
     const uint8_t* name;

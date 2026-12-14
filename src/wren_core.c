@@ -188,6 +188,12 @@ DEF_PRIMITIVE(fiber_isDone) {
 }
 
 DEF_PRIMITIVE(fiber_suspend) {
+  // Suspending the root fiber leaves the VM with no fiber to return to; the
+  // next primitive that touches slots then read through a NULL apiStack and
+  // took the worker down with a SIGSEGV. Cooperative multitasking is
+  // documented as unsupported, so refuse it with a normal Wren error.
+  if(vm->fiber == NULL || vm->fiber->caller == NULL)
+    RETURN_ERROR("Cannot suspend the root fiber.");
   // Switching to a null fiber tells the interpreter to stop and exit.
   vm->fiber = NULL;
   vm->apiStack = NULL;
@@ -228,6 +234,10 @@ DEF_PRIMITIVE(fiber_try1) {
 
 DEF_PRIMITIVE(fiber_yield) {
   ObjFiber* current = vm->fiber;
+  // Same as suspend: at the root there is no caller to resume, and the VM was
+  // left with a NULL fiber.
+  if(current == NULL || current->caller == NULL)
+    RETURN_ERROR("Cannot yield from the root fiber.");
   vm->fiber = current->caller;
 
   // Unhook this fiber from the one that called it.
@@ -244,6 +254,8 @@ DEF_PRIMITIVE(fiber_yield) {
 
 DEF_PRIMITIVE(fiber_yield1) {
   ObjFiber* current = vm->fiber;
+  if(current == NULL || current->caller == NULL)
+    RETURN_ERROR("Cannot yield from the root fiber.");
   vm->fiber = current->caller;
 
   // Unhook this fiber from the one that called it.
@@ -310,11 +322,17 @@ DEF_PRIMITIVE(fn_toString) {
 }
 
 // Creates a new list of size args[1], with all elements initialized to args[2].
+// The size has a ceiling so one request cannot allocate an arbitrarily large
+// list (List.filled(100000000, 0) was a worker-killing allocation).
+#define BIALET_MAX_LIST_FILL 10000000.0
+
 DEF_PRIMITIVE(list_filled) {
   if(!validateInt(vm, args[1], "Size"))
     return false;
   if(AS_NUM(args[1]) < 0)
     RETURN_ERROR("Size cannot be negative.");
+  if(AS_NUM(args[1]) > BIALET_MAX_LIST_FILL)
+    RETURN_ERROR("Size is too large.");
 
   uint32_t size = (uint32_t)AS_NUM(args[1]);
   ObjList* list = wrenNewList(vm, size);
@@ -442,7 +460,13 @@ DEF_PRIMITIVE(list_swap) {
 // every element with toString, so every element here is guaranteed to be a
 // string.
 DEF_PRIMITIVE(list_join) {
-  ObjList*   list = AS_LIST(args[0]);
+  ObjList* list = AS_LIST(args[0]);
+  // joinNative(_) is reachable directly (every underscore primitive is public),
+  // and join(null) used to read the Value as an ObjString: a 66 MB string built
+  // from adjacent heap bytes, or a SIGSEGV. Upstream Wren aborts here; the fork
+  // had dropped the check.
+  if(!validateString(vm, args[1], "Separator"))
+    return false;
   ObjString* sep = AS_STRING(args[1]);
   size_t     sepLength = sep->length;
   size_t     total = 0;
@@ -690,8 +714,11 @@ DEF_PRIMITIVE(num_fromString) {
   while(*end != '\0' && isspace((unsigned char)*end))
     end++;
 
-  if(errno == ERANGE)
-    RETURN_ERROR("Number literal is too large.");
+  // "1e999" and "nan"/"inf" are not numbers a caller can act on, and an
+  // abort here made `Util.toNum(Request.get(...))` a 500. Return null, the same
+  // answer as any other unparseable text.
+  if(errno == ERANGE || !isfinite(number))
+    RETURN_NULL;
 
   // We must have consumed the entire string. Otherwise, it contains non-number
   // characters and we can't parse it.
@@ -1017,7 +1044,10 @@ DEF_PRIMITIVE(range_isInclusive) {
 DEF_PRIMITIVE(range_iterate) {
   ObjRange* range = AS_RANGE(args[0]);
 
-  // Special case: empty range.
+  // Special case: empty range. A NaN or infinite endpoint has no next value
+  // (`` 0...Num.fromString("nan") `` never terminated), so it is empty too.
+  if(!isfinite(range->from) || !isfinite(range->to))
+    RETURN_FALSE;
   if(range->from == range->to && !range->isInclusive)
     RETURN_FALSE;
 
@@ -1595,7 +1625,14 @@ DEF_PRIMITIVE(util_secureEquals) {
 }
 
 DEF_PRIMITIVE(util_randomString) {
+  if(!validateNum(vm, args[1], "Length"))
+    return false;
   double len_value = AS_NUM(args[1]);
+  // NaN was accepted, cast to 0, and returned an empty string: a zero-length
+  // token from a caller that asked for a random one.
+  if(!isfinite(len_value)) {
+    RETURN_ERROR("Length must be a finite number.");
+  }
   if(len_value < 0) {
     RETURN_ERROR("Length cannot be negative.");
   }
@@ -1972,7 +2009,13 @@ DEF_PRIMITIVE(http_call) {
   request.url = AS_CSTRING(args[1]);
   request.method = AS_CSTRING(args[2]);
   request.raw_headers = AS_CSTRING(args[3]);
-  request.postData = AS_CSTRING(args[4]);
+  // Length-counted, not strlen: a Wren body may contain NUL bytes, and the
+  // transport has to know the real size (and send it as Content-Length). The
+  // Value is read directly: wrenGetSlotBytes() indexes the API stack, which a
+  // primitive does not have.
+  ObjString* body = AS_STRING(args[4]);
+  request.postData = body->value;
+  request.postDataLen = body->length;
   request.basicAuth = AS_CSTRING(args[5]);
   request.timeout = IS_NUM(args[6]) ? (long)AS_NUM(args[6]) : 0;
   request.connectTimeout = IS_NUM(args[7]) ? (long)AS_NUM(args[7]) : 0;
@@ -2577,6 +2620,12 @@ static void date_format_append(char* out, size_t cap, size_t* pos,
 DEF_PRIMITIVE(date_format) {
   if(!validateString(vm, args[1], "Format"))
     return false;
+  // Date.new(year, month, day, ...) builds these from request data; reading a
+  // non-number as AS_NUM reinterpreted the NaN-boxed value as a double.
+  for(int i = 2; i <= 7; i++) {
+    if(!validateNum(vm, args[i], "Date field"))
+      return false;
+  }
   const char* format = AS_CSTRING(args[1]);
   int         year = AS_NUM(args[2]);
   int         month = AS_NUM(args[3]);
@@ -2688,6 +2737,10 @@ DEF_PRIMITIVE(date_format) {
 }
 
 DEF_PRIMITIVE(date_unix) {
+  for(int i = 1; i <= 6; i++) {
+    if(!validateNum(vm, args[i], "Date field"))
+      return false;
+  }
   int         year = AS_NUM(args[1]);
   int         month = AS_NUM(args[2]);
   int         day = AS_NUM(args[3]);
@@ -3258,6 +3311,8 @@ DEF_PRIMITIVE(query_cursor_open) {
 }
 
 DEF_PRIMITIVE(query_cursor_next) {
+  if(!validateInt(vm, args[1], "Cursor"))
+    return false;
   int id = (int)AS_NUM(args[1]);
   if(id < 0 || id >= MAX_QUERY_CURSORS || query_cursors[id] == NULL)
     RETURN_NULL;
@@ -3305,6 +3360,8 @@ DEF_PRIMITIVE(query_cursor_next) {
 }
 
 DEF_PRIMITIVE(query_cursor_close_prim) {
+  if(!validateInt(vm, args[1], "Cursor"))
+    return false;
   query_cursor_close((int)AS_NUM(args[1]));
   RETURN_NULL;
 }

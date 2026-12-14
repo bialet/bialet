@@ -138,6 +138,12 @@ static bool escape_html(const char* src, MdBuf* b) {
 // scheme-relative and relative references. "[x](javascript:alert(1))" was
 // previously emitted into href verbatim.
 static bool is_safe_url(const char* url, size_t n) {
+  // Browsers normalize "\" to "/", so "\evil.com" (and "\\evil.com") is a
+  // protocol-relative absolute URL to another host, not a relative path. The
+  // rest of this function saw no scheme and accepted it as relative.
+  if(n > 0 && url[0] == '\\')
+    return false;
+
   size_t colon = 0;
   while(colon < n && url[colon] != ':') {
     // A '/', '?' or '#' before any colon means there is no scheme at all.
@@ -354,13 +360,15 @@ char* markdown_to_html(const char* markdown) {
 
   int i = 0;
 
-  // Skip metadata if present at the beginning
+  // Skip metadata if present at the beginning. A leading "---" with no closing
+  // one is a horizontal rule, not frontmatter: the old loop ran to the end of
+  // the document and returned "" for the whole page.
   if(i < line_count && strcmp(lines[i], "---") == 0) {
-    i++;
-    while(i < line_count && strcmp(lines[i], "---") != 0)
-      i++;
-    if(i < line_count)
-      i++;
+    int close = i + 1;
+    while(close < line_count && strcmp(lines[close], "---") != 0)
+      close++;
+    if(close < line_count)
+      i = close + 1;
   }
 
   while(i < line_count) {
@@ -440,6 +448,8 @@ char* markdown_to_html(const char* markdown) {
       if(!md_append(&buf, "<tr>"))
         goto fail;
       char* row = strdup(line);
+      if(row == NULL)
+        goto fail;
       char* saveptr = NULL;
       char* cell = strtok_r(row, "|", &saveptr);
       while(cell) {

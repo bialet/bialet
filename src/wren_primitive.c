@@ -35,7 +35,10 @@ bool validateNum(WrenVM* vm, Value arg, const char* argName) {
 }
 
 bool validateIntValue(WrenVM* vm, double value, const char* argName) {
-  if(trunc(value) == value)
+  // NaN and infinities fail trunc(value) == value in the NaN case only for
+  // infinity; both used to reach a cast to uint32_t/int, which is undefined
+  // behavior (List.filled(1/0, 0), String.fromCodePoint(1e300)).
+  if(isfinite(value) && trunc(value) == value)
     return true;
   RETURN_ERROR_FMT("$ must be an integer.", argName);
 }
