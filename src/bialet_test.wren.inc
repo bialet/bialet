@@ -78,7 +78,7 @@ static const char* bialet_testModuleSource =
 "      var eq = pair.indexOf(\"=\")\n"
 "      if (eq <= 0) continue\n"
 "      var name = pair[0...eq].trim()\n"
-"      var value = pair[eq + 1..-1].trim()\n"
+"      var value = pair[eq + 1...pair.byteCount_].trim()\n"
 "      // An empty value or a non-positive Max-Age is a deletion; Cookie.delete\n"
 "      // emits exactly that (empty value plus a 1970 expiry).\n"
 "      var remove = value.count == 0\n"

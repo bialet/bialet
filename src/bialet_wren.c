@@ -24,6 +24,7 @@
 #include <ctype.h>
 #include <dirent.h>
 #include <limits.h>
+#include <math.h>
 #include <sqlite3.h>
 #include <stdarg.h>
 #include <stdint.h>
@@ -938,6 +939,23 @@ static void stmt_cache_clear(void) {
   stmt_cache_next = 0;
 }
 
+// True when [tail] (what sqlite3_prepare_v2 did not compile) still contains a
+// statement. Whitespace, semicolons and a trailing line comment are fine.
+static int sql_has_more_statements(const char* tail) {
+  if(tail == NULL)
+    return 0;
+  for(;;) {
+    while(*tail != '\0' && (isspace((unsigned char)*tail) || *tail == ';'))
+      tail++;
+    if(tail[0] == '-' && tail[1] == '-') {
+      while(*tail != '\0' && *tail != '\n')
+        tail++;
+      continue;
+    }
+    return *tail != '\0';
+  }
+}
+
 // Returns a statement ready to bind, or NULL (with [status] set) when it cannot
 // be prepared. A NULL statement with SQLITE_OK means the text held no SQL (a
 // comment-only query prepares to nothing). [cached] says whether the statement
@@ -955,9 +973,18 @@ static sqlite3_stmt* stmt_cache_acquire(const char* sql, int* cached, int* statu
 
   *cached = 0;
   sqlite3_stmt* stmt = NULL;
-  *status = sqlite3_prepare_v2(db, sql, -1, &stmt, 0);
+  const char*   tail = NULL;
+  *status = sqlite3_prepare_v2(db, sql, -1, &stmt, &tail);
   if(*status != SQLITE_OK || stmt == NULL)
     return stmt;
+  // prepare_v2 compiles only the first statement. The rest of the text used to
+  // be dropped without a word: `CREATE TABLE a(x); CREATE TABLE b(y)` created
+  // only a. Refuse the query instead of running part of it.
+  if(sql_has_more_statements(tail)) {
+    sqlite3_finalize(stmt);
+    *status = SQLITE_MISUSE;
+    return NULL;
+  }
 
   // The key has to outlive the query text, which belongs to the Wren string.
   char* key = strdup(sql);
@@ -983,10 +1010,26 @@ static void stmt_release(sqlite3_stmt* stmt, int cached) {
 }
 
 // Binds the parameters Query.bindParams_ collected to [stmt]. Returns 0 on
-// success; an unknown type is logged and returns -1. The caller owns [stmt].
-static int bind_query_parameters(const BialetQuery* query, sqlite3_stmt* stmt) {
+// success; a mismatch or an unknown type sets the Wren error and returns -1.
+// The caller owns [stmt].
+static int bind_query_parameters(WrenVM* vm, const BialetQuery* query,
+                                 sqlite3_stmt* stmt) {
+  int expected = sqlite3_bind_parameter_count(stmt);
+  if(query->parametersCount != expected) {
+    // Checking this is what stops `` `UPDATE p SET b = ?`.query() `` from
+    // binding nothing and writing NULL over every row. Extra parameters used to
+    // be ignored for the same reason.
+    char msg[128];
+    snprintf(msg, sizeof(msg), "Query expects %d parameter(s), but %d were given",
+             expected, query->parametersCount);
+    message(red("Query Error"), msg);
+    if(vm != NULL)
+      set_query_error(vm, "Query Error: ", msg);
+    return -1;
+  }
   for(int i = 0; i < query->parametersCount; i++) {
     int bind = i + 1;
+    int rc;
     switch(query->parameters[i].type) {
       case BIALETQUERYTYPE_STRING:
         // SQLITE_TRANSIENT, not SQLITE_STATIC: Query.each() frees the
@@ -994,21 +1037,42 @@ static int bind_query_parameters(const BialetQuery* query, sqlite3_stmt* stmt) {
         // streaming statement, while SQLite only reads the bound value on the
         // first sqlite3_step(). A static pointer made SQLite read freed heap
         // bytes as the parameter.
-        sqlite3_bind_text(stmt, bind, query->parameters[i].value, -1,
-                          SQLITE_TRANSIENT);
+        rc = sqlite3_bind_text(stmt, bind, query->parameters[i].value, -1,
+                               SQLITE_TRANSIENT);
         break;
-      case BIALETQUERYTYPE_NUMBER:
-        sqlite3_bind_double(stmt, bind, atof(query->parameters[i].value));
+      case BIALETQUERYTYPE_NUMBER: {
+        // An integral value binds as INTEGER. Binding every Wren Num as REAL
+        // stored Config values as "10.0" and made every numeric column REAL.
+        const char* text = query->parameters[i].value;
+        char*       end = NULL;
+        double      number = strtod(text, &end);
+        if(end != text && *end == '\0' && isfinite(number) &&
+           number == floor(number) && number >= -9.2233720368547758e18 &&
+           number <= 9.2233720368547758e18) {
+          rc = sqlite3_bind_int64(stmt, bind, (sqlite3_int64)number);
+        } else {
+          rc = sqlite3_bind_double(stmt, bind, number);
+        }
         break;
+      }
       case BIALETQUERYTYPE_BOOLEAN:
-        sqlite3_bind_int(stmt, bind, atoi(query->parameters[i].value));
+        rc = sqlite3_bind_int(stmt, bind, atoi(query->parameters[i].value));
         break;
       case BIALETQUERYTYPE_NULL:
-        sqlite3_bind_null(stmt, bind);
+        rc = sqlite3_bind_null(stmt, bind);
         break;
       default:
-        message(red("Query Error"), "Uknown type on binding parameters");
+        message(red("Query Error"), "Unknown type on binding parameters");
+        if(vm != NULL)
+          set_query_error(vm, "Query Error: ", "Unknown parameter type");
         return -1;
+    }
+    if(rc != SQLITE_OK) {
+      const char* err = sqlite3_errmsg(db);
+      message(red("Query Error"), err);
+      if(vm != NULL)
+        set_query_error(vm, "Query Error: ", err);
+      return -1;
     }
   }
   return 0;
@@ -1021,7 +1085,13 @@ static int bind_query_parameters(const BialetQuery* query, sqlite3_stmt* stmt) {
 // error, or when the text held no SQL.
 sqlite3_stmt* bialet_query_open_stream(WrenVM* vm, BialetQuery* query) {
   sqlite3_stmt* stmt = NULL;
-  int           rc = sqlite3_prepare_v2(db, query->queryString, -1, &stmt, 0);
+  const char*   tail = NULL;
+  int           rc = sqlite3_prepare_v2(db, query->queryString, -1, &stmt, &tail);
+  if(rc == SQLITE_OK && sql_has_more_statements(tail)) {
+    sqlite3_finalize(stmt);
+    stmt = NULL;
+    rc = SQLITE_MISUSE;
+  }
   if(rc != SQLITE_OK) {
     const char* err = sqlite3_errmsg(db);
     message(red("Query Error"), err);
@@ -1031,9 +1101,7 @@ sqlite3_stmt* bialet_query_open_stream(WrenVM* vm, BialetQuery* query) {
   }
   if(stmt == NULL)
     return NULL;
-  if(bind_query_parameters(query, stmt) != 0) {
-    if(vm != NULL)
-      set_query_error(vm, "Query Error: ", "Unknown parameter type");
+  if(bind_query_parameters(vm, query, stmt) != 0) {
     sqlite3_finalize(stmt);
     return NULL;
   }
@@ -1078,7 +1146,7 @@ static void query_execute(WrenVM* vm, BialetQuery* query) {
     return; // nothing executable (comment-only text)
 
   /* Bind parameters */
-  if(bind_query_parameters(query, stmt) != 0) {
+  if(bind_query_parameters(vm, query, stmt) != 0) {
     stmt_release(stmt, cached);
     return;
   }
@@ -2095,8 +2163,13 @@ struct BialetResponse bialet_run_file(char* module, char* code,
     wrenEnsureSlots(vm, 2);
     int type = wrenGetSlotType(vm, 0);
     if(type == WREN_TYPE_STRING) {
-      const char* returnBody = wrenGetSlotString(vm, 0);
-      r.body = string_safe_copy(returnBody);
+      /* Wren strings are length-counted and may contain NUL. Copying with
+       * strlen() truncated a response at the first zero byte (and, because the
+       * status was already 200, sent a Content-Length for the short body). */
+      int         bodyLength = 0;
+      const char* returnBody = wrenGetSlotBytes(vm, 0, &bodyLength);
+      r.body = string_safe_copy_n(returnBody, (size_t)bodyLength);
+      r.length = (size_t)bodyLength;
       r.body_owned = 1;
     } else if(IS_INSTANCE(vm->apiStack[0])) {
       /* A handler may return an HtmlNode: an HTML literal already rendered by
@@ -2104,18 +2177,26 @@ struct BialetResponse bialet_run_file(char* module, char* code,
       wrenGetVariable(vm, module, "HtmlNode", 1);
       if(AS_INSTANCE(vm->apiStack[0])->obj.classObj == AS_CLASS(vm->apiStack[1])) {
         WrenHandle* toString = wrenMakeCallHandle(vm, "toString");
-        wrenSetSlotHandle(vm, 0, wrenGetSlotHandle(vm, 0));
+        /* Both handles are per-call allocations: the slot handle used to be
+         * created inline and dropped, leaking 32 bytes on every HTML-returning
+         * request (plus the call handle). Release them once the call is done. */
+        WrenHandle* htmlNode = wrenGetSlotHandle(vm, 0);
+        wrenSetSlotHandle(vm, 0, htmlNode);
         if(wrenCall(vm, toString) == WREN_RESULT_SUCCESS) {
-          const char* body = wrenGetSlotString(vm, 0);
-          r.body = string_safe_copy(body);
+          int         bodyLength = 0;
+          const char* body = wrenGetSlotBytes(vm, 0, &bodyLength);
+          r.body = string_safe_copy_n(body, (size_t)bodyLength);
+          r.length = (size_t)bodyLength;
           r.body_owned = 1;
         }
+        wrenReleaseHandle(vm, htmlNode);
+        wrenReleaseHandle(vm, toString);
       }
     }
 
     wrenGetVariable(vm, module, "Response", 0);
     WrenHandle* responseClass = wrenGetSlotHandle(vm, 0);
-    if(r.body == NULL || strlen(r.body) == 0) {
+    if(r.length == 0) {
       /* A blob selected by Response.file(id) replaces the body. The id is read
        * from Response's own field, out of band: it used to be a 0x1A marker at
        * the start of the body, which any client-influenced Response.out output
@@ -2168,7 +2249,10 @@ struct BialetResponse bialet_run_file(char* module, char* code,
           message(red("Runtime Error"), "Response body is not a string");
           error = 1;
         } else {
-          r.body = string_safe_copy(wrenGetSlotString(vm, 0));
+          int         bodyLength = 0;
+          const char* body = wrenGetSlotBytes(vm, 0, &bodyLength);
+          r.body = string_safe_copy_n(body, (size_t)bodyLength);
+          r.length = (size_t)bodyLength;
           r.body_owned = 1;
         }
         wrenReleaseHandle(vm, outMethod);
@@ -2299,6 +2383,12 @@ struct BialetResponse bialet_run_file(char* module, char* code,
     }
     sqlite3_free(errmsg);
   }
+
+  // A Query.each() block that aborted left its private statement open until the
+  // next run (cursors used to be closed only at the start of one), holding a
+  // read lock that blocked external writers on an otherwise quiet site. This
+  // is the single exit every run passes through.
+  bialet_query_cursors_close_all();
 
   return r;
 }
@@ -3751,6 +3841,20 @@ static void sqlite_exec_checked(const char* sql) {
 static void apply_sqlite_pragmas() {
   char pragma_cmd[256];
 
+  // The busy timeout has to be in place before the PRAGMAs run. It used to be
+  // set last, so a reconnected process (the worker or a cron child) issued its
+  // PRAGMAs with no busy wait and, under load, logged "database is locked" and
+  // silently left them unapplied.
+  if(sqlite3_busy_timeout(db, BIALET_SQLITE_BUSY_TIMEOUT) != SQLITE_OK) {
+    message(red("SQL Error"), "Could not set busy timeout");
+  }
+
+  // A query cannot ATTACH another database or rewrite the schema through
+  // writable_schema. Only reachable through SQL injection, which is the reason
+  // to close it here rather than in every app.
+  sqlite3_db_config(db, SQLITE_DBCONFIG_DEFENSIVE, 1, NULL);
+  sqlite3_limit(db, SQLITE_LIMIT_ATTACHED, 0);
+
   // Foreign keys (configurable: 0=OFF, 1=ON)
   snprintf(pragma_cmd, sizeof(pragma_cmd), "PRAGMA foreign_keys = %s;",
            bialet_config.sqlite_foreign_keys ? "ON" : "OFF");
@@ -3772,9 +3876,6 @@ static void apply_sqlite_pragmas() {
   sqlite_exec_checked("PRAGMA journal_size_limit = " BIALET_SQLITE_JOURNAL_SIZE ";");
   sqlite_exec_checked("PRAGMA mmap_size = " BIALET_SQLITE_MMAP_SIZE ";");
   sqlite_exec_checked("PRAGMA cache_size = " BIALET_SQLITE_CACHE_SIZE ";");
-  if(sqlite3_busy_timeout(db, BIALET_SQLITE_BUSY_TIMEOUT) != SQLITE_OK) {
-    message(red("SQL Error"), "Could not set busy timeout");
-  }
 }
 
 // Exits when [real_db] (a resolved path) names a public file inside the app

@@ -76,7 +76,7 @@ class Test {
       var eq = pair.indexOf("=")
       if (eq <= 0) continue
       var name = pair[0...eq].trim()
-      var value = pair[eq + 1..-1].trim()
+      var value = pair[eq + 1...pair.byteCount_].trim()
       // An empty value or a non-positive Max-Age is a deletion; Cookie.delete
       // emits exactly that (empty value plus a 1970 expiry).
       var remove = value.count == 0

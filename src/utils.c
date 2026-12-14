@@ -1,6 +1,7 @@
 #include "utils.h"
 
 #include "bialet.h"
+#include <errno.h>
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
@@ -148,6 +149,18 @@ char* string_safe_copy(const char* zSrc) {
   return zDest;
 }
 
+char* string_safe_copy_n(const char* src, size_t len) {
+  char* dest;
+
+  if(src == 0)
+    return 0;
+  dest = (char*)safe_malloc(len + 1);
+  if(len > 0)
+    memcpy(dest, src, len);
+  dest[len] = '\0';
+  return dest;
+}
+
 #ifndef _WIN32
 // Walks [path] component by component with openat(O_NOFOLLOW) so a symlink
 // swap on any component between a realpath() containment check and this open
@@ -196,7 +209,10 @@ char* read_file_fd(int fd) {
   if(fd < 0)
     return NULL;
   struct stat st;
-  if(fstat(fd, &st) != 0 || st.st_size < 0) {
+  if(fstat(fd, &st) != 0 || st.st_size < 0 || !S_ISREG(st.st_mode)) {
+    /* A directory opens fine with O_RDONLY and reports a size in st_size, but
+     * read() then fails with EISDIR. The caller used to receive "" (a valid,
+     * empty file) instead of an error. */
     close(fd);
     return NULL;
   }
@@ -209,9 +225,23 @@ char* read_file_fd(int fd) {
   size_t got = 0;
   while(got < len) {
     ssize_t n = read(fd, buffer + got, len - got);
-    if(n <= 0)
+    if(n < 0) {
+      if(errno == EINTR)
+        continue;
+      free(buffer);
+      close(fd);
+      return NULL;
+    }
+    if(n == 0)
       break;
     got += (size_t)n;
+  }
+  if(got != len) {
+    /* A short read is a failure, not a smaller file. Migrations and modules
+     * used to be compiled and run from a half-read buffer. */
+    free(buffer);
+    close(fd);
+    return NULL;
   }
   close(fd);
   buffer[got] = '\0';

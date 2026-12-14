@@ -22,10 +22,11 @@
 #include <unistd.h>
 #endif
 
-/* A key is 32 bytes written as hex (64 characters), or a passphrase of any
- * length. 4KB leaves room for a long passphrase without turning the file into
- * an accidental data channel. */
+/* A key is 32 bytes written as hex (64 characters), or a passphrase of at
+ * least SECRET_KEY_MIN bytes. 4KB leaves room for a long passphrase without
+ * turning the file into an accidental data channel. */
 #define SECRET_KEY_MAX 4096
+#define SECRET_KEY_MIN 16
 
 static char   secret_key_buf[SECRET_KEY_MAX + 1];
 static size_t secret_key_len = 0;
@@ -175,6 +176,18 @@ int secret_key_load(const char* path, const char* app_root, char* err,
              "secret key file contains a NUL byte; expected a passphrase or 64 "
              "hex characters: %s",
              resolved);
+    return -1;
+  }
+
+  /* PBKDF2 does not manufacture entropy: a one-byte file ("x") was accepted
+   * and encrypted Config values with 8 bits of protection. 16 bytes is the
+   * shortest key this build will derive from; 64 hex characters (32 bytes of
+   * key material) is the documented form. */
+  if(end - start < SECRET_KEY_MIN) {
+    snprintf(err, err_size,
+             "secret key file is too short (%zu bytes); expected a passphrase "
+             "of at least %d bytes or 64 hex characters: %s",
+             end - start, SECRET_KEY_MIN, resolved);
     return -1;
   }
 

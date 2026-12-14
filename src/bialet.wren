@@ -91,10 +91,12 @@ class Request {
     // @TODO Support arrays in URL and POST query
     query.split("&").each{|q|
       var value = true
-      var tmp = q.split("=")
-      var key = Util.urlDecode(tmp[0])
-      if (tmp.count > 1) {
-        value = Util.urlDecode(tmp[1])
+      // Split on the first '=' only: a value may contain more (base64 padding,
+      // a nested "=" in a URL). q.split("=") truncated `?x=abc==` to "abc".
+      var eq = q.indexOf("=")
+      var key = Util.urlDecode(eq < 0 ? q : q[0...eq])
+      if (eq >= 0) {
+        value = Util.urlDecode(q[eq + 1...q.byteCount_])
       }
       all[key] = value
     }
@@ -344,9 +346,10 @@ class Cookie {
   static parseHeader(headerValue) {
     __cookies = {}
     for (cookieStr in headerValue.split(";")) {
-      var cookie = cookieStr.split("=")
-      if (cookie.count > 1) {
-        __cookies[cookie[0].trim()] = cookie[1].trim()
+      // First '=' only: the value itself may contain '=' (`tok=YWJjZA==`).
+      var eq = cookieStr.indexOf("=")
+      if (eq > 0) {
+        __cookies[cookieStr[0...eq].trim()] = cookieStr[eq + 1...cookieStr.byteCount_].trim()
       }
     }
   }
@@ -442,7 +445,8 @@ class Session {
   }
   // A session identifier must look like one: non-empty, at most 128 bytes, and
   // URL-safe. The server only ever mints 40 random characters, so anything else
-  // is either a client-chosen value (fixation) or a truncated/oversized cookie.
+  // is either malformed or a truncated/oversized cookie. An id that merely
+  // looks well formed is still adopted only when issued_() finds a row for it.
   static validId_(id) {
     if (id == null) return false
     if (id.count == 0 || id.count > 128) return false
@@ -465,16 +469,28 @@ class Session {
     var id = Util.randomString(40)
     Cookie.set(Session.name, id)
     // Mark the minted id as authenticated, so sweep_() can tell a logged-in
-    // session from the anonymous rows a flood creates. Written through set()
-    // so it follows the live cookie like every other key.
-    Session.new().set("_bialet_authenticated", "1")
+    // session from the anonymous rows a flood creates. Written directly: the
+    // row is also what marks the id as issued, and going through set() would
+    // construct a Session first, which now mints a different id because the
+    // new one has no rows yet.
+    `REPLACE INTO BIALET_SESSION (id, key, val, updatedAt) VALUES (?, '_bialet_authenticated', '1', CURRENT_TIMESTAMP)`.query([id])
     return id
+  }
+  // An identifier counts only if this server issued it, which is what makes a
+  // planted id worthless. validId_ only says "looks like an id"; a client that
+  // sent `BIALETSESSID=AAAA` before logging in kept that id after login, because
+  // nothing checked that it belonged to a session this server minted.
+  static issued_(id) {
+    return `SELECT 1 AS present FROM BIALET_SESSION WHERE id = ? LIMIT 1`.first([id]) != null
   }
   construct new() {
     _id = Cookie.get(Session.name)
-    if (!Session.validId_(_id)) {
+    if (!Session.validId_(_id) || !Session.issued_(_id)) {
       _id = Util.randomString(40)
       Cookie.set(Session.name, _id)
+      // Record the id so the next request recognizes it as issued. A session
+      // with no rows at all is indistinguishable from an attacker's guess.
+      `REPLACE INTO BIALET_SESSION (id, key, val, updatedAt) VALUES (?, '_bialet_issued', '1', CURRENT_TIMESTAMP)`.query([_id])
     }
     __values = {}
     var res = `SELECT key, val FROM BIALET_SESSION WHERE id = ? ORDER BY updatedAt DESC`.fetch([_id])
@@ -590,6 +606,9 @@ class JsonStringifier {
       return "null"
     }
     if (obj is Num || obj is Bool) {
+      // JSON has no NaN or Infinity. Emitting the Wren spelling produced a
+      // document no JSON parser accepts; null is the convention.
+      if (obj is Num && (obj.isNan || obj.isInfinity)) return "null"
       return obj.toString
     } else if (obj is String) {
       var substrings = []
@@ -625,8 +644,10 @@ class JsonStringifier {
       return "[" + substrings.join(",") + "]"
 
     } else if (obj is Map) {
+      // Keys are always strings in JSON. A Num key used to be emitted bare
+      // ({1:"a"}), which is not JSON.
       var substrings = obj.keys.map { |key|
-        return stringify(key) + ":" + stringify(obj[key])
+        return stringify("%(key)") + ":" + stringify(obj[key])
       }
       return "{" + substrings.join(",") + "}"
     }
@@ -1160,7 +1181,11 @@ class Db {
 
   static clean {
     // TODO: Set expiration session and files date in config
-    `DELETE FROM BIALET_SESSION WHERE updatedAt < date('now', '-1 year')`.query()
+    // Expire a whole id, judged by its most recent row. Deleting individual
+    // rows older than a year removed the login-time user_id and marker from a
+    // session that is used every day, which logged the user out on the next
+    // boot. Session.sweep_ uses the same per-id MAX(updatedAt) rule.
+    `DELETE FROM BIALET_SESSION WHERE id IN (SELECT id FROM BIALET_SESSION GROUP BY id HAVING MAX(updatedAt) < datetime('now', '-1 year'))`.query()
     `DELETE FROM BIALET_FILES WHERE isTemp = 1 AND createdAt < date('now', '-1 day')`.query()
     // Same retention the C log writer applies every 1000 lines.
     `DELETE FROM BIALET_LOGS WHERE createdAt < datetime('now', '-30 days')`.query()
@@ -1714,10 +1739,13 @@ class Http {
       }
       var value = line[sep + 1...line.byteCount_].trim()
       var parts = value.split(";")
-      var kv = parts[0].split("=")
-      if (kv.count < 2) continue
-      var cookieName = kv[0].trim()
-      var cookie = {"v": kv[1].trim(), "p": "/", "s": false, "e": 0}
+      // First '=' only: base64 and JWT cookie values end in '=' padding, and
+      // split("=") replayed `tok=YWJjZA==` as `tok=YWJjZA`.
+      var pair = parts[0]
+      var pairEq = pair.indexOf("=")
+      if (pairEq <= 0) continue
+      var cookieName = pair[0...pairEq].trim()
+      var cookie = {"v": pair[pairEq + 1...pair.byteCount_].trim(), "p": "/", "s": false, "e": 0}
       for (i in 1...parts.count) {
         var attr = parts[i].trim()
         var eq = attr.indexOf("=")

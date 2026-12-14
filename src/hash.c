@@ -21,6 +21,7 @@
 #include "hash.h"
 
 #include <ctype.h>
+#include <errno.h>
 #include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -78,6 +79,8 @@ void generate_salt(char* salt, size_t length) {
   unsigned char buf[64];
   while(filled < length) {
     ssize_t n = read(fd, buf, sizeof(buf));
+    if(n < 0 && errno == EINTR)
+      continue; // a signal during the read is not a broken CSPRNG
     if(n < 0) {
       perror("Failed to read /dev/urandom for salt generation");
       close(fd);
@@ -116,6 +119,8 @@ void random_bytes_fill(unsigned char* buf, size_t len) {
   size_t got = 0;
   while(got < len) {
     ssize_t n = read(fd, buf + got, len - got);
+    if(n < 0 && errno == EINTR)
+      continue; // EINTR here killed the process during session-ID generation
     if(n < 0) {
       perror("Failed to read /dev/urandom for random bytes");
       close(fd);
@@ -576,6 +581,10 @@ int crypto_available(void) {
   return 1;
 }
 
+int password_hashing_secure(void) {
+  return 1;
+}
+
 // A raw key is exactly 32 bytes written as hex. Anything else -- including a
 // 64-character passphrase -- is treated as a passphrase.
 static int enc_is_raw_key(const char* secret, size_t len) {
@@ -779,10 +788,16 @@ unsigned char* crypto_decrypt(const char* secret, size_t secret_len, const char*
   // this bound rejects too.)
   if(end == p || *end != '$' || iterations < 0 || iterations > ENC_MAX_ITERATIONS)
     return NULL;
-  // iteration 0 means "raw key", so the secret must actually be one: otherwise
-  // hex_decode would read past the end of a shorter string.
-  if(iterations == 0 && !enc_is_raw_key(secret, secret_len))
+  // The secret decides the work, not the envelope. A raw 64-hex key is always
+  // iterations 0, and a passphrase may never ask for more KDF work than this
+  // build itself uses: otherwise a forged envelope telling a serial worker to
+  // run 10,000,000 iterations (about 1.6 s) was authenticated only afterwards.
+  if(enc_is_raw_key(secret, secret_len)) {
+    if(iterations != 0)
+      return NULL;
+  } else if(iterations <= 0 || iterations > ENC_ITERATIONS) {
     return NULL;
+  }
 
   const char* salt_hex = end + 1;
   const char* sep = strchr(salt_hex, '$');
@@ -864,6 +879,10 @@ done:
 #else /* !OPENSSL_OK */
 
 int crypto_available(void) {
+  return 0;
+}
+
+int password_hashing_secure(void) {
   return 0;
 }
 

@@ -73,6 +73,11 @@ int pbkdf2_sha256(const char* password, size_t password_len,
 // 1 when this build can encrypt at all (OpenSSL 1.1 or newer).
 int crypto_available(void);
 
+// 0 when passwords fall back to the 32-bit salted DJB2 format because the build
+// has no OpenSSL. main() prints a warning at startup; verify() still accepts
+// the weak format so a database can move between builds.
+int password_hashing_secure(void);
+
 // AES-256-GCM with a random nonce and a per-message salt. Returns a malloc'd,
 // NUL-terminated envelope:
 //

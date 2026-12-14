@@ -23,11 +23,35 @@
 
 #endif
 
-// Hard ceiling on a single outbound HTTP response body/header set. The
-// write/header callbacks below refuse to grow past it, so a malicious or
-// misbehaving server cannot exhaust heap memory (or, in the remote-module
-// loader path, amplify disk usage) through an unbounded response.
-#define MAX_HTTP_RESPONSE_SIZE (50 * 1024 * 1024)
+/* Case-insensitive method comparison. The Wren layer passes the method through
+ * as written, and HEAD has to be recognised so the transport asks for headers
+ * only (CURLOPT_NOBODY); a plain CUSTOMREQUEST=HEAD makes libcurl wait for a
+ * body that never arrives until the timeout expires. */
+static int method_is(const char* method, const char* name) {
+  if(method == NULL)
+    return 0;
+  while(*method != '\0' && *name != '\0') {
+    char a = *method;
+    char b = *name;
+    if(a >= 'a' && a <= 'z')
+      a = (char)(a - ('a' - 'A'));
+    if(b >= 'a' && b <= 'z')
+      b = (char)(b - ('a' - 'A'));
+    if(a != b)
+      return 0;
+    method++;
+    name++;
+  }
+  return *method == '\0' && *name == '\0';
+}
+
+// Hard ceiling on a single outbound HTTP response body. The write callback
+// below refuses to grow past it, so a malicious or misbehaving server cannot
+// exhaust heap memory (or, in the remote-module loader path, amplify disk
+// usage) through an unbounded response. The header block has a much smaller
+// cap (MAX_RESPONSE_SIZE), and the two are not additive: a response cannot ask
+// the worker for both at once.
+#define MAX_HTTP_RESPONSE_SIZE (32 * 1024 * 1024)
 
 #ifndef _WIN32
 // One curl handle per process; see http_call_perform for why. Owned by this
@@ -362,6 +386,10 @@ static int url_component_ok(const char* s) {
 /* ASCII case-insensitive compare of the first [n] bytes of [s] with [lit]. */
 static int scheme_is(const char* s, const char* lit, size_t n) {
   for(size_t i = 0; i < n; i++) {
+    // The URL is a Wren string buffer of arbitrary length: Http.get("h") made
+    // the 8-byte comparison read up to 6 bytes past the allocation.
+    if(s[i] == '\0')
+      return 0;
     char a = s[i];
     char b = lit[i];
     if(a >= 'A' && a <= 'Z')
@@ -954,7 +982,9 @@ static char* build_request(const struct ParsedUrl*   url,
   const char* method = request->method ? request->method : "GET";
   const char* raw_headers = request->raw_headers ? request->raw_headers : "";
   const char* postData = request->postData ? request->postData : "";
-  size_t      post_len = strlen(postData);
+  // The body is a Wren byte string: strlen() stopped at the first NUL byte and
+  // sent a truncated body with a matching, wrong Content-Length.
+  size_t post_len = request->postDataLen;
 
   /* Normalize the caller's header block to CRLF; it always ends with one. */
   char* normalized = headers_crlf(raw_headers);
@@ -1137,6 +1167,19 @@ void http_call_init(struct BialetConfig* config) {
   WSADATA wsaData;
   if(WSAStartup(MAKEWORD(2, 2), &wsaData) != 0) {
     fprintf(stderr, "WSAStartup failed in http_call_init\n");
+  }
+#endif
+}
+
+void http_call_after_fork_child(void) {
+#ifndef _WIN32
+  /* The supervisor can run Http for a migration or a watch-triggered run; the
+   * worker and every cron tick inherit the handle with its live connection and
+   * connection cache. Reusing it delivered a response to the wrong process.
+   * Closing it here only affects this process's descriptors. */
+  if(reusable_handle != NULL) {
+    curl_easy_cleanup(reusable_handle);
+    reusable_handle = NULL;
   }
 #endif
 }
@@ -1374,7 +1417,7 @@ void http_call_perform(struct HttpRequest* request, struct HttpResponse* respons
 
 #ifndef _WIN32
   struct memory      chunk = {0, 0, MAX_HTTP_RESPONSE_SIZE};
-  struct memory      header_chunk = {0, 0, MAX_HTTP_RESPONSE_SIZE};
+  struct memory      header_chunk = {0, 0, MAX_RESPONSE_SIZE};
   CURL*              handle;
   CURLcode           res;
   struct curl_slist* headers = NULL;
@@ -1434,8 +1477,18 @@ void http_call_perform(struct HttpRequest* request, struct HttpResponse* respons
     curl_easy_setopt(handle, CURLOPT_USERPWD, basicAuth);
   }
 
-  if(strlen(postData) > 0) {
+  // HEAD: ask for the header block only, with NOBODY. CUSTOMREQUEST alone left
+  // libcurl waiting for a response body until the timeout.
+  if(method_is(method, "HEAD"))
+    curl_easy_setopt(handle, CURLOPT_NOBODY, 1L);
+  // The size is passed explicitly (a Wren body may contain NUL), and an empty
+  // POST/PUT/PATCH still sets POSTFIELDS so curl emits "Content-Length: 0"
+  // instead of a bodiless request some servers answer with 411.
+  if(request->postDataLen > 0 || method_is(method, "POST") ||
+     method_is(method, "PUT") || method_is(method, "PATCH")) {
     curl_easy_setopt(handle, CURLOPT_POSTFIELDS, postData);
+    curl_easy_setopt(handle, CURLOPT_POSTFIELDSIZE_LARGE,
+                     (curl_off_t)request->postDataLen);
   }
   /* each transfer needs to be done within this many milliseconds */
   curl_easy_setopt(handle, CURLOPT_TIMEOUT_MS, timeout);

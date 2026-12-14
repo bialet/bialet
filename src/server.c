@@ -59,7 +59,13 @@ typedef int bialet_socket_t;
 #define NAME_MAX 255
 #endif
 
-#define BUFFER_SIZE (BUFSIZ * 4)
+// Request header block ceiling, in bytes. It used to be BUFSIZ * 4, which is
+// 4 KB on macOS and musl (BUFSIZ is 1024 there) and 32 KB on glibc: the same
+// release rejected a routine 5 KB cookie header on two of its five targets --
+// and did it with a TCP reset, because close() with unread input discards the
+// 400 that was already written. A fixed size makes the limit the same
+// everywhere; the rejection is a 431 after draining the unread bytes.
+#define BUFFER_SIZE (16 * 1024)
 #define PATH_SIZE (1024 * 2)
 
 // Idle/read/write timeout for accepted client sockets. The server is
@@ -97,7 +103,12 @@ static void init_socket_timeout(void) {
 // a large file. The hold any one connection can impose is capped by
 // BIALET_WRITE_MAX_DEADLINE_MS: without the ceiling a slow reader of a large
 // file would keep the only worker busy for minutes.
-#define BIALET_WRITE_BASE_DEADLINE_MS (30000)
+// The base and the ceiling have to agree: with a 30 s base and a 15 s ceiling
+// the ceiling always won, so the "base plus time for the body" comment was
+// false for every response. A small response now gets the base; a large one is
+// capped at the ceiling, which is the real bound on how long one slow reader
+// can hold the worker.
+#define BIALET_WRITE_BASE_DEADLINE_MS (10000)
 #define BIALET_WRITE_MIN_BYTES_PER_SEC (64 * 1024)
 #define BIALET_WRITE_MAX_DEADLINE_MS (15000)
 
@@ -771,6 +782,45 @@ static void drain_request_body(bialet_socket_t fd, size_t bytes_remaining) {
   }
 }
 
+// Discards whatever the client has already sent, within a short bounded budget.
+// Used before answering a request rejected in the header phase: unread bytes in
+// the receive buffer at close() turn the close into RST, which throws away the
+// response that was just written.
+static void drain_client_input(bialet_socket_t fd, long long max_ms,
+                               size_t max_bytes) {
+  long long deadline = monotonic_ms() + max_ms;
+  char      buf[4096];
+  size_t    total = 0;
+  while(total < max_bytes) {
+    long long remaining = deadline - monotonic_ms();
+    if(remaining <= 0)
+      break;
+    // wait_readable() returns immediately when nothing is pending, so a client
+    // that has finished sending costs one poll and no delay.
+    if(!wait_readable(fd, (int)remaining))
+      break;
+    ssize_t n = recv(fd, buf, sizeof(buf), 0);
+    if(n <= 0)
+      break;
+    total += (size_t)n;
+  }
+}
+
+void        write_response(int client_socket, struct BialetResponse* response);
+static void free_response_owned(struct BialetResponse* response);
+
+// Answers [status] for a request refused before its handler ran, after draining
+// the input so the response is not replaced by a reset.
+static void reject_request(bialet_socket_t fd, const char* buffer, size_t total_read,
+                           long long request_started, int status) {
+  access_log_begin_raw(buffer, total_read, request_started);
+  drain_client_input(fd, 200, 256 * 1024);
+  struct BialetResponse bad = {0};
+  custom_error(status, &bad);
+  write_response(fd, &bad);
+  free_response_owned(&bad);
+}
+
 void handle_client(bialet_socket_t client_socket);
 
 /* `/_health` is reserved (the leading underscore is the private namespace, so
@@ -968,11 +1018,20 @@ int start_server(struct BialetConfig* config) {
   // opened relative to this descriptor (see open_fd_beneath_root()).
   (void)open_app_root();
 #endif
+#ifdef SOCK_CLOEXEC
+  server_fd = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
+#else
   server_fd = socket(AF_INET, SOCK_STREAM, 0);
+#endif
   if(server_fd == BIALET_INVALID_SOCKET) {
     perror("Failed to create socket");
     exit(EXIT_FAILURE);
   }
+#ifndef _WIN32
+  // A worker or a shell command started by --watch-run must not inherit the
+  // listening socket: it would keep the port bound after the supervisor exits.
+  fcntl(server_fd, F_SETFD, FD_CLOEXEC);
+#endif
   // Enable SO_REUSEADDR option
   int opt = 1;
   if(setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR, setsockopt_val(&opt),
@@ -1016,7 +1075,9 @@ int start_server(struct BialetConfig* config) {
     if(bind(server_fd, (struct sockaddr*)&server_addr, sizeof(server_addr)) == -1) {
       continue;
     }
-    if(listen(server_fd, 10) == -1) {
+    // Backlog 10 filled instantly: a burst of 11 connections was refused, and
+    // the audit measured a normal request waiting 20 s behind 1000 attempts.
+    if(listen(server_fd, 128) == -1) {
       continue;
     }
     // Port 0 asks the kernel for an ephemeral port; bind() leaves sin_port
@@ -1149,6 +1210,8 @@ const char* get_http_status_description(int status_code) {
       return "Payload Too Large";
     case 414:
       return "URI Too Long";
+    case 431:
+      return "Request Header Fields Too Large";
     case 429:
       return "Too Many Requests";
     case 405:
@@ -1805,21 +1868,17 @@ void handle_client(bialet_socket_t client_socket) {
   // answered an unterminated request as if it were complete and let one peer
   // hold the only worker for the whole body deadline.
   if(hdr_len == 0) {
-    access_log_begin_raw(buffer, total_read, request_started);
-    struct BialetResponse bad = {0};
-    custom_error(400, &bad);
-    write_response(client_socket, &bad);
-    free_response_owned(&bad);
+    // A full buffer means the header block itself did not fit: that is a 431,
+    // not a malformed request. Anything else (deadline, peer closed mid-header)
+    // stays a 400.
+    int status = total_read >= sizeof(buffer) - 1 ? 431 : 400;
+    reject_request(client_socket, buffer, total_read, request_started, status);
     return;
   }
   // Refuse a header block whose lines are not CRLF-terminated, so the C
   // multipart detector and the Wren header map cannot split it differently.
   if(!header_block_well_formed(buffer, hdr_len)) {
-    access_log_begin_raw(buffer, total_read, request_started);
-    struct BialetResponse bad = {0};
-    custom_error(400, &bad);
-    write_response(client_socket, &bad);
-    free_response_owned(&bad);
+    reject_request(client_socket, buffer, total_read, request_started, 400);
     return;
   }
 
@@ -1835,11 +1894,7 @@ void handle_client(bialet_socket_t client_socket) {
     int te_count = count_header(buffer, hdr_len, kTransferEncoding,
                                 sizeof(kTransferEncoding) - 1);
     if(cl_count > 1 || te_count > 0) {
-      access_log_begin_raw(buffer, total_read, request_started);
-      struct BialetResponse bad = {0};
-      custom_error(400, &bad);
-      write_response(client_socket, &bad);
-      free_response_owned(&bad);
+      reject_request(client_socket, buffer, total_read, request_started, 400);
       return;
     }
   }
@@ -1895,6 +1950,19 @@ void handle_client(bialet_socket_t client_socket) {
         free_response_owned(&too_large);
         return;
       }
+    }
+  }
+
+  // Expect: 100-continue. A client that sends the header waits for the
+  // interim response before sending the body; ignoring it stalled the whole
+  // worker for a second until the client gave up waiting (5 KB POST: 1.002 s
+  // against 0.0009 s).
+  if(hdr_len != 0) {
+    static const char kExpect[] = "Expect";
+    const char* expect = find_header(buffer, hdr_len, kExpect, sizeof(kExpect) - 1);
+    if(expect != NULL && ci_ncmp(expect, "100-continue", 12) == 0) {
+      (void)send_head_and_body(client_socket, "HTTP/1.1 100 Continue\r\n\r\n", 25,
+                               NULL, 0, NULL);
     }
   }
 
@@ -2591,6 +2659,10 @@ void custom_error(int status, struct BialetResponse* response) {
     response->body = BIALET_PAYLOAD_TOO_LARGE_PAGE;
     response->body_owned = 0;
     response->length = strlen(BIALET_PAYLOAD_TOO_LARGE_PAGE);
+  } else if(status == 431) {
+    response->body = BIALET_HEADER_TOO_LARGE_PAGE;
+    response->body_owned = 0;
+    response->length = strlen(BIALET_HEADER_TOO_LARGE_PAGE);
   } else if(status == 429) {
     response->body = BIALET_TOO_MANY_REQUESTS_PAGE;
     response->body_owned = 0;

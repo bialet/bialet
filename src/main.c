@@ -12,6 +12,7 @@
 #include "bialet_wren.h"
 #include "bytecode_cache.h"
 #include "cli.h"
+#include "hash.h"
 #include "http_call.h"
 #include "livereload.h"
 #include "messages.h"
@@ -116,6 +117,14 @@ static char*                 cron_code = 0;
 // holds this lock nor touches the supervisor's connection.
 #ifndef _WIN32
 static pthread_mutex_t run_mutex = PTHREAD_MUTEX_INITIALIZER;
+
+// Resource limits computed once in main(), applied to both children that run
+// application code: the HTTP worker and each cron tick. A tick used to run with
+// no -m/-M/-c/-C at all, so a looping job held a core and memory forever and
+// later ticks never ran.
+static struct rlimit cron_mem_limit;
+static struct rlimit cron_cpu_limit;
+static int           cron_limits_ready = 0;
 #endif
 
 // Runs [code] and releases the response. bialet_run() returns a body (and
@@ -241,6 +250,15 @@ static void cron_run() {
     // The child inherits the listening socket; keeping it would hold the port
     // bound if the supervisor is killed while the tick runs.
     server_close_listener();
+    // The tick runs application code, so it gets the same CPU and memory
+    // ceiling as the HTTP worker. A spinning job now dies at -c/-C instead of
+    // holding the core until the supervisor is restarted.
+#if IS_LINUX
+    if(cron_limits_ready && setrlimit(RLIMIT_AS, &cron_mem_limit) == -1)
+      perror("setrlimit");
+#endif
+    if(cron_limits_ready && setrlimit(RLIMIT_CPU, &cron_cpu_limit) == -1)
+      perror("setrlimit");
     bialet_reopen_db();
     bialet_run_discard("cron", code, NULL);
     bialet_cleanup();
@@ -379,6 +397,9 @@ static void atfork_parent(void) {
 static void atfork_child(void) {
   tz_unlock();
   pthread_mutex_unlock(&run_mutex);
+  // An Http call in the supervisor leaves a live curl connection that this
+  // child must not reuse: the response would land in the wrong process.
+  http_call_after_fork_child();
 }
 #endif
 
@@ -508,7 +529,16 @@ static void trigger_reload_files(const char* filepath) {
   if(current_time - last_reload > WAIT_FOR_RELOAD) {
     last_reload = current_time;
     if(filepath == NULL) {
-      migrate();
+      // A startup migration that fails must stop the process: serving with an
+      // incomplete schema turns every route that reads the missing table into a
+      // 500 that looks like an application bug. A failed migration on a
+      // file-watch reload is different (the previous files keep serving).
+      if(migrate() != 0) {
+        message(red("Error"),
+                "Startup migration failed; refusing to serve with an "
+                "incomplete schema. Fix the migration and start again.");
+        exit(1);
+      }
       install_cron();
       // --watch-run gets its startup run here for the same reason migrations
       // do: main() calls this with a NULL path before the watcher exists and
@@ -1032,6 +1062,15 @@ int main(int argc, char* argv[]) {
     perror("setrlimit(RLIMIT_CORE)");
 #endif
 
+  /* A build without OpenSSL still works, but Util.hash falls back to a 32-bit
+   * salted DJB2 hash. The danger belongs on stderr at boot: nothing else says
+   * it, and docs/security.md tells operators not to ship one. */
+  if(!password_hashing_secure()) {
+    fprintf(stderr, "Warning: built without OpenSSL; password hashing uses the weak "
+                    "32-bit DJB2 fallback, and Config.encrypt/Util.encrypt are "
+                    "unavailable\n");
+  }
+
   atexit(secret_key_clear);
   if(bialet_config.secret_key_file != NULL) {
     char secret_err[512];
@@ -1234,6 +1273,9 @@ int main(int argc, char* argv[]) {
 
   compute_mem_limit(&mem_limit);
   compute_cpu_limit(&cpu_limit);
+  cron_mem_limit = mem_limit;
+  cron_cpu_limit = cpu_limit;
+  cron_limits_ready = 1;
 #if !IS_LINUX
   if(bialet_config.mem_soft_limit != 128 || bialet_config.mem_hard_limit != 256)
     message(yellow("Warning"),

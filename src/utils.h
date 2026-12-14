@@ -10,6 +10,10 @@ char* log_escape(const char* s);
 
 char* safe_malloc(size_t size);
 char* string_safe_copy(const char* zSrc);
+// Copies exactly [len] bytes (NUL bytes included) and appends a terminator, so
+// a caller that also knows the length can serve binary response bodies without
+// truncating them at the first zero byte.
+char* string_safe_copy_n(const char* src, size_t len);
 
 // Opens [path] without following a symlink/junction in the final component.
 // On POSIX every component is walked with openat(O_NOFOLLOW); on Windows the

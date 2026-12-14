@@ -3,16 +3,22 @@
 
 #include "bialet.h"
 
-#define MAX_RESPONSE_SIZE 4096
+/* Ceiling for the response header block of one outbound call. Headers are
+ * small; a hostile server should not be able to make the worker buffer tens of
+ * megabytes of them (the body has its own, larger cap). */
+#define MAX_RESPONSE_SIZE (64 * 1024)
 
 struct HttpRequest {
   char* raw_headers;
   char* url;
   char* method;
   char* postData;
-  char* basicAuth;
-  long  timeout;
-  long  connectTimeout;
+  /* Bytes in postData. A Wren string is length-counted and may contain NUL, so
+   * strlen() is not the body length. */
+  size_t postDataLen;
+  char*  basicAuth;
+  long   timeout;
+  long   connectTimeout;
 };
 
 struct HttpResponse {
@@ -26,6 +32,10 @@ struct HttpResponse {
 void http_call_init(struct BialetConfig* config);
 /* Matching teardown for http_call_init (curl_global_cleanup / WSACleanup). */
 void http_call_cleanup(void);
+/* Drops the process-wide curl handle in a forked child. The handle (and its
+ * live connections and caches) is inherited across fork(); a child that keeps
+ * it can receive a response meant for the parent's transfer. */
+void http_call_after_fork_child(void);
 void http_call_perform(struct HttpRequest* req, struct HttpResponse* resp);
 
 /*
