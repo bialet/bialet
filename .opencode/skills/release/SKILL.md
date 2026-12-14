@@ -56,16 +56,16 @@ gh auth status
 Pass condition:
 
 - `git status --short` prints nothing.
-- You are on `dev` (feature work happens there) or `main`, and you know how far
-  the branch is ahead of `origin/main` (`git log --oneline origin/main..HEAD`).
+- You are on `main`, and you know how far it is ahead of `origin/main`
+  (`git log --oneline origin/main..HEAD`).
 - `PREV=$(git describe --tags --abbrev=0)` is the last release.
 - No tag for the target version exists yet (`git tag -l "v$VERSION"` is empty);
   an existing tag is a stop.
 - `gh auth status` reports a working `github.com` login with `repo` scope.
 
-The release commit is authored on `dev` but must land on `main`. Record the
-merge path you will use (fast-forward preferred) and confirm it with the user
-before pushing anything.
+The release commit is authored on a short-lived `release/X.Y.Z` branch cut from
+`main` and fast-forward merged back into `main`. Record that path and confirm it
+with the user before pushing anything.
 
 ## Phase 1 — Version decision
 
@@ -91,7 +91,12 @@ Require full CHANGELOG coverage before bumping: every user-visible change since
 `PREV` needs a bullet. Walk `git log "$PREV"..HEAD` commit by commit and match
 each one to a line. Internal refactors that change nothing observable stay out.
 
-Apply the bump:
+Cut the release branch from `main`, then apply the bump:
+
+```bash
+git switch main && git pull --ff-only origin main
+git switch -c "release/$VERSION"
+```
 
 1. `src/bialet.h`: change the `#define BIALET_VERSION "X.Y.Z"` string only.
 2. `CHANGELOG.md`: insert a new section directly under the intro paragraph,
@@ -232,14 +237,14 @@ written into the final report with severity and a recommendation.
 
 ```bash
 git fetch origin --tags --prune
-git switch dev && git status --short
+git switch "release/$VERSION" && git status --short
 git switch main
 git pull --ff-only origin main
-git merge --ff-only dev
+git merge --ff-only "release/$VERSION"
 ```
 
-If `--ff-only` refuses, run a real merge, inspect `git log --oneline -5` and
-`git diff --stat origin/main`, then continue. Then, after explicit
+If `--ff-only` refuses because `main` moved, merge `origin/main` into the
+release branch, re-run the gate, and try again. Then, after explicit
 confirmation:
 
 ```bash
@@ -413,7 +418,7 @@ OpenCode, Zed), so no extra step is needed there.
 
 | Phase | Pass condition                                                     |
 | ----- | ------------------------------------------------------------------ |
-| 0     | Clean tree, on `dev`, no tag for the target version, `gh` logged in |
+| 0     | Clean tree, on `main`, no tag for the target version, `gh` logged in |
 | 1     | `chore(release): bump to X.Y.Z` commit; version, changelog, docs agree |
 | 2     | `make check` and `make check-mingw` green on macOS                  |
 | 3     | No confirmed high or critical finding in `git diff PREV..HEAD`      |

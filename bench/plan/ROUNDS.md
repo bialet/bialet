@@ -8,7 +8,7 @@ candidate list at the end is a set of hypotheses to confirm with data.
 
 1. One Pareto item per round. Do not bundle allocator, build flags and code
    changes.
-2. Start from the current `dev` plus the previous accepted rounds. Rebuild with
+2. Start from the current `main` plus the previous accepted rounds. Rebuild with
    `--clean-build` when flags change.
 3. Measure with the same harness, same box, same mode, same server flags and
    the same database seed as the baseline:
