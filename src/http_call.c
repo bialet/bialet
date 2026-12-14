@@ -1825,11 +1825,12 @@ void http_call_perform(struct HttpRequest* request, struct HttpResponse* respons
       break;
     }
     len += (size_t)n;
-    if(response_complete(raw, len, 0, method_is(method, "HEAD")))
+    if(response_complete(raw, len, 0, method_is(request->method, "HEAD")))
       break;
   }
   raw[len] = '\0';
-  if(failed || !response_complete(raw, len, closed, method_is(method, "HEAD"))) {
+  if(failed ||
+     !response_complete(raw, len, closed, method_is(request->method, "HEAD"))) {
     response->error = HTTP_ERR_RECV;
     response->error_message = string_safe_copy("Response timed out or incomplete");
     goto done;

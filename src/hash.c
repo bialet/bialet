@@ -813,7 +813,7 @@ unsigned char* crypto_decrypt(const char* secret, size_t secret_len, const char*
   if(enc_is_raw_key(secret, secret_len)) {
     if(iterations != 0)
       return NULL;
-  } else if(iterations <= 0 || iterations > ENC_ITERATIONS) {
+  } else if(iterations <= 0 || iterations > (long)ENC_ITERATIONS) {
     return NULL;
   }
 
