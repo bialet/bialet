@@ -185,6 +185,15 @@ def main():
             print(f"  {path}:{lineno}: {detail}", file=sys.stderr)
         return 1
 
+    # Zero examples is a broken gate, not a pass. The landing page lost its code
+    # blocks in a prose rewrite and this target still reported success.
+    if checked == 0:
+        print(
+            f"error: no Wren examples found in {page}; the gate validated nothing",
+            file=sys.stderr,
+        )
+        return 1
+
     print(f"{checked} example(s) OK")
     return 0
 

@@ -41,6 +41,17 @@ Test.assert(Json.parse("[1,2,3]").count == 3, "array still parses")
 Test.assert(Json.parse("{\"a\":{\"b\":null}}")["a"]["b"] == null, "nested null still parses")
 Test.assert(Json.parse("0.5") == 0.5, "decimal still parses")
 
+// The number grammar is JSON's, not strtod's: hex, leading zeros, a trailing
+// dot and a missing integer part are all invalid JSON.
+Test.assert(fails.call("0x10"), "hex number is rejected")
+Test.assert(fails.call("01"), "a leading zero is rejected")
+Test.assert(fails.call("1."), "a trailing dot is rejected")
+Test.assert(fails.call("-.5"), "a missing integer part is rejected")
+Test.assert(fails.call("+1"), "a leading plus is rejected")
+Test.assert(fails.call("\"a\u0001b\""), "an unescaped control byte is rejected")
+// A NUL inside the document must not truncate it into a valid prefix.
+Test.assert(fails.call("1\u0000"), "an embedded NUL is rejected")
+
 // The argument must be a string: the primitive is reached through
 // Json.parse(_) and rejects anything else before scanning.
 Test.assert(fails.call(42), "a number is rejected")

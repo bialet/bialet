@@ -3659,6 +3659,35 @@ else
     "Expected len:10|lf:true|cr:true. Got '$body_bytes'"
 fi
 
+# A handler can return a byte string containing NUL. The body used to be
+# copied with strlen(), so "A\0B" went out as one byte with a Content-Length of
+# one, and every later byte was lost.
+nul_body_line=$LINENO
+_test_start_ms=$(now_ms)
+nul_body_len=$(curl -s --max-time 5 "http://$HOST:$PORT/nul-body" | wc -c | tr -d ' ')
+if [[ "$nul_body_len" == "3" ]]; then
+  report_result "NUL in response body        " "$nul_body_line" 0
+else
+  report_result "NUL in response body        " "$nul_body_line" 1 \
+    "Expected 3 bytes. Got $nul_body_len"
+fi
+
+# A header block larger than the request buffer is answered with 431 after the
+# unread bytes are drained. It used to close with unread input, which turned
+# the response into a reset, and the ceiling depended on the C library's BUFSIZ
+# (4 KB on macOS and musl).
+big_header_line=$LINENO
+_test_start_ms=$(now_ms)
+big_header_value=$(head -c 20000 /dev/zero | tr '\0' 'a')
+big_header_status=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 \
+  -H "Cookie: big=$big_header_value" "http://$HOST:$PORT/blank" || true)
+if [[ "$big_header_status" == "431" ]]; then
+  report_result "Oversized headers get 431   " "$big_header_line" 0
+else
+  report_result "Oversized headers get 431   " "$big_header_line" 1 \
+    "Expected 431, got '$big_header_status'"
+fi
+
 # Tests - Query binding limits
 run_test "Query four params and paging" "query-pagination" 200 "four:5|page:2|first:3"
 
@@ -3667,10 +3696,10 @@ run_test "Query four params and paging" "query-pagination" 200 "four:5|page:2|fi
 # the same SQL with a different type, with fewer parameters, after a query
 # error and after a DROP/CREATE must all behave exactly like a fresh prepare.
 run_test "Cached statement rebinds     " "query-cache" 200 \
-  "num:7.0|str:hola|one:9.0|idok:true|cnt:true"
+  "num:7|str:hola|one:9|idok:true|cnt:true"
 run_test "Cached statement after error " "query-cache-error" 500
 run_test "Cached statement still binds " "query-cache" 200 \
-  "num:7.0|str:hola|one:9.0|idok:true|cnt:true"
+  "num:7|str:hola|one:9|idok:true|cnt:true"
 run_test "Cached statement reprepares  " "query-cache-schema" 200 "schema:5"
 run_test "Cached statement reprepares 2" "query-cache-schema" 200 "schema:5"
 

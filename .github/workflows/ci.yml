@@ -79,6 +79,46 @@ jobs:
           CC: ${{ matrix.cc }}
         run: make clean && make -j"$(nproc)" && make check
 
+  # AddressSanitizer and UndefinedBehaviorSanitizer over the in-process suite.
+  # The audit that found the NUL-truncation and JSON bugs ran ASan/UBSan by
+  # hand; nothing did it in CI, and a UBSan abort inside `bialet -t` once passed
+  # as "0 of 429 tests failed" because the harness only checked a non-zero exit.
+  # halt_on_error and -fno-sanitize-recover make every report fail the job.
+  # -T is used here instead of the full HTTP suite because it is the
+  # deterministic half (it boots a VM per file and touches SQLite, JSON,
+  # Markdown, sessions and crypto) and the connection-level tests already run
+  # in the matrix above.
+  sanitizers:
+    name: Sanitizers (ASan + UBSan)
+    needs: lockfile
+    runs-on: ubuntu-24.04
+    env:
+      ASAN_OPTIONS: detect_leaks=0:abort_on_error=1
+      UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libsqlite3-dev \
+            libcurl4-openssl-dev libssl-dev pkg-config python3 curl
+
+      - name: Build with sanitizers
+        run: |
+          make clean
+          make -j"$(nproc)" \
+            EXTRA_CFLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer" \
+            EXTRA_LDFLAGS="-fsanitize=address,undefined"
+
+      - name: Run the in-process suite
+        run: ./build/bialet -T tests
+
+      - name: Validate the documentation examples
+        run: python3 tools/check_docs_examples.py --binary ./build/bialet --docs docs
+
   # The Windows release is cross-compiled; nothing in the pull request path
   # compiled a single line for _WIN32, so a Windows-only break (LLP64 `long`,
   # unguarded POSIX calls, -Wformat-truncation) reached the tag. This job runs

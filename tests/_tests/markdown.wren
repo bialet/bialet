@@ -14,6 +14,15 @@ Test.assert(Markdown.html("![alt](https://example.com/a.png)").toString.contains
             "markdown image")
 Test.assert(Markdown.html("| a | b |\n| - | - |\n| 1 | 2 |").toString.contains("<table>"), "markdown table")
 Test.assert(!Markdown.html("---\ntitle: t\n---\n\n# Body").toString.contains("title:"), "markdown skips front matter")
+// A leading "---" with no closing one is a horizontal rule, not an
+// unterminated frontmatter block: the old loop ran to EOF and returned "".
+Test.assert(Markdown.html("---\ntitle: t\n").toString.contains("title: t"),
+            "an unmatched leading --- does not swallow the document")
+Test.assert(Markdown.html("---\ntitle: t\n").toString != "", "the document is not empty")
+// A backslash is normalized to '/' by browsers, so it must not pass as a
+// relative URL.
+var backslash = Markdown.html("[x](\\evil.com)").toString
+Test.assert(!backslash.contains("href"), "markdown rejects a backslash-prefixed URL")
 
 // A script-capable scheme never becomes an href. Parentheses inside the URL do
 // not leak trailing text into the output.
