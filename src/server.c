@@ -791,16 +791,15 @@ static void drain_request_body(bialet_socket_t fd, size_t bytes_remaining) {
 // response that was just written.
 static void drain_client_input(bialet_socket_t fd, long long max_ms,
                                size_t max_bytes) {
-  long long deadline = monotonic_ms() + max_ms;
-  char      buf[4096];
-  size_t    total = 0;
+  (void)max_ms;
+  char   buf[4096];
+  size_t total = 0;
   while(total < max_bytes) {
-    long long remaining = deadline - monotonic_ms();
-    if(remaining <= 0)
-      break;
-    // wait_readable() returns immediately when nothing is pending, so a client
-    // that has finished sending costs one poll and no delay.
-    if(!wait_readable(fd, (int)remaining))
+    // Only drain what is already buffered. wait_readable() is poll(): with a
+    // nonzero timeout and nothing pending it waited the whole budget, so every
+    // rejected request held the single worker for 200 ms (a cheap error-path
+    // DoS). A zero timeout returns at once when the client has finished.
+    if(!wait_readable(fd, 0))
       break;
     ssize_t n = recv(fd, buf, sizeof(buf), 0);
     if(n <= 0)
@@ -2063,11 +2062,18 @@ void handle_client(bialet_socket_t client_socket) {
     static const char kExpect[] = "Expect";
     const char* expect = find_header(buffer, hdr_len, kExpect, sizeof(kExpect) - 1);
     if(expect != NULL) {
+      // find_header returns the byte right after the colon, which is the
+      // space of "Expect: 100-continue". Without skipping it the value was 13
+      // bytes long and the compare never matched a real client.
+      while(*expect == ' ' || *expect == '\t')
+        expect++;
       // Measure the value before comparing: ci_ncmp read a fixed 12 bytes, so
       // a short "Expect: x" at the end of a full buffer read past it.
       const char* expect_end = expect;
       while(*expect_end != '\0' && *expect_end != '\r' && *expect_end != '\n')
         expect_end++;
+      while(expect_end > expect && (expect_end[-1] == ' ' || expect_end[-1] == '\t'))
+        expect_end--;
       if((size_t)(expect_end - expect) == 12 &&
          ci_ncmp(expect, "100-continue", 12) == 0) {
         (void)send_head_and_body(client_socket, "HTTP/1.1 100 Continue\r\n\r\n", 25,

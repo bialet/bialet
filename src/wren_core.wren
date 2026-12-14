@@ -528,18 +528,12 @@ class List is Sequence {
   }
 
   quicksort_(low, high, comparer) {
-    if (low < high) {
-      var p = partition_(low, high, comparer)
-      quicksort_(low, p - 1, comparer)
-      quicksort_(p + 1, high, comparer)
-    }
-  }
-
-  partition_(low, high, comparer) {
-    // Median-of-three pivot. Taking the last element made an already sorted
-    // list the worst case (O(n^2): 12,000 sorted items took 14.6 s of the only
-    // worker). Ordering low/mid/high first also leaves the three ranges
-    // balanced on the inputs that page data actually produces.
+    if (low >= high) return
+    // Median-of-three pivot, then a three-way (Dutch national flag) partition:
+    // elements equal to the pivot land in the middle and neither side recurses
+    // on them. The old Lomuto partition sent every equal key to one side, so a
+    // low-cardinality column was still O(n^2) (8,000 equal items took 2.9 s of
+    // the only worker); a sorted or all-equal list is now one linear pass.
     var mid = low + ((high - low) / 2).truncate
     var t
     if (comparer.call(this[mid], this[low])) {
@@ -557,25 +551,28 @@ class List is Sequence {
       this[high] = this[mid]
       this[mid] = t
     }
-    // Put the median (at mid) where the partition loop expects the pivot.
-    t = this[mid]
-    this[mid] = this[high]
-    this[high] = t
-
-    var p = this[high]
-    var i = low - 1
-    for (j in low..(high-1)) {
-      if (comparer.call(this[j], p)) {
+    var pivot = this[mid]
+    var lt = low
+    var i = low
+    var gt = high
+    while (i <= gt) {
+      if (comparer.call(this[i], pivot)) {
+        t = this[lt]
+        this[lt] = this[i]
+        this[i] = t
+        lt = lt + 1
         i = i + 1
-        var swap = this[i]
-        this[i] = this[j]
-        this[j] = swap
+      } else if (comparer.call(pivot, this[i])) {
+        t = this[i]
+        this[i] = this[gt]
+        this[gt] = t
+        gt = gt - 1
+      } else {
+        i = i + 1
       }
     }
-    var last = this[i+1]
-    this[i+1] = this[high]
-    this[high] = last
-    return i+1
+    quicksort_(low, lt - 1, comparer)
+    quicksort_(gt + 1, high, comparer)
   }
 
   toString { "[%(join(", "))]" }
@@ -1006,6 +1003,118 @@ class Query {
     if (start + len < size && Query.isNameChar_(sql[start + len])) return false
     return true
   }
+  // True only when the text ends inside an open comment (`-- ...` with no
+  // newline after it, or an unterminated `/*`). A closed trailing block comment
+  // is safe: " LIMIT 1" appended after it is still part of the statement.
+  static endsInComment_(sql) {
+    var quote = null
+    var inLine = false
+    var inBlock = false
+    var i = 0
+    var n = sql.byteCount_
+    while (i < n) {
+      var c = sql[i]
+      if (inLine) {
+        if (c == "\n") inLine = false
+        i = i + 1
+        continue
+      }
+      if (inBlock) {
+        if (c == "*" && i + 1 < n && sql[i+1] == "/") {
+          inBlock = false
+          i = i + 2
+          continue
+        }
+        i = i + 1
+        continue
+      }
+      if (quote != null) {
+        if (c == quote) {
+          if (i + 1 < n && sql[i+1] == quote) {
+            i = i + 2
+            continue
+          }
+          quote = null
+        }
+        i = i + 1
+        continue
+      }
+      if (c == "'" || c == "\"") {
+        quote = c
+        i = i + 1
+        continue
+      }
+      if (c == "-" && i + 1 < n && sql[i+1] == "-") {
+        inLine = true
+        i = i + 2
+        continue
+      }
+      if (c == "/" && i + 1 < n && sql[i+1] == "*") {
+        inBlock = true
+        i = i + 2
+        continue
+      }
+      i = i + 1
+    }
+    return inLine || inBlock
+  }
+  // True when a statement terminator appears outside strings and comments.
+  // Appending " LIMIT 1" after it would be a second statement (and the prepare
+  // path now refuses that); a final semicolon is stripped before this check, so
+  // only a terminator followed by a comment reaches here.
+  static hasTopLevelSemicolon_(sql) {
+    var quote = null
+    var inLine = false
+    var inBlock = false
+    var i = 0
+    var n = sql.byteCount_
+    while (i < n) {
+      var c = sql[i]
+      if (inLine) {
+        if (c == "\n") inLine = false
+        i = i + 1
+        continue
+      }
+      if (inBlock) {
+        if (c == "*" && i + 1 < n && sql[i+1] == "/") {
+          inBlock = false
+          i = i + 2
+          continue
+        }
+        i = i + 1
+        continue
+      }
+      if (quote != null) {
+        if (c == quote) {
+          if (i + 1 < n && sql[i+1] == quote) {
+            i = i + 2
+            continue
+          }
+          quote = null
+        }
+        i = i + 1
+        continue
+      }
+      if (c == "'" || c == "\"") {
+        quote = c
+        i = i + 1
+        continue
+      }
+      if (c == "-" && i + 1 < n && sql[i+1] == "-") {
+        inLine = true
+        i = i + 2
+        continue
+      }
+      if (c == "/" && i + 1 < n && sql[i+1] == "*") {
+        inBlock = true
+        i = i + 2
+        continue
+      }
+      if (c == ";") return true
+      i = i + 1
+    }
+    return false
+  }
   static hasLimit_(sql) {
     var size = sql.byteCount_
     var i = 0
@@ -1086,11 +1195,12 @@ class Query {
     while (sql.byteCount_ > 0 && sql[sql.byteCount_ - 1] == ";") {
       sql = sql[0...sql.byteCount_ - 1].trim()
     }
-    // A trailing comment would swallow the appended LIMIT, so leave the query
-    // as written and take the first row below.
-    var trailingComment = sql.byteCount_ >= 2 &&
-        (sql[sql.byteCount_ - 2...sql.byteCount_] == "*/" || sql.contains("--"))
-    if (sql.upper.startsWith("SELECT") && !Query.hasLimit_(sql) && !trailingComment) {
+    // An unterminated trailing comment would swallow the appended LIMIT, so
+    // leave the query as written and take the first row below. The check is
+    // quote-aware: a "--" inside a string literal is not a comment (the old
+    // `contains("--")` disabled LIMIT for any query mentioning it).
+    if (sql.upper.startsWith("SELECT") && !Query.hasLimit_(sql) &&
+        !Query.endsInComment_(sql) && !Query.hasTopLevelSemicolon_(sql)) {
       sql = sql + " LIMIT 1"
     }
     var res = fetch_(sql, params)

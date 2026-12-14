@@ -1465,6 +1465,12 @@ int main(int argc, char* argv[]) {
   if(bialet_config.mem_soft_limit != 128 || bialet_config.mem_hard_limit != 256)
     message(yellow("Warning"),
             "-m/-M are only enforced on Linux; this process has no memory ceiling");
+  // ITIMER_REAL does not exist on Windows (and there is no supervisor to
+  // restart the worker), so do not pretend the bound exists.
+  if(bialet_config.request_timeout_seconds > 0)
+    message(yellow("Warning"),
+            "--request-timeout is not enforced on Windows; a stuck handler is "
+            "only stopped by a restart");
   if(!bialet_config.no_watch) {
     dmon_init();
     dmon_watch(bialet_config.full_root_dir, dmon_callback, DMON_WATCHFLAGS_RECURSIVE,

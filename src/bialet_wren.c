@@ -975,11 +975,17 @@ static int sql_has_more_statements(const char* tail) {
   }
 }
 
+// Set when a prepare was refused by this file rather than by SQLite (today:
+// a second statement in the text), so the caller reports that instead of
+// sqlite3_errmsg(), which says "not an error" after a successful step.
+static const char* reject_reason = NULL;
+
 // Returns a statement ready to bind, or NULL (with [status] set) when it cannot
 // be prepared. A NULL statement with SQLITE_OK means the text held no SQL (a
 // comment-only query prepares to nothing). [cached] says whether the statement
 // belongs to the cache: it must be reset, never finalized, by the caller.
 static sqlite3_stmt* stmt_cache_acquire(const char* sql, int* cached, int* status) {
+  reject_reason = NULL;
   for(int i = 0; i < SQL_STMT_CACHE_SIZE; i++) {
     if(stmt_cache[i].stmt != NULL && strcmp(stmt_cache[i].sql, sql) == 0) {
       sqlite3_reset(stmt_cache[i].stmt);
@@ -1001,6 +1007,7 @@ static sqlite3_stmt* stmt_cache_acquire(const char* sql, int* cached, int* statu
   // only a. Refuse the query instead of running part of it.
   if(sql_has_more_statements(tail)) {
     sqlite3_finalize(stmt);
+    reject_reason = "Only one statement per query";
     *status = SQLITE_MISUSE;
     return NULL;
   }
@@ -1108,14 +1115,16 @@ static int bind_query_parameters(WrenVM* vm, const BialetQuery* query,
 sqlite3_stmt* bialet_query_open_stream(WrenVM* vm, BialetQuery* query) {
   sqlite3_stmt* stmt = NULL;
   const char*   tail = NULL;
-  int           rc = sqlite3_prepare_v2(db, query->queryString, -1, &stmt, &tail);
+  reject_reason = NULL;
+  int rc = sqlite3_prepare_v2(db, query->queryString, -1, &stmt, &tail);
   if(rc == SQLITE_OK && sql_has_more_statements(tail)) {
     sqlite3_finalize(stmt);
     stmt = NULL;
+    reject_reason = "Only one statement per query";
     rc = SQLITE_MISUSE;
   }
   if(rc != SQLITE_OK) {
-    const char* err = sqlite3_errmsg(db);
+    const char* err = reject_reason ? reject_reason : sqlite3_errmsg(db);
     message(red("Query Error"), err);
     if(vm != NULL)
       set_query_error(vm, "Query Error: ", err);
@@ -1159,7 +1168,7 @@ static void query_execute(WrenVM* vm, BialetQuery* query) {
   int result = SQLITE_OK;
   stmt = stmt_cache_acquire(query->queryString, &cached, &result);
   if(result != SQLITE_OK) {
-    const char* err = sqlite3_errmsg(db);
+    const char* err = reject_reason ? reject_reason : sqlite3_errmsg(db);
     message(red("Query Error"), err);
     set_query_error(vm, "Query Error: ", err);
     return;

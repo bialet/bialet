@@ -47,3 +47,15 @@ Test.assert(listRepeat.error != null, "List * has a size ceiling")
 var randomLen = Fiber.new { Util.randomString(0 / 0) }
 randomLen.try()
 Test.assert(randomLen.error != null, "randomString rejects NaN")
+
+// Equal keys are the common case for a low-cardinality column; a strict
+// two-way partition made List.sort quadratic on them.
+var equalList = List.filled(8000, 7)
+equalList.sort()
+Test.assert(equalList.count == 8000 && equalList[0] == 7 && equalList[7999] == 7,
+            "sort handles thousands of equal keys")
+var mixed = [3, 1, 2, 1, 3, 2, 1]
+mixed.sort()
+Test.assert(mixed.join(",") == "1,1,1,2,2,3,3", "sort still orders mixed keys")
+mixed.sort {|a, b| a > b }
+Test.assert(mixed.join(",") == "3,3,2,2,1,1,1", "sort honours a custom comparer")

@@ -101,3 +101,25 @@ Test.assert(vacuum.error != null, "VACUUM INTO is denied")
 var attach = Fiber.new { Query.fromString("ATTACH DATABASE '%(vacuumPath)' AS x", []) }
 attach.try()
 Test.assert(attach.error != null, "ATTACH is denied")
+
+// A "--" inside a string literal is not a comment: Query.first must still be
+// allowed to append LIMIT 1 (and a real trailing comment must not swallow it).
+Test.assert(!Query.endsInComment_("SELECT * FROM t WHERE c = '--'"),
+            "-- inside a string literal is not a comment")
+Test.assert(Query.endsInComment_("SELECT 1 -- trailing"),
+            "an unterminated line comment is detected")
+Test.assert(!Query.endsInComment_("SELECT 1 /* closed */"),
+            "a closed block comment does not swallow a trailing LIMIT")
+Test.assert(Query.endsInComment_("SELECT 1 /* open"),
+            "an open block comment is detected")
+
+// A refused multi-statement query reports why instead of "not an error".
+var multi = Fiber.new { Query.fromString("SELECT 1 AS a; SELECT 2 AS b", []) }
+multi.try()
+Test.assert(multi.error != null, "two statements are refused")
+Test.assert("%(multi.error)".contains("Only one statement per query"),
+            "the multi-statement error names the reason")
+Test.assert(Query.hasTopLevelSemicolon_("SELECT 1; /* note */"),
+            "a semicolon before a trailing comment is detected")
+Test.assert(!Query.hasTopLevelSemicolon_("SELECT ';' AS semi"),
+            "a semicolon inside a string is not a terminator")

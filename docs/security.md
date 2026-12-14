@@ -269,6 +269,13 @@ instead of appending, and `Session.get` always returns the latest value
 written. Older databases that lack the primary key are rebuilt in place on
 startup.
 
+Because an id is adopted only when it was issued, the first request without a
+session cookie writes one small row (`_bialet_issued`) before a session can be
+used. Anonymous pages that touch the session, including `Session.csrf` on a
+form, therefore perform one SQLite write for a cookie-less visitor; a request
+that already has its cookie does not. The sweep in `Session.sweep_` caps the
+table and expires idle ids.
+
 > ⚠️ Pitfall: `Request.post(name)` returns `null` when the key is missing.
 > Calling string methods on it crashes the request. Always guard with `|| ""`
 > or a null check:

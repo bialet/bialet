@@ -4,6 +4,32 @@ Releases 1.2.6–1.2.13 were tagged and published on the
 [releases page](https://github.com/bialet/bialet/releases); this file resumes at
 1.2.14.
 
+## 1.4.8 — 2026-12-14
+
+### Fixed
+
+- `Expect: 100-continue` was never recognised with the standard space after
+  the colon (`find_header()` returns the byte after `:`, so the value was 13
+  bytes long and the compare never matched). Every client using it waited out
+  its own ~1 s timeout, which is the stall the interim response was added to
+  remove.
+- Every request rejected in the header phase (400/431/505) held the single
+  worker for 200 ms because the drain called `poll()` with a timeout instead
+  of draining what was already buffered. It polls with a zero timeout now, so
+  a rejected request costs one round trip again.
+- `List.sort` was still quadratic on all-equal keys: the median-of-three pivot
+  fixed sorted input, but Lomuto's strict compare sent every equal element to
+  one side. A three-way (Dutch national flag) partition now handles them in
+  one linear pass.
+- A refused multi-statement query reported `Query Error: not an error`; it now
+  says `Only one statement per query`.
+- `Query.first()` disabled its `LIMIT 1` whenever the SQL text contained `--`
+  anywhere, including inside a string literal. The check is quote-aware and
+  also handles a semicolon before a trailing block comment.
+- `--request-timeout` on Windows now warns at startup instead of being a
+  silent no-op, and the docs say it is POSIX only. `docs/security.md` notes
+  that the first cookie-less request writes one session row.
+
 ## 1.4.7 — 2026-12-14
 
 ### Fixed

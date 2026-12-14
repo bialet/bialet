@@ -3755,6 +3755,92 @@ else
     "Expected 431, got '$big_header_status'"
 fi
 
+# Expect: 100-continue with the standard space must get "100 Continue" before
+# the body is sent. find_header() returns the byte after the colon (a space),
+# so the fixed-width compare never matched a real client and every one of them
+# waited out its own ~1 s timeout.
+if [[ "$TARGET_EXEC" != "-" ]] && command -v python3 >/dev/null 2>&1; then
+  expect_line=$LINENO
+  _test_start_ms=$(now_ms)
+  expect_out=$(python3 - "$HOST" "$PORT" <<'PY'
+import socket, sys, time
+host, port = sys.argv[1], int(sys.argv[2])
+s = socket.create_connection((host, port), 3)
+s.settimeout(3)
+s.sendall(b"POST /request-meta HTTP/1.1\r\nHost: x\r\n"
+          b"Content-Type: application/x-www-form-urlencoded\r\n"
+          b"Content-Length: 3\r\nExpect: 100-continue\r\n\r\n")
+data = b""
+while b"\r\n\r\n" not in data:
+    chunk = s.recv(4096)
+    if not chunk:
+        break
+    data += chunk
+if not data.startswith(b"HTTP/1.1 100 Continue"):
+    print("no-interim:" + repr(data[:40]))
+    sys.exit(0)
+s.sendall(b"a=b")
+resp = b""
+while True:
+    try:
+        chunk = s.recv(4096)
+    except socket.timeout:
+        break
+    if not chunk:
+        break
+    resp += chunk
+print("ok" if b" 200 " in resp else "bad:" + repr(resp[:40]))
+PY
+)
+  if [[ "$expect_out" == "ok" ]]; then
+    report_result "Expect 100-continue with space" "$expect_line" 0
+  else
+    report_result "Expect 100-continue with space" "$expect_line" 1 \
+      "Expected 100 Continue then 200. Got '$expect_out'"
+  fi
+else
+  skip_test "Expect 100-continue with space" "requires python3 and a local server"
+fi
+
+# A rejected request must cost one round trip, not a 200 ms poll timeout. Five
+# malformed requests (HTTP/1.1 with no Host) used to hold the single worker for
+# a full second; the drain now only reads what is already buffered.
+if [[ "$TARGET_EXEC" != "-" ]] && command -v python3 >/dev/null 2>&1; then
+  reject_line=$LINENO
+  _test_start_ms=$(now_ms)
+  reject_out=$(python3 - "$HOST" "$PORT" <<'PY'
+import socket, sys, time
+host, port = sys.argv[1], int(sys.argv[2])
+start = time.monotonic()
+codes = []
+for _ in range(5):
+    s = socket.create_connection((host, port), 3)
+    s.settimeout(3)
+    s.sendall(b"GET / HTTP/1.1\r\n\r\n")
+    data = b""
+    while b"\r\n\r\n" not in data:
+        chunk = s.recv(4096)
+        if not chunk:
+            break
+        data += chunk
+    s.close()
+    codes.append(data.split(b" ")[1].decode() if data.startswith(b"HTTP/") else "?")
+ms = (time.monotonic() - start) * 1000
+print("|".join(codes) + "|ms=%d" % ms)
+PY
+)
+  reject_codes=${reject_out%%|ms=*}
+  reject_ms=${reject_out##*|ms=}
+  if [[ "$reject_codes" == "400|400|400|400|400" && "$reject_ms" -lt 500 ]]; then
+    report_result "Rejected requests are cheap  " "$reject_line" 0
+  else
+    report_result "Rejected requests are cheap  " "$reject_line" 1 \
+      "Expected 5x 400 in under 500 ms, got '$reject_out'"
+  fi
+else
+  skip_test "Rejected requests are cheap  " "requires python3 and a local server"
+fi
+
 # Tests - Query binding limits
 run_test "Query four params and paging" "query-pagination" 200 "four:5|page:2|first:3"
 

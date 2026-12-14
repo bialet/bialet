@@ -66,7 +66,7 @@ bialet --port=8080 /path/to/app
 | `-M`, `--mem-hard`      | Memory hard limit (MB)                                                      | `256`                                        |
 | `-c`, `--cpu-soft`      | CPU time soft limit (seconds)                                               | `3600`                                       |
 | `-C`, `--cpu-hard`      | CPU time hard limit (seconds)                                               | `7200`                                       |
-| `--request-timeout`     | Wall-clock seconds one handler may run; `0` disables it                     | `0` (off)                                    |
+| `--request-timeout`     | Wall-clock seconds one handler may run; `0` disables it (POSIX only; ignored with a warning on Windows) | `0` (off) |
 | `-b`, `--max-post`      | Max request body (KB)                                                       | `128`                                        |
 | `-u`, `--max-upload-size` | Max per-file upload (bytes; `K`/`M`/`G` suffix scales it, e.g. `4MB`)     | `4 MB` (see note below)                      |
 | `-f`, `--foreign-keys`  | SQLite foreign keys: `on` or `off`                                          | `on`                                         |
