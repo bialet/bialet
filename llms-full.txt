@@ -8612,7 +8612,7 @@ bialet --port=8080 /path/to/app
 | `-M`, `--mem-hard`      | Memory hard limit (MB)                                                      | `256`                                        |
 | `-c`, `--cpu-soft`      | CPU time soft limit (seconds)                                               | `3600`                                       |
 | `-C`, `--cpu-hard`      | CPU time hard limit (seconds)                                               | `7200`                                       |
-| `--request-timeout`     | Wall-clock seconds one handler may run; `0` disables it                     | `0` (off)                                    |
+| `--request-timeout`     | Wall-clock seconds one handler may run; `0` disables it (POSIX only; ignored with a warning on Windows) | `0` (off) |
 | `-b`, `--max-post`      | Max request body (KB)                                                       | `128`                                        |
 | `-u`, `--max-upload-size` | Max per-file upload (bytes; `K`/`M`/`G` suffix scales it, e.g. `4MB`)     | `4 MB` (see note below)                      |
 | `-f`, `--foreign-keys`  | SQLite foreign keys: `on` or `off`                                          | `on`                                         |
@@ -9412,6 +9412,13 @@ The table is keyed on `(id, key)`: `Session.set` replaces the row for a key
 instead of appending, and `Session.get` always returns the latest value
 written. Older databases that lack the primary key are rebuilt in place on
 startup.
+
+Because an id is adopted only when it was issued, the first request without a
+session cookie writes one small row (`_bialet_issued`) before a session can be
+used. Anonymous pages that touch the session, including `Session.csrf` on a
+form, therefore perform one SQLite write for a cookie-less visitor; a request
+that already has its cookie does not. The sweep in `Session.sweep_` caps the
+table and expires idle ids.
 
 > ⚠️ Pitfall: `Request.post(name)` returns `null` when the key is missing.
 > Calling string methods on it crashes the request. Always guard with `|| ""`
@@ -11977,7 +11984,9 @@ single handler by wall clock instead: when it expires the worker is terminated
 and restarted, and only that request is lost. It is off by default because a
 long report or export can legitimately need more than a page request; set it a
 little above your slowest real handler. It times handler execution, not the
-request read or the response write.
+request read or the response write. It is POSIX only: on Windows the timer does
+not exist and there is no supervisor to restart the worker, so the flag is
+ignored and prints a warning at startup.
 
 Uploads are capped by `-u` and must also fit inside the body cap, so the
 effective per-file limit is the smaller of the two minus ~8 KB of multipart

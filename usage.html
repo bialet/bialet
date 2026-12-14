@@ -67,7 +67,7 @@
     <link rel="prev" title="Configuration" href="configuration.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.7" />
+  <meta name="docsearch:version" content="1.4.8" />
   </head>
   
   
@@ -588,7 +588,7 @@ bialet<span class="w"> </span>--port<span class="o">=</span><span class="m">8080
 <td><p><code class="docutils literal notranslate"><span class="pre">7200</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--request-timeout</span></code></p></td>
-<td><p>Wall-clock seconds one handler may run; <code class="docutils literal notranslate"><span class="pre">0</span></code> disables it</p></td>
+<td><p>Wall-clock seconds one handler may run; <code class="docutils literal notranslate"><span class="pre">0</span></code> disables it (POSIX only; ignored with a warning on Windows)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">0</span></code> (off)</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-b</span></code>, <code class="docutils literal notranslate"><span class="pre">--max-post</span></code></p></td>
@@ -711,7 +711,7 @@ of multipart framing. With defaults that is about <strong>120 KB</strong>, not 4
 <h3>Version<a class="headerlink" href="#version" title="Link to this heading">#</a></h3>
 <p>Print the installed version and exit:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>bialet<span class="w"> </span>-v
-<span class="c1"># bialet 1.4.7</span>
+<span class="c1"># bialet 1.4.8</span>
 </pre></div>
 </div>
 </section>
@@ -883,7 +883,7 @@ compilation errors. Useful for CI/CD pipelines and pre-commit hooks.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>curl<span class="w"> </span>-s<span class="w"> </span>http://127.0.0.1:7001/_health
 </pre></div>
 </div>
-<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="nt">"status"</span><span class="p">:</span><span class="s2">"ok"</span><span class="p">,</span><span class="nt">"version"</span><span class="p">:</span><span class="s2">"1.4.7"</span><span class="p">,</span><span class="nt">"uptime_seconds"</span><span class="p">:</span><span class="mi">42</span><span class="p">,</span><span class="nt">"database"</span><span class="p">:</span><span class="s2">"ok"</span><span class="p">}</span>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="nt">"status"</span><span class="p">:</span><span class="s2">"ok"</span><span class="p">,</span><span class="nt">"version"</span><span class="p">:</span><span class="s2">"1.4.8"</span><span class="p">,</span><span class="nt">"uptime_seconds"</span><span class="p">:</span><span class="mi">42</span><span class="p">,</span><span class="nt">"database"</span><span class="p">:</span><span class="s2">"ok"</span><span class="p">}</span>
 </pre></div>
 </div>
 <p>The response is <code class="docutils literal notranslate"><span class="pre">200</span></code> when a trivial database query succeeds and <code class="docutils literal notranslate"><span class="pre">503</span></code> with

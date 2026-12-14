@@ -67,7 +67,7 @@
     <link rel="prev" title="Live Reload" href="live-reload.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.7" />
+  <meta name="docsearch:version" content="1.4.8" />
   </head>
   
   
@@ -784,6 +784,12 @@ example</span></a> shows the full login handler.</p>
 instead of appending, and <code class="docutils literal notranslate"><span class="pre">Session.get</span></code> always returns the latest value
 written. Older databases that lack the primary key are rebuilt in place on
 startup.</p>
+<p>Because an id is adopted only when it was issued, the first request without a
+session cookie writes one small row (<code class="docutils literal notranslate"><span class="pre">_bialet_issued</span></code>) before a session can be
+used. Anonymous pages that touch the session, including <code class="docutils literal notranslate"><span class="pre">Session.csrf</span></code> on a
+form, therefore perform one SQLite write for a cookie-less visitor; a request
+that already has its cookie does not. The sweep in <code class="docutils literal notranslate"><span class="pre">Session.sweep_</span></code> caps the
+table and expires idle ids.</p>
 <blockquote>
 <div><p>⚠️ Pitfall: <code class="docutils literal notranslate"><span class="pre">Request.post(name)</span></code> returns <code class="docutils literal notranslate"><span class="pre">null</span></code> when the key is missing.
 Calling string methods on it crashes the request. Always guard with <code class="docutils literal notranslate"><span class="pre">||</span> <span class="pre">&quot;&quot;</span></code>

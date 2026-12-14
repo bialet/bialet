@@ -1038,7 +1038,9 @@ single handler by wall clock instead: when it expires the worker is terminated
 and restarted, and only that request is lost. It is off by default because a
 long report or export can legitimately need more than a page request; set it a
 little above your slowest real handler. It times handler execution, not the
-request read or the response write.
+request read or the response write. It is POSIX only: on Windows the timer does
+not exist and there is no supervisor to restart the worker, so the flag is
+ignored and prints a warning at startup.
 
 Uploads are capped by `-u` and must also fit inside the body cap, so the
 effective per-file limit is the smaller of the two minus ~8 KB of multipart
