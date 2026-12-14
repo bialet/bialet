@@ -4477,8 +4477,35 @@ WATCH_BUILD
     done
     printf '%s' "$runs"
   }
+  # Wait until the run count stops changing for two consecutive seconds (or
+  # 12 s pass). A single save can be delivered as several events, a second or
+  # more apart, especially under Wine; comparing counts before the queue
+  # drained made the skip look ineffective on a slow or emulated runner.
+  watch_settle() {
+    local last=-1 stable=0 runs deadline=$(( $(now_ms) + 12000 ))
+    while [[ $(now_ms) -lt $deadline ]]; do
+      runs=$(watch_runs)
+      if [[ "$runs" == "$last" ]]; then
+        stable=$((stable + 1))
+        if [[ $stable -ge 2 ]]; then
+          printf '%s' "$runs"
+          return
+        fi
+      else
+        last=$runs
+        stable=0
+      fi
+      sleep 1
+    done
+    printf '%s' "$last"
+  }
+  # The command writes runs.log into the watched tree, which is exactly the
+  # loop --watch-skip exists to break. Skipping it here makes the test about
+  # the skip (and keeps it deterministic when events are delivered slowly, as
+  # under Wine, where the write used to queue another run past the debounce).
   start_test_server WATCH_PORT - --watch-run "$watch_root/build.sh" \
-    --watch-skip 'css/site.min.css' -q -h "$HOST" -l "$watch_log" "$watch_root"
+    --watch-skip 'css/site.min.css,runs.log' -q -h "$HOST" -l "$watch_log" \
+    "$watch_root"
   # The banner (and the startup run) come before dmon_init() and before the
   # HTTP child forks, so the watcher is not live yet: writing to the tree here
   # would lose the event. A request that succeeds proves both are up.
@@ -4496,13 +4523,10 @@ WATCH_BUILD
     sleep 1
   done
   watch_second=$(watch_runs)
-  # One save can reach the watcher as more than one event (macOS delivers them
-  # a second apart), so settle before comparing counts.
-  sleep 2
-  watch_settled=$(watch_runs)
+  # Let every event from the change above drain before recording the baseline.
+  watch_settled=$(watch_settle)
   printf 'body{color:green}\n' >> "$watch_root/css/site.min.css"
-  sleep 2
-  watch_after_skip=$(watch_runs)
+  watch_after_skip=$(watch_settle)
   stop_matching_servers "$TARGET_EXEC.*-l $watch_log"
   rm -rf "$watch_root"
   if [[ "$watch_first" -ge 1 && "$watch_second" -gt "$watch_first" \

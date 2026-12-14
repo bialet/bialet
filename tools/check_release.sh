@@ -147,7 +147,12 @@ if [ "$SKIP_WINDOWS" -eq 0 ]; then
     mkdir /w && cp -a /src/. /w && cd /w
     make clean && CC=x86_64-w64-mingw32-gcc make static
     mount -t binfmt_misc binfmt_misc /proc/sys/fs/binfmt_misc 2>/dev/null || true
-    echo ":WinePE:M::MZ::/usr/bin/wine64:" > /proc/sys/fs/binfmt_misc/register
+    # binfmt_misc belongs to the Docker VM, not the container: a previous run
+    # (or another tool) may have registered WinePE already, and writing the
+    # entry again fails with EEXIST. Reuse it instead of aborting.
+    if [ ! -e /proc/sys/fs/binfmt_misc/WinePE ]; then
+      echo ":WinePE:M::MZ::/usr/bin/wine64:" > /proc/sys/fs/binfmt_misc/register
+    fi
     # Create the Wine prefix up front. The first wine invocation initialises it,
     # and on this emulated runner that can take longer than the suite's startup
     # wait, which then reports "server port never came up" with no test running.
