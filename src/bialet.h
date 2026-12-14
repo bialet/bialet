@@ -126,6 +126,11 @@ struct BialetConfig {
    * limit inherited from the shell). */
   int mem_soft_limit, mem_hard_limit, cpu_soft_limit, cpu_hard_limit;
 
+  /* Wall-clock seconds one handler may run (--request-timeout). 0 means no
+   * limit. Separate from the CPU pair: that one is cumulative for the worker's
+   * whole life, so a single stuck handler could otherwise run for an hour. */
+  int request_timeout_seconds;
+
   char* db_path;
   char* ignored_files;
   int   wal_mode;

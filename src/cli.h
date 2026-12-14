@@ -93,6 +93,8 @@ void cli_print_version(void);
   "3600)\n"                                                                         \
   "  -C, --cpu-hard SEC    CPU time hard limit (seconds)          (default: "       \
   "7200)\n"                                                                         \
+  "  --request-timeout SEC Wall-clock limit for one handler        (default: "      \
+  "0 = off)\n"                                                                      \
   "  -b, --max-post KB     Max request body                       (default: "       \
   "128)\n"                                                                          \
   "  -u, --max-upload-size BYTES\n"                                                 \

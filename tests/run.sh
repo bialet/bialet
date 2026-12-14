@@ -2666,6 +2666,38 @@ else
   skip_test "Database path guards        " "requires local binary access"
 fi
 
+# A handler that never returns is killed when --request-timeout expires (the
+# worker dies and the supervisor restarts it), instead of holding the only
+# worker until the whole CPU budget is gone.
+if [[ "$TARGET_EXEC" != "-" ]] && [[ "$IS_WINE" == 0 ]]; then
+  rtimeout_line=$LINENO
+  _test_start_ms=$(now_ms)
+  rtimeout_root=$(mktemp -d)
+  rtimeout_log=$(mktemp)
+  printf 'while (true) {\n}\nreturn "done"\n' > "$rtimeout_root/spin.wren"
+  printf '<p>alive' > "$rtimeout_root/index.html"
+  start_test_server RTIMEOUT_PORT "$rtimeout_log" -h "$HOST" \
+    --request-timeout 1 "$rtimeout_root"
+  rtimeout_spun=$(curl -s -o /dev/null -w '%{http_code}' --max-time 8 \
+    "http://$HOST:$RTIMEOUT_PORT/spin" || true)
+  rtimeout_alive=""
+  for _ in $(seq 1 100); do
+    rtimeout_alive=$(curl -s --max-time 2 "http://$HOST:$RTIMEOUT_PORT/" || true)
+    [[ "$rtimeout_alive" == *alive* ]] && break
+    sleep 0.1
+  done
+  stop_matching_servers "$TARGET_EXEC.*$rtimeout_root"
+  rm -rf "$rtimeout_root" "$rtimeout_log"
+  if [[ "$rtimeout_spun" != "200" && "$rtimeout_alive" == *alive* ]]; then
+    report_result "Request timeout restarts    " "$rtimeout_line" 0
+  else
+    report_result "Request timeout restarts    " "$rtimeout_line" 1 \
+      "spin returned '$rtimeout_spun'; server after it: '${rtimeout_alive:0:60}'"
+  fi
+else
+  skip_test "Request timeout restarts    " "requires local binary access"
+fi
+
 # A numeric option with an empty or non-numeric value must be refused, not read
 # as 0. `-m "$UNSET"` used to remove the memory cap, and `-p ""` silently bound
 # an ephemeral port.

@@ -47,6 +47,7 @@ typedef enum {
   CLI_OPT_MEM_HARD,
   CLI_OPT_CPU_SOFT,
   CLI_OPT_CPU_HARD,
+  CLI_OPT_REQUEST_TIMEOUT,
   CLI_OPT_MAX_POST,
   CLI_OPT_MAX_UPLOAD,
   CLI_OPT_FOREIGN_KEYS,
@@ -68,32 +69,15 @@ typedef struct {
 } CliOptSpec;
 
 static const CliOptSpec cli_opts[] = {
-    {"port", 'p', 1},
-    {"host", 'h', 1},
-    {"help", 'H', 0},
-    {"run", 'r', 1},
-    {"validate", 't', 1},
-    {"tests", 'T', 2},
-    {"version", 'v', 0},
-    {"log", 'l', 1},
-    {"db", 'd', 1},
-    {"wal", 'w', 0},
-    {"ignore", 'i', 1},
-    {"mem-soft", 'm', 1},
-    {"mem-hard", 'M', 1},
-    {"cpu-soft", 'c', 1},
-    {"cpu-hard", 'C', 1},
-    {"max-post", 'b', 1},
-    {"max-upload-size", 'u', 1},
-    {"foreign-keys", 'f', 1},
-    {"synchronous", 's', 1},
-    {"secret-key-file", 'k', 1},
-    {"quiet", 'q', 0},
-    {"cache", 'x', 0},
-    {"no-watch", 'W', 0},
-    {"watch-run", 'R', 1},
-    {"watch-skip", 'S', 1},
-    {"no-db", 'n', 0},
+    {"port", 'p', 1},          {"host", 'h', 1},        {"help", 'H', 0},
+    {"run", 'r', 1},           {"validate", 't', 1},    {"tests", 'T', 2},
+    {"version", 'v', 0},       {"log", 'l', 1},         {"db", 'd', 1},
+    {"wal", 'w', 0},           {"ignore", 'i', 1},      {"mem-soft", 'm', 1},
+    {"mem-hard", 'M', 1},      {"cpu-soft", 'c', 1},    {"cpu-hard", 'C', 1},
+    {"request-timeout", 0, 1}, {"max-post", 'b', 1},    {"max-upload-size", 'u', 1},
+    {"foreign-keys", 'f', 1},  {"synchronous", 's', 1}, {"secret-key-file", 'k', 1},
+    {"quiet", 'q', 0},         {"cache", 'x', 0},       {"no-watch", 'W', 0},
+    {"watch-run", 'R', 1},     {"watch-skip", 'S', 1},  {"no-db", 'n', 0},
 };
 
 /* cli_opts[] is indexed by CliOptId, so the two must stay the same length and
@@ -277,6 +261,17 @@ static void set_option(CliOptId id, const char* value, struct BialetConfig* conf
         config->cpu_soft_limit = (int)num;
       else
         config->cpu_hard_limit = (int)num;
+      break;
+    case CLI_OPT_REQUEST_TIMEOUT:
+      errno = 0;
+      num = strtol(value, &endptr, 10);
+      if(errno == ERANGE || endptr == value || *endptr != '\0' || num < 0 ||
+         num > 86400) {
+        cli_error(opts, "Invalid request timeout: %s (seconds, 0 to disable)",
+                  value);
+        return;
+      }
+      config->request_timeout_seconds = (int)num;
       break;
     case CLI_OPT_MAX_POST:
       errno = 0;

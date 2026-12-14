@@ -21,6 +21,10 @@ Releases 1.2.6–1.2.13 were tagged and published on the
   `--no-watch` reduces `--watch-run` to its startup run. A command that fails is
   reported (`Watch command failed ...`) and the server keeps serving the
   previous files, the way a failed startup migration does not stop it.
+- `--request-timeout SECONDS` bounds one handler by wall clock. When it
+  expires the worker is killed and restarted (only that request is lost), which
+  is a bound `-c`/`-C` cannot give: those count CPU time for the worker's whole
+  life. Off by default.
 
 ### Changed
 

@@ -1032,6 +1032,14 @@ the HTTP child either way, which drops the bytecode cache and every open
 connection. Keep them well above a normal workload's total CPU use; use `0` for
 no limit (the shell's `ulimit -t` still applies).
 
+`-c`/`-C` count CPU time for the worker's whole life, so one stuck handler can
+run until the worker's budget is gone. `--request-timeout SECONDS` bounds a
+single handler by wall clock instead: when it expires the worker is terminated
+and restarted, and only that request is lost. It is off by default because a
+long report or export can legitimately need more than a page request; set it a
+little above your slowest real handler. It times handler execution, not the
+request read or the response write.
+
 Uploads are capped by `-u` and must also fit inside the body cap, so the
 effective per-file limit is the smaller of the two minus ~8 KB of multipart
 framing, about 120 KB at the defaults. Raise `-b` (and `-m` when the ceiling

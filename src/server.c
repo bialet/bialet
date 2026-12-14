@@ -31,6 +31,7 @@
 #include <netdb.h>
 #include <poll.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <sys/uio.h>
 #include <time.h>
 #include <unistd.h>
@@ -809,6 +810,33 @@ static void drain_client_input(bialet_socket_t fd, long long max_ms,
 
 void        write_response(int client_socket, struct BialetResponse* response);
 static void free_response_owned(struct BialetResponse* response);
+
+// Wall-clock budget for one handler (--request-timeout). ITIMER_REAL's default
+// action is to terminate the process, which is what bounds a runaway handler;
+// the supervisor then starts a fresh worker. No timer is armed when the option
+// is 0 (the default). Only the dynamic call is timed, not the request read or
+// the response write.
+#ifndef _WIN32
+static void request_timer_start(void) {
+  if(bialet_config.request_timeout_seconds <= 0)
+    return;
+  struct itimerval timer;
+  memset(&timer, 0, sizeof(timer));
+  timer.it_value.tv_sec = bialet_config.request_timeout_seconds;
+  (void)setitimer(ITIMER_REAL, &timer, NULL);
+}
+
+static void request_timer_stop(void) {
+  if(bialet_config.request_timeout_seconds <= 0)
+    return;
+  struct itimerval timer;
+  memset(&timer, 0, sizeof(timer));
+  (void)setitimer(ITIMER_REAL, &timer, NULL);
+}
+#else
+static void request_timer_start(void) {}
+static void request_timer_stop(void) {}
+#endif
 
 // Answers [status] for a request refused before its handler ran, after draining
 // the input so the response is not replaced by a reset.
@@ -2501,7 +2529,9 @@ void handle_client(bialet_socket_t client_socket) {
     // either reuses the blob (same digest) or recompiles.
     struct BialetFileStat stamp;
     bool have_stamp = bytecode_cache_stat_from_native(&file_stat, &stamp);
+    request_timer_start();
     response = bialet_run_file(path, NULL, have_stamp ? &stamp : NULL, hm);
+    request_timer_stop();
     if(response.status == 0 && response.body == NULL) {
       // The router lstat'ed it, but it was gone by the time it was read.
       custom_error(404, &response);
@@ -2530,7 +2560,9 @@ void handle_client(bialet_socket_t client_socket) {
     if(is_wren_file) {
       struct BialetFileStat stamp;
       bool have_stamp = bytecode_cache_stat_from_native(&file_stat, &stamp);
+      request_timer_start();
       response = bialet_run_file(path, file_content, have_stamp ? &stamp : NULL, hm);
+      request_timer_stop();
       if(response.length == 0 && response.body) {
         response.length = strlen(response.body);
       }

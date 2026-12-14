@@ -858,6 +858,7 @@ int main(int argc, char* argv[]) {
   bialet_config.host = BIALET_DEFAULT_HOST;
   bialet_config.port = -1;
   bialet_config.log_file = stdout;
+  bialet_config.request_timeout_seconds = 0;
   bialet_config.mem_soft_limit = 128;
   bialet_config.mem_hard_limit = 256;
   // Seconds of CPU time, not a percentage: these feed RLIMIT_CPU directly.
