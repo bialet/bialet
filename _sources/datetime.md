@@ -50,8 +50,8 @@ This lets you control the UTC offset at the instance level without affecting
 other `Date` objects.
 
 A zone is either a number (hours from UTC, `-3` is UTC-3) or a zone name such
-as `"America/Bogota"` or `"Etc/GMT+3"`. Anything else — a path, a string with
-`:` or `.` — raises an error, so a zone taken from a form field cannot make the
+as `"America/Bogota"` or `"Etc/GMT+3"`. Anything else (a path, a string with
+`:` or `.`) raises an error, so a zone taken from a form field cannot make the
 server read a file. Prefer an allow-list of zones your app offers anyway.
 
 > ⚠️ Pitfall: string zones keep POSIX signs, which count hours **west** of UTC:
@@ -94,9 +94,9 @@ that started the server (UTC on most servers).
 
 ### Stored Timestamps
 
-Keep storing UTC. Bialet does not change the timestamps SQLite writes —
-`CURRENT_TIMESTAMP`, `date('now')` and a `DEFAULT CURRENT_TIMESTAMP` column are
-UTC — and that is what you want: a local timestamp is ambiguous for the hour a
+Keep storing UTC. Bialet does not change the timestamps SQLite writes
+(`CURRENT_TIMESTAMP`, `date('now')` and a `DEFAULT CURRENT_TIMESTAMP` column are
+UTC), and that is what you want: a local timestamp is ambiguous for the hour a
 DST change repeats, it stops ordering correctly, and it is wrong the day the app
 moves to another zone. Retention (`Db.clean`, the session sweep, the temporary
 upload purge) compares against UTC too.

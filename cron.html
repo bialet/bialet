@@ -58,7 +58,7 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'cron';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=818dd914"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=49067433"></script>
     <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
@@ -67,7 +67,7 @@
     <link rel="prev" title="Security" href="security.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.4" />
+  <meta name="docsearch:version" content="1.4.6" />
   </head>
   
   
@@ -494,9 +494,9 @@ evaluation. You can ignore it if not needed.</p>
 <blockquote>
 <div><p><strong>Important:</strong> <code class="docutils literal notranslate"><span class="pre">Cron.every(n)</span></code> uses divisibility, not elapsed time.
 <code class="docutils literal notranslate"><span class="pre">Cron.every(7)</span></code> fires at minutes 0, 7, 14, 21, 28, 35, 42, 49, 56,
-then skips 4 minutes to 0 again. <code class="docutils literal notranslate"><span class="pre">Cron.every(90)</span></code> <strong>never</strong> fires because
-90 does not divide 60. Use these safe values: 1, 2, 3, 4, 5, 6, 10, 12,
-15, 20, 30.</p>
+then skips 4 minutes to 0 again. A value above 59 cannot divide the minute,
+so <code class="docutils literal notranslate"><span class="pre">Cron.every(90)</span></code> fires only at minute 0, once an hour, rather than every
+90 minutes. Use these safe values: 1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30.</p>
 </div></blockquote>
 </section>
 <section id="cron-at-hour-minute-dayofweek">

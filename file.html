@@ -58,7 +58,7 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'file';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=818dd914"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=49067433"></script>
     <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
@@ -67,7 +67,7 @@
     <link rel="prev" title="Database" href="database.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.4" />
+  <meta name="docsearch:version" content="1.4.6" />
   </head>
   
   
@@ -510,7 +510,7 @@ bialet<span class="w"> </span>-m<span class="w"> </span><span class="m">1024</sp
 bialet<span class="w"> </span>-m<span class="w"> </span><span class="m">2100</span><span class="w"> </span>-M<span class="w"> </span><span class="m">4200</span><span class="w"> </span>-b<span class="w"> </span><span class="m">4200</span><span class="w"> </span>-u<span class="w"> </span>4MB<span class="w"> </span>/path/to/app
 </pre></div>
 </div>
-<p>A file larger than the body cap never reaches your code — the request is
+<p>A file larger than the body cap never reaches your code: the request is
 answered with <code class="docutils literal notranslate"><span class="pre">413</span></code> before parsing and the server logs both sizes. A file over
 the effective per-file limit is skipped and logged with the maximum it will
 accept. Every accepted upload is stored in SQLite, so raising the limit also
@@ -556,8 +556,8 @@ destroying them.</p>
 </section>
 <section id="example-2-temporary-file-upload">
 <h3>Example 2: Temporary File Upload<a class="headerlink" href="#example-2-temporary-file-upload" title="Link to this heading">#</a></h3>
-<p>There are times that the file is used just to process it. An upload is already
-temporary, so simply not calling <code class="docutils literal notranslate"><span class="pre">.save</span></code> is enough; it will be deleted after a
+<p>There are times that the file is used to process it. An upload is already
+temporary, so not calling <code class="docutils literal notranslate"><span class="pre">.save</span></code> is enough; it will be deleted after a
 short period of time.</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Get the uploaded file and process it without keeping it</span>
 <span class="k">var</span><span class="w"> </span><span class="n">file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Request</span><span class="o">.</span><span class="n">file</span><span class="p">(</span><span class="s2">"upload_file"</span><span class="p">)</span>
@@ -619,8 +619,8 @@ the browser.</p>
 <p>The stored <code class="docutils literal notranslate"><span class="pre">Content-Type</span></code> comes from whoever uploaded the file, so it is not
 trusted. Only media types that cannot execute script in your origin are served
 inline: <code class="docutils literal notranslate"><span class="pre">image/png</span></code>, <code class="docutils literal notranslate"><span class="pre">image/jpeg</span></code>, <code class="docutils literal notranslate"><span class="pre">image/gif</span></code>, <code class="docutils literal notranslate"><span class="pre">image/webp</span></code>, <code class="docutils literal notranslate"><span class="pre">image/avif</span></code>,
-<code class="docutils literal notranslate"><span class="pre">application/pdf</span></code> and <code class="docutils literal notranslate"><span class="pre">text/plain</span></code>. Everything else — <code class="docutils literal notranslate"><span class="pre">text/html</span></code>,
-<code class="docutils literal notranslate"><span class="pre">image/svg+xml</span></code>, an unknown type — is sent as <code class="docutils literal notranslate"><span class="pre">application/octet-stream</span></code> with
+<code class="docutils literal notranslate"><span class="pre">application/pdf</span></code> and <code class="docutils literal notranslate"><span class="pre">text/plain</span></code>. Everything else (<code class="docutils literal notranslate"><span class="pre">text/html</span></code>,
+<code class="docutils literal notranslate"><span class="pre">image/svg+xml</span></code>, an unknown type) is sent as <code class="docutils literal notranslate"><span class="pre">application/octet-stream</span></code> with
 <code class="docutils literal notranslate"><span class="pre">Content-Disposition:</span> <span class="pre">attachment</span></code>, and responses carry
 <code class="docutils literal notranslate"><span class="pre">X-Content-Type-Options:</span> <span class="pre">nosniff</span></code>. This prevents a file uploaded as
 <code class="docutils literal notranslate"><span class="pre">payload.html</span></code> from running as a page on your site.</p>

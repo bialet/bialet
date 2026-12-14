@@ -58,7 +58,7 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'rest-api';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=818dd914"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=49067433"></script>
     <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
@@ -67,7 +67,7 @@
     <link rel="prev" title="External Modules" href="external-modules.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.4" />
+  <meta name="docsearch:version" content="1.4.6" />
   </head>
   
   
@@ -608,7 +608,7 @@
 <span class="nc">Response</span><span class="o">.</span><span class="n">json</span><span class="p">({</span><span class="s2">"error"</span><span class="o">:</span><span class="w"> </span><span class="s2">"Invalid request"</span><span class="p">})</span>
 </pre></div>
 </div>
-<p>This single-file pattern — one <code class="docutils literal notranslate"><span class="pre">.wren</span></code> file handling GET, POST, PUT, and DELETE — is the idiomatic Bialet approach for API endpoints. No route file needed: the query string carries the dynamic data while the HTTP method determines the action. For complete REST APIs that need pagination and sorting, combine this pattern with the techniques from the <a class="reference internal" href="database.html"><span class="std std-doc">Database</span></a> guide.</p>
+<p>This single-file pattern (one <code class="docutils literal notranslate"><span class="pre">.wren</span></code> file handling GET, POST, PUT, and DELETE) is the idiomatic Bialet approach for API endpoints. No route file needed: the query string carries the dynamic data while the HTTP method determines the action. For complete REST APIs that need pagination and sorting, combine this pattern with the techniques from the <a class="reference internal" href="database.html"><span class="std std-doc">Database</span></a> guide.</p>
 </section>
 <section id="cors-configuration">
 <h2>CORS Configuration<a class="headerlink" href="#cors-configuration" title="Link to this heading">#</a></h2>
@@ -652,7 +652,7 @@
 <h3>Form Data<a class="headerlink" href="#form-data" title="Link to this heading">#</a></h3>
 <blockquote>
 <div><p>⚠️ <strong>CRITICAL: <code class="docutils literal notranslate"><span class="pre">Request.post()</span></code> returns <code class="docutils literal notranslate"><span class="pre">null</span></code> when the key is missing.</strong>
-ALWAYS provide a fallback or null check — never call string methods on the raw result.</p>
+ALWAYS provide a fallback or null check: never call string methods on the raw result.</p>
 </div></blockquote>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// `||` works because `null` is falsey in Wren;</span>
 <span class="c1">// if an empty string ("") is valid input, use a separate `if` check instead.</span>
@@ -771,7 +771,9 @@ ALWAYS provide a fallback or null check — never call string methods on the raw
 </section>
 <section id="complete-example-products-api">
 <h2>Complete Example: Products API<a class="headerlink" href="#complete-example-products-api" title="Link to this heading">#</a></h2>
-<p>Here’s a complete REST API for managing products. This example brings together CORS, authentication, request parsing, and CRUD operations covered in the sections above. The pagination logic uses the <code class="docutils literal notranslate"><span class="pre">LIMIT</span></code>/<code class="docutils literal notranslate"><span class="pre">OFFSET</span></code> pattern described in the <a class="reference internal" href="database.html"><span class="std std-doc">Database</span></a> guide — combine it with the safe sorting techniques there for sortable, paginated lists.</p>
+<p>Here’s a complete REST API for managing products. This example brings together CORS, authentication, request parsing, and CRUD operations covered in the sections above. The pagination logic uses the <code class="docutils literal notranslate"><span class="pre">LIMIT</span></code>/<code class="docutils literal notranslate"><span class="pre">OFFSET</span></code> pattern from the
+<a class="reference internal" href="database.html"><span class="std std-doc">Database</span></a> guide. Combine it with the safe sorting techniques there
+to get sortable, paginated lists.</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// api/products.wren</span>
 
 <span class="c1">// Enable CORS</span>
@@ -981,11 +983,11 @@ curl<span class="w"> </span><span class="s2">"http://localhost:7001/api/products
 <section id="next-steps">
 <h2>Next Steps<a class="headerlink" href="#next-steps" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p>Learn about <a class="reference internal" href="database.html"><span class="std std-doc">Database operations</span></a> — the Query object, pagination, sorting, inserts, updates, and migrations</p></li>
+<li><p>Learn about <a class="reference internal" href="database.html"><span class="std std-doc">Database operations</span></a>: the Query object, pagination, sorting, inserts, updates, and migrations</p></li>
 <li><p>Set up database <a class="reference internal" href="database.html"><span class="std std-doc">migrations</span></a> to define your API’s schema</p></li>
 <li><p>Explore <a class="reference internal" href="reference.html"><span class="std std-doc">Session management</span></a></p></li>
 <li><p>Read about <a class="reference internal" href="file.html"><span class="std std-doc">File uploads</span></a></p></li>
-<li><p>Understand <a class="reference internal" href="advanced-routing.html"><span class="std std-doc">Advanced Routing</span></a> — when to use query parameters vs path-based routes (<code class="docutils literal notranslate"><span class="pre">&lt;folder&gt;.wren</span></code>)</p></li>
+<li><p>Understand <a class="reference internal" href="advanced-routing.html"><span class="std std-doc">Advanced Routing</span></a>: when to use query parameters vs path-based routes (<code class="docutils literal notranslate"><span class="pre">&lt;folder&gt;.wren</span></code>)</p></li>
 </ul>
 </section>
 </section>

@@ -39,8 +39,8 @@ return <html>
 </html>
 ```
 
-The backtick string `` `SELECT * FROM simple_poll` `` is a **Query object**
-— a prepared statement. `.fetch()` executes it and returns all rows as a
+The backtick string `` `SELECT * FROM simple_poll` `` is a **Query object**:
+a prepared statement. `.fetch()` executes it and returns all rows as a
 list of maps.
 
 ## Handle POST
@@ -58,12 +58,12 @@ var options = `SELECT * FROM simple_poll`.fetch()
 ```
 
 - `Request.isPost` checks if the form was submitted
-- `Request.post("vote")` reads the form field — it returns `null` when missing, so we use `|| ""` as a fallback
+- `Request.post("vote")` reads the form field: it returns `null` when missing, so we use `|| ""` as a fallback
 - **ALWAYS handle the null case:** `null` is falsey in Wren, so `|| ""` is a safe default
 - `.query(vote)` executes a parameterized UPDATE
-- `?` placeholders prevent SQL injection — never concatenate user input
+- `?` placeholders prevent SQL injection: never concatenate user input
 
-`System.log()` prints to the server terminal — useful for debugging.
+`System.log()` prints to the server terminal: useful for debugging.
 
 ## Show results after voting
 
@@ -106,7 +106,7 @@ return <html>
 </html>
 ```
 
-The pattern `{{ condition ? <true-branch> : <false-branch> }}` is a ternary
-— the Wren equivalent of if/else inline.
+The pattern `{{ condition ? <true-branch> : <false-branch> }}` is a ternary:
+the Wren equivalent of if/else inline.
 
 For a deeper dive into queries, see [Database](../database.md).

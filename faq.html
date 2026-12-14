@@ -58,7 +58,7 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'faq';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=818dd914"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=49067433"></script>
     <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
@@ -67,7 +67,7 @@
     <link rel="prev" title="Examples" href="examples.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.4" />
+  <meta name="docsearch:version" content="1.4.6" />
   </head>
   
   
@@ -496,14 +496,14 @@
 <p>Bialet is a full-stack web framework that integrates the
 <a class="reference internal" href="wren.html"><span class="std std-doc">Wren language</span></a> (based on <a class="reference external" href="https://wren.io">wren.io</a>) with an HTTP server and a built-in SQLite
 database in a single binary. You write HTML with embedded queries and logic
-in <code class="docutils literal notranslate"><span class="pre">.wren</span></code> files — no build steps, no configuration files, no separate
+in <code class="docutils literal notranslate"><span class="pre">.wren</span></code> files: no build steps, no configuration files, no separate
 database server.</p>
 </section>
 <section id="why-does-bialet-use-wren-instead-of-javascript-or-python">
 <h3>Why does Bialet use Wren instead of JavaScript or Python?<a class="headerlink" href="#why-does-bialet-use-wren-instead-of-javascript-or-python" title="Link to this heading">#</a></h3>
 <p>Because the language has to live inside a 3.7 MB binary. Wren is a small
 class-based, object-oriented language with a dependency-free C VM, so it links
-into the executable alongside the HTTP server and SQLite — there is no runtime
+into the executable alongside the HTTP server and SQLite: there is no runtime
 to install and no second process to supervise. Bialet extends the syntax with
 backtick SQL and <code class="docutils literal notranslate"><span class="pre">&lt;...&gt;</span></code> HTML blocks.</p>
 <p>The trade-off is real: no package registry, no LSP yet, and a small talent
@@ -531,7 +531,7 @@ shared database across machines is not.</p>
 <p>Bialet is closer to PHP in philosophy: files map to URLs, no build step, and
 you write server-rendered HTML. Unlike PHP, Bialet bundles SQLite and the
 entire runtime in a single binary. Compared to Flask or Rails, Bialet is
-simpler and more opinionated — there’s no ORM, no middleware stack, and no
+simpler and more opinionated: there’s no ORM, no middleware stack, and no
 routing DSL. The trade-off is less flexibility for less complexity.</p>
 </section>
 <section id="when-should-i-use-bialet">
@@ -548,7 +548,7 @@ routing DSL. The trade-off is less flexibility for less complexity.</p>
 <ul class="simple">
 <li><p>Applications requiring multi-server horizontal scaling or load balancing
 across machines</p></li>
-<li><p>Real-time features (WebSockets, SSE) — not currently supported</p></li>
+<li><p>Real-time features (WebSockets, SSE): not currently supported</p></li>
 <li><p>Teams that need a mature ecosystem of plugins and libraries</p></li>
 <li><p>Projects where you must use PostgreSQL, MySQL, or other databases</p></li>
 </ul>
@@ -565,7 +565,7 @@ across machines</p></li>
 <p>Yes. JavaScript is welcome but never required. Include <code class="docutils literal notranslate"><span class="pre">&lt;script&gt;</span></code> tags in
 your HTML, link to external JS files, or use libraries like
 <a class="reference external" href="https://alpinejs.dev">Alpine.js</a> for interactivity. Bialet apps are
-classic multi-page applications — use forms and links for navigation, and
+classic multi-page applications: use forms and links for navigation, and
 sprinkle JS where you need client-side behavior.</p>
 </section>
 <section id="can-i-use-other-databases-besides-sqlite">
@@ -601,13 +601,13 @@ plain CSS work fine. Bialet itself ships no stylesheet.</p>
 <code class="docutils literal notranslate"><span class="pre">about.wren</span></code> (or <code class="docutils literal notranslate"><span class="pre">about.html</span></code>). For dynamic data, read the query string
 with <code class="docutils literal notranslate"><span class="pre">Request.get(&quot;id&quot;)</span></code> (<code class="docutils literal notranslate"><span class="pre">/users?id=42</span></code>) or use a <code class="docutils literal notranslate"><span class="pre">users.wren</span></code> file named
 after the folder and read path segments with <code class="docutils literal notranslate"><span class="pre">Request.route(pos)</span></code>
-(<code class="docutils literal notranslate"><span class="pre">/users/42</span></code>) — both are equally valid. Keep routes shallow; Bialet
+(<code class="docutils literal notranslate"><span class="pre">/users/42</span></code>), both are equally valid. Keep routes shallow; Bialet
 discourages complex routing. See <a class="reference internal" href="advanced-routing.html"><span class="std std-doc">Advanced Routing</span></a>.</p>
 </section>
 <section id="how-do-i-handle-forms">
 <h3>How do I handle forms?<a class="headerlink" href="#how-do-i-handle-forms" title="Link to this heading">#</a></h3>
 <p>Use <code class="docutils literal notranslate"><span class="pre">Request.isPost</span></code> to check the method and <code class="docutils literal notranslate"><span class="pre">Request.post(&quot;field&quot;)</span></code> to read
-submitted values (returns <code class="docutils literal notranslate"><span class="pre">null</span></code> when missing — always provide a fallback with <code class="docutils literal notranslate"><span class="pre">||</span> <span class="pre">&quot;&quot;</span></code>).
+submitted values (returns <code class="docutils literal notranslate"><span class="pre">null</span></code> when missing: always provide a fallback with <code class="docutils literal notranslate"><span class="pre">||</span> <span class="pre">&quot;&quot;</span></code>).
 Redirect after processing with
 <code class="docutils literal notranslate"><span class="pre">Response.redirect(&quot;/path&quot;)</span></code>. See the <a class="reference internal" href="getting-started/index.html"><span class="doc std std-doc">Getting Started</span></a> tutorial for a complete example.</p>
 </section>
@@ -713,9 +713,9 @@ planned features and improvements.</p>
 <section id="where-can-i-ask-questions">
 <h3>Where can I ask questions?<a class="headerlink" href="#where-can-i-ask-questions" title="Link to this heading">#</a></h3>
 <ul class="simple">
-<li><p><a class="reference external" href="https://github.com/bialet/bialet/issues">GitHub Issues</a> — for bugs and
+<li><p><a class="reference external" href="https://github.com/bialet/bialet/issues">GitHub Issues</a>: for bugs and
 feature requests</p></li>
-<li><p><a class="reference external" href="https://github.com/bialet/bialet/discussions">GitHub Discussions</a> —
+<li><p><a class="reference external" href="https://github.com/bialet/bialet/discussions">GitHub Discussions</a>:
 for questions and community chat (check if enabled)</p></li>
 </ul>
 </section>

@@ -48,4 +48,6 @@
 - [Examples](/_sources/examples.rst)
 - [FAQ](/_sources/faq.md)
 - [AI Coding Prompt](/_sources/ai-prompt.md)
+- [Documentation style](/_sources/STYLE.md)
 - [About Bialet](/_sources/blog/about-bialet.md)
+- [Internals](/_sources/internals.md)

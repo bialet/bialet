@@ -11,10 +11,10 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://bialet.dev/getting-started/4-templates.html" />
 <meta property="og:site_name" content="Bialet" />
-<meta property="og:description" content="To avoid repeating HTML across pages, we’ll create a shared layout. Create_app.wren — a special file that Bialet loads automatically: Files starting with_ are private(not served directly) but can b..." />
+<meta property="og:description" content="To avoid repeating HTML across pages, we’ll create a shared layout. Create_app.wren, a special file that Bialet loads automatically: Files starting with_ are private(not served directly) but can be..." />
 <meta property="og:image" content="https://bialet.dev/_static/og-image.png" />
 <meta property="og:image:alt" content="Bialet" />
-<meta name="description" content="To avoid repeating HTML across pages, we’ll create a shared layout. Create_app.wren — a special file that Bialet loads automatically: Files starting with_ are private(not served directly) but can b..." />
+<meta name="description" content="To avoid repeating HTML across pages, we’ll create a shared layout. Create_app.wren, a special file that Bialet loads automatically: Files starting with_ are private(not served directly) but can be..." />
 
     <title>4. Templates &#8212; Bialet</title>
   
@@ -58,7 +58,7 @@
     <script src="../_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="../_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'getting-started/4-templates';</script>
-    <script defer="defer" src="../_static/ai-prompt.js?v=818dd914"></script>
+    <script defer="defer" src="../_static/ai-prompt.js?v=49067433"></script>
     <script defer="defer" src="../_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="../_static/favicon.ico"/>
     <link rel="index" title="Index" href="../genindex.html" />
@@ -67,7 +67,7 @@
     <link rel="prev" title="3. Your First Page" href="3-first-page.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.4" />
+  <meta name="docsearch:version" content="1.4.6" />
   </head>
   
   
@@ -455,7 +455,7 @@
   <section id="templates">
 <h1>4. Templates<a class="headerlink" href="#templates" title="Link to this heading">#</a></h1>
 <p>To avoid repeating HTML across pages, we’ll create a shared layout.</p>
-<p>Create <code class="docutils literal notranslate"><span class="pre">_app.wren</span></code> — a special file that Bialet loads automatically:</p>
+<p>Create <code class="docutils literal notranslate"><span class="pre">_app.wren</span></code>, a special file that Bialet loads automatically:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">Template</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">layout</span><span class="p">(</span><span class="n">content</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="x">&lt;html&gt;</span>
@@ -506,7 +506,7 @@ simplify:</p>
 </pre></div>
 </div>
 <p>A Wren block with a single expression implicitly returns that expression’s
-value — no <code class="docutils literal notranslate"><span class="pre">return</span></code> keyword needed.</p>
+value: no <code class="docutils literal notranslate"><span class="pre">return</span></code> keyword needed.</p>
 </section>
 <section id="copy-the-vote-page">
 <h2>Copy the vote page<a class="headerlink" href="#copy-the-vote-page" title="Link to this heading">#</a></h2>

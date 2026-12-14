@@ -58,7 +58,7 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'hosted-deployment';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=818dd914"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=49067433"></script>
     <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
@@ -67,7 +67,7 @@
     <link rel="prev" title="Deployment" href="deployment.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.4" />
+  <meta name="docsearch:version" content="1.4.6" />
   </head>
   
   
@@ -521,9 +521,10 @@ sudo<span class="w"> </span>install<span class="w"> </span>-d<span class="w"> </
 sudo<span class="w"> </span>-u<span class="w"> </span>app<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s1">'umask 0077; openssl rand -hex 32 &gt; /srv/app/shared/secret.key'</span>
 </pre></div>
 </div>
-<p>The key file holds 64 hex characters (the AES-256 key) or a passphrase, must
-resolve outside the app root, and is refused at startup if it is empty, over
-4 KB, or inside the tree (<a class="reference internal" href="security.html#encrypted-values-at-rest"><span class="std std-ref">Encrypted Values at Rest</span></a>).</p>
+<p>The key file holds 64 hex characters (the AES-256 key) or a passphrase of at
+least 16 bytes, must resolve outside the app root, and is refused at startup if
+it is empty, shorter than 16 bytes, over 4 KB, or inside the tree
+(<a class="reference internal" href="security.html#encrypted-values-at-rest"><span class="std std-ref">Encrypted Values at Rest</span></a>).</p>
 <p>Bialet creates a new database and a new <code class="docutils literal notranslate"><span class="pre">-l</span></code> log with mode <code class="docutils literal notranslate"><span class="pre">0600</span></code> itself, and
 SQLite gives <code class="docutils literal notranslate"><span class="pre">-wal</span></code>/<code class="docutils literal notranslate"><span class="pre">-shm</span></code> the database’s mode, so those do not depend on the
 umask; an existing database keeps its mode. The umask covers everything else:
@@ -711,8 +712,8 @@ never compresses a body: both are the proxy’s job, which is why the block abov
 sets <code class="docutils literal notranslate"><span class="pre">gzip</span></code>. Do not compress a page that renders a secret next to reflected
 input (see the compression pitfall in
 <a class="reference internal" href="deployment.html#static-files"><span class="std std-ref">Static Files</span></a>). To cache too, either serve a public
-asset directory from nginx — releases are immutable, so hashed asset filenames
-can take a long <code class="docutils literal notranslate"><span class="pre">max-age</span></code> — or enable <code class="docutils literal notranslate"><span class="pre">proxy_cache</span></code>;
+asset directory from nginx (releases are immutable, so hashed asset filenames
+can take a long <code class="docutils literal notranslate"><span class="pre">max-age</span></code>) or enable <code class="docutils literal notranslate"><span class="pre">proxy_cache</span></code>;
 <a class="reference internal" href="deployment.html#static-files"><span class="std std-ref">Static Files</span></a> has the two shapes and the
 configuration that is wrong. Do not add
 <code class="docutils literal notranslate"><span class="pre">proxy_ignore_headers</span> <span class="pre">Cache-Control</span></code>: Bialet marks every Wren response
@@ -815,7 +816,7 @@ spans releases.</p>
 <h2>Pitfalls<a class="headerlink" href="#pitfalls" title="Link to this heading">#</a></h2>
 <blockquote>
 <div><p>⚠️ Pitfall: a database or log inside the app root is public unless its name
-starts with <code class="docutils literal notranslate"><span class="pre">_</span></code> or <code class="docutils literal notranslate"><span class="pre">.</span></code> — Bialet exits with status 11 otherwise, and
+starts with <code class="docutils literal notranslate"><span class="pre">_</span></code> or <code class="docutils literal notranslate"><span class="pre">.</span></code>: Bialet exits with status 11 otherwise, and
 <code class="docutils literal notranslate"><span class="pre">.well-known</span></code> counts as public. That is why <code class="docutils literal notranslate"><span class="pre">-d</span></code>, <code class="docutils literal notranslate"><span class="pre">-l</span></code>, and <code class="docutils literal notranslate"><span class="pre">-k</span></code> are absolute
 paths into <code class="docutils literal notranslate"><span class="pre">shared/</span></code>; do not make them relative.</p>
 </div></blockquote>

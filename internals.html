@@ -1,0 +1,805 @@
+
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="./" data-theme="auto">
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta property="og:title" content="Internals" />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://bialet.dev/internals.html" />
+<meta property="og:site_name" content="Bialet" />
+<meta property="og:description" content="This page describes how Bialet works inside. It is written for whoever maintains the framework next, not for someone writing an app. If you are here to build a site, start with Quick start. Every c..." />
+<meta property="og:image" content="https://bialet.dev/_static/og-image.png" />
+<meta property="og:image:alt" content="Bialet" />
+<meta name="description" content="This page describes how Bialet works inside. It is written for whoever maintains the framework next, not for someone writing an app. If you are here to build a site, start with Quick start. Every c..." />
+
+    <title>Internals &#8212; Bialet</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "auto";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "auto";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="_static/styles/theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+<link href="_static/styles/pydata-sphinx-theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/sphinx-book-theme.css?v=384b581d" />
+    <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="_static/design-style.1e8bd061cd6da7fc9cf755528e8ffc24.min.css?v=0a3b3ea7" />
+    <link rel="stylesheet" type="text/css" href="_static/custom.css?v=ab80229a" />
+  
+  <!-- So that users can add custom icons -->
+  <script src="_static/scripts/fontawesome.js?digest=8878045cc6db502f8baf"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf" />
+<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf" />
+
+    <script src="_static/documentation_options.js?v=9eb32ce0"></script>
+    <script src="_static/doctools.js?v=888ff710"></script>
+    <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="_static/copybutton.js?v=f281be69"></script>
+    <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
+    <script src="_static/design-tabs.js?v=36754332"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'internals';</script>
+    <script defer="defer" src="_static/ai-prompt.js?v=49067433"></script>
+    <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
+    <link rel="icon" href="_static/favicon.ico"/>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="1.4.6" />
+  </head>
+  
+  
+  <body data-bs-spy="scroll" data-bs-target=".bd-toc-nav" data-offset="180" data-bs-root-margin="0px 0px -60%" data-default-mode="auto">
+
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+  
+    
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search..."
+         aria-label="Search..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+        
+      
+      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+    
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="index.html">
+  
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <img src="_static/logo.png" class="logo__image only-light" alt=""/>
+    <img src="_static/logo.png" class="logo__image only-dark pst-js-only" alt=""/>
+  
+  
+    <p class="title logo__title">Bialet Documentation</p>
+  
+</a></div>
+        <div class="sidebar-primary-item">
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button></div>
+        <div class="sidebar-primary-item"><nav class="bd-links bd-docs-nav" aria-label="Main">
+    <div class="bd-toc-item navbar-nav active">
+        <p aria-level="2" class="caption" role="heading"><span class="caption-text">Before You Start</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="index.html">Small on purpose.</a></li>
+<li class="toctree-l1"><a class="reference internal" href="why-bialet.html">Why Bialet?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="html-first.html">HTML-First</a></li>
+<li class="toctree-l1"><a class="reference internal" href="installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="editor-support.html">Editor Support</a></li>
+<li class="toctree-l1"><a class="reference internal" href="wren.html">Wren Language Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="showcase.html">Built with Bialet</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">First Steps</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quick start: a guestbook</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="getting-started/index.html">Getting Started</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="getting-started/1-introduction.html">1. Introduction</a></li>
+<li class="toctree-l2"><a class="reference internal" href="getting-started/2-setup.html">2. Setup</a></li>
+<li class="toctree-l2"><a class="reference internal" href="getting-started/3-first-page.html">3. Your First Page</a></li>
+<li class="toctree-l2"><a class="reference internal" href="getting-started/4-templates.html">4. Templates</a></li>
+<li class="toctree-l2"><a class="reference internal" href="getting-started/5-logic-database.html">5. Logic &amp; Database</a></li>
+<li class="toctree-l2"><a class="reference internal" href="getting-started/6-migrations.html">6. Migrations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="getting-started/7-forms-voting.html">7. Forms &amp; Voting</a></li>
+<li class="toctree-l2"><a class="reference internal" href="getting-started/8-results.html">8. Results</a></li>
+</ul>
+</details></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Data &amp; Storage</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="database.html">Database</a></li>
+<li class="toctree-l1"><a class="reference internal" href="file.html">File Handling</a></li>
+<li class="toctree-l1"><a class="reference internal" href="datetime.html">Date and Time Functions</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">User Interfaces</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="template.html">Template</a></li>
+<li class="toctree-l1"><a class="reference internal" href="jsx-migration.html">JSX to Bialet Migration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="forms.html">Forms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="markdown.html">Markdown</a></li>
+<li class="toctree-l1"><a class="reference internal" href="errors.html">Error Pages</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Connecting Things</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="advanced-routing.html">Advanced Routing</a></li>
+<li class="toctree-l1"><a class="reference internal" href="external-modules.html">External Modules</a></li>
+<li class="toctree-l1"><a class="reference internal" href="rest-api.html">Building REST APIs</a></li>
+<li class="toctree-l1"><a class="reference internal" href="http-calls.html">Making HTTP Calls</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Running It</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="configuration.html">Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usage.html">Command Line Usage</a></li>
+<li class="toctree-l1"><a class="reference internal" href="live-reload.html">Live Reload</a></li>
+<li class="toctree-l1"><a class="reference internal" href="security.html">Security</a></li>
+<li class="toctree-l1"><a class="reference internal" href="cron.html">Cron Tasks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tests.html">Testing in Bialet</a></li>
+<li class="toctree-l1"><a class="reference internal" href="deployment.html">Deployment</a></li>
+<li class="toctree-l1"><a class="reference internal" href="hosted-deployment.html">Hosted Deployment</a></li>
+<li class="toctree-l1"><a class="reference internal" href="performance.html">Performance</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Help &amp; Reference</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="reference.html">Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="recipes.html">Recipes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pitfalls.html">Common Pitfalls</a></li>
+<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+<li class="toctree-l1"><a class="reference internal" href="faq.html">FAQ</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ai-prompt.html">AI Coding Prompt</a></li>
+</ul>
+
+    </div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+
+<div class="sbt-scroll-pixel-helper"></div>
+
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item"><label class="sidebar-toggle primary-toggle btn btn-sm" for="__primary" title="Toggle primary sidebar" data-bs-placement="bottom" data-bs-toggle="tooltip">
+  <span class="fa-solid fa-bars"></span>
+</label></div>
+      
+    </div>
+  
+  
+    <div class="header-article-items__end">
+      
+        <div class="header-article-item">
+
+<div class="article-header-buttons">
+
+
+
+
+
+<div class="dropdown dropdown-source-buttons">
+  <button class="btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Source repositories">
+    <i class="fab fa-github"></i>
+  </button>
+  <ul class="dropdown-menu">
+      
+      
+      
+      <li><a href="https://github.com/bialet/bialet" target="_blank"
+   class="btn btn-sm btn-source-repository-button dropdown-item"
+   title="Source repository"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fab fa-github"></i>
+  </span>
+<span class="btn__text-container">Repository</span>
+</a>
+</li>
+      
+      
+      
+      
+      <li><a href="https://github.com/bialet/bialet/edit/main/docs/internals.md" target="_blank"
+   class="btn btn-sm btn-source-edit-button dropdown-item"
+   title="Suggest edit"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-pencil-alt"></i>
+  </span>
+<span class="btn__text-container">Suggest edit</span>
+</a>
+</li>
+      
+      
+      
+      
+      <li><a href="https://github.com/bialet/bialet/issues/new?title=Issue%20on%20page%20%2Finternals.html&body=Your%20issue%20content%20here." target="_blank"
+   class="btn btn-sm btn-source-issues-button dropdown-item"
+   title="Open an issue"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-lightbulb"></i>
+  </span>
+<span class="btn__text-container">Open issue</span>
+</a>
+</li>
+      
+  </ul>
+</div>
+
+
+
+
+
+
+<div class="dropdown dropdown-download-buttons">
+  <button class="btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Download this page">
+    <i class="fas fa-download"></i>
+  </button>
+  <ul class="dropdown-menu">
+      
+      
+      
+      <li><a href="_sources/internals.md" target="_blank"
+   class="btn btn-sm btn-download-source-button dropdown-item"
+   title="Download source file"
+   data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-file"></i>
+  </span>
+<span class="btn__text-container">.md</span>
+</a>
+</li>
+      
+      
+      
+      
+      <li>
+<button onclick="window.print()"
+  class="btn btn-sm btn-download-pdf-button dropdown-item"
+  title="Print to PDF"
+  data-bs-placement="left" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-file-pdf"></i>
+  </span>
+<span class="btn__text-container">.pdf</span>
+</button>
+</li>
+      
+  </ul>
+</div>
+
+
+
+
+<button onclick="toggleFullScreen()"
+  class="btn btn-sm btn-fullscreen-button"
+  title="Fullscreen mode"
+  data-bs-placement="bottom" data-bs-toggle="tooltip"
+>
+  
+
+<span class="btn__icon-container">
+  <i class="fas fa-expand"></i>
+  </span>
+
+</button>
+
+
+
+<button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button pst-js-only" aria-label="Color mode" data-bs-title="Color mode"  data-bs-placement="bottom" data-bs-toggle="tooltip">
+  <i class="theme-switch fa-solid fa-sun                fa-lg" data-mode="light" title="Light"></i>
+  <i class="theme-switch fa-solid fa-moon               fa-lg" data-mode="dark"  title="Dark"></i>
+  <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"  title="System Settings"></i>
+</button>
+
+
+<button class="btn btn-sm pst-navbar-icon search-button search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+    <i class="fa-solid fa-magnifying-glass fa-lg"></i>
+</button>
+<label class="sidebar-toggle secondary-toggle btn btn-sm" for="__secondary"title="Toggle secondary sidebar" data-bs-placement="bottom" data-bs-toggle="tooltip">
+    <span class="fa-solid fa-list"></span>
+</label>
+</div></div>
+      
+    </div>
+  
+</div>
+</div>
+              
+              
+
+<div id="jb-print-docs-body" class="onlyprint">
+    <h1>Internals</h1>
+    <!-- Table of contents -->
+    <div id="print-main-content">
+        <div id="jb-print-toc">
+            
+            <div>
+                <h2> Contents </h2>
+            </div>
+            <nav aria-label="Page">
+                <ul class="visible nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#process-model">Process model</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-wren-vm-and-the-warm-path">The Wren VM and the warm path</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#a-request-step-by-step">A request, step by step</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#sqlite">SQLite</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#limits-and-the-sandbox">Limits and the sandbox</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-secret-key">The secret key</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#reload">Reload</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#cron">Cron</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#errors">Errors</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#central-structs">Central structs</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#build-time-switches">Build-time switches</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#invariants-a-change-must-not-break">Invariants a change must not break</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#known-rough-edges">Known rough edges</a></li>
+</ul>
+            </nav>
+        </div>
+    </div>
+</div>
+
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="internals">
+<h1>Internals<a class="headerlink" href="#internals" title="Link to this heading">#</a></h1>
+<p>This page describes how Bialet works inside. It is written for whoever maintains
+the framework next, not for someone writing an app. If you are here to build a
+site, start with <a class="reference internal" href="quickstart.html"><span class="std std-doc">Quick start</span></a>.</p>
+<p>Every claim below comes from the source. File and line references point at the
+code that owns the behavior, so you can check it and update it when the code
+moves.</p>
+<section id="process-model">
+<h2>Process model<a class="headerlink" href="#process-model" title="Link to this heading">#</a></h2>
+<p>Bialet runs one supervisor process and one HTTP worker. There is no thread pool
+and no fork per request.</p>
+<p><code class="docutils literal notranslate"><span class="pre">main()</span></code> sets up signals, loads the secret key, runs <code class="docutils literal notranslate"><span class="pre">bialet_init()</span></code>, then
+enters the supervisor loop at <code class="docutils literal notranslate"><span class="pre">src/main.c:1124</span></code>. Each iteration creates a pipe,
+forks a worker, and waits.</p>
+<p>The worker closes the read end, reopens the database (<code class="docutils literal notranslate"><span class="pre">src/main.c:1137</span></code>), turns
+on the warm VM path (<code class="docutils literal notranslate"><span class="pre">:1146</span></code>), applies the resource limits (<code class="docutils literal notranslate"><span class="pre">:1154</span></code>), writes one
+byte to the pipe, then loops on <code class="docutils literal notranslate"><span class="pre">server_poll()</span></code> (<code class="docutils literal notranslate"><span class="pre">:1167</span></code>).</p>
+<p>The supervisor treats the pipe byte as the readiness signal. A worker that dies
+before writing it is a startup failure, so the restart backs off 2, 4, 8, 16,
+then 30 seconds (<code class="docutils literal notranslate"><span class="pre">:1226</span></code>). A worker that dies after writing it restarts at once
+(<code class="docutils literal notranslate"><span class="pre">:1223</span></code>). The supervisor never gives up.</p>
+<p>The accept loop is <code class="docutils literal notranslate"><span class="pre">server_poll()</span></code> in <code class="docutils literal notranslate"><span class="pre">src/server.c:2422</span></code>. It polls one
+listener, accepts one connection, and handles it synchronously. Concurrency is
+exactly one request at a time, per process.</p>
+<p>Every response carries <code class="docutils literal notranslate"><span class="pre">Connection:</span> <span class="pre">close</span></code> (<code class="docutils literal notranslate"><span class="pre">src/server.c:1348</span></code>). There is no
+keep-alive, no pipelining, and no chunked encoding.</p>
+<p>Threads exist only in the supervisor: the cron thread (<code class="docutils literal notranslate"><span class="pre">src/main.c:1192</span></code>) and
+the directory watcher thread (<code class="docutils literal notranslate"><span class="pre">:1101</span></code>). The HTTP worker uses no threads.</p>
+<p>Windows has no <code class="docutils literal notranslate"><span class="pre">fork()</span></code>, so serving, cron, and the watcher share one process
+(<code class="docutils literal notranslate"><span class="pre">src/main.c:1252</span></code>). There is no supervisor there and no restart after a crash.</p>
+</section>
+<section id="the-wren-vm-and-the-warm-path">
+<h2>The Wren VM and the warm path<a class="headerlink" href="#the-wren-vm-and-the-warm-path" title="Link to this heading">#</a></h2>
+<p>A VM is created per request and destroyed per request. Nothing is reused between
+requests except the pieces listed below.</p>
+<p><code class="docutils literal notranslate"><span class="pre">bialet_run_file()</span></code> (<code class="docutils literal notranslate"><span class="pre">src/bialet_wren.c:1949</span></code>) builds a VM, or consumes a
+pre-booted one. Boot means: <code class="docutils literal notranslate"><span class="pre">wrenNewVM</span></code> (<code class="docutils literal notranslate"><span class="pre">:1900</span></code>), replay the cached core module
+(<code class="docutils literal notranslate"><span class="pre">src/wren_core.c:3581</span></code>), replay the cached framework module (<code class="docutils literal notranslate"><span class="pre">:3797</span></code>), bind the
+primitives, then interpret <code class="docutils literal notranslate"><span class="pre">Response.init</span></code> and <code class="docutils literal notranslate"><span class="pre">Date.init</span></code>
+(<code class="docutils literal notranslate"><span class="pre">src/bialet_wren.c:73</span></code>).</p>
+<p>The compiled core and framework modules live in a process-global cache
+(<code class="docutils literal notranslate"><span class="pre">src/bytecode_cache.c:97</span></code>). The blobs are replayed into each new VM instead of
+recompiled. A blob version and <code class="docutils literal notranslate"><span class="pre">WREN_VERSION_NUMBER</span></code> stamp invalidate the cache
+when either side changes (<code class="docutils literal notranslate"><span class="pre">:1064</span></code>).</p>
+<p>The warm path (<code class="docutils literal notranslate"><span class="pre">src/bialet_wren.c:1872</span></code>) pre-boots the next VM before the
+current request finishes. It skips VM creation, module replay, primitive
+binding, and the boot snippet. Measured in the comments there: about 0.45 ms to
+boot, 0.30 ms to tear down, against 0.04 ms of handler code.</p>
+<p>It does not skip <code class="docutils literal notranslate"><span class="pre">Request.init</span></code> or compiling the handler. A VM never serves two
+requests (<code class="docutils literal notranslate"><span class="pre">:1881</span></code>).</p>
+<p><code class="docutils literal notranslate"><span class="pre">retire_vm()</span></code> (<code class="docutils literal notranslate"><span class="pre">:1916</span></code>) frees the spent VM after the response is written, then
+<code class="docutils literal notranslate"><span class="pre">bialet_vm_after_response()</span></code> (<code class="docutils literal notranslate"><span class="pre">:1932</span></code>) boots the next one. That call happens in
+<code class="docutils literal notranslate"><span class="pre">handle_client</span></code> after <code class="docutils literal notranslate"><span class="pre">write_response()</span></code> (<code class="docutils literal notranslate"><span class="pre">src/server.c:2410</span></code>).</p>
+<p>Warm VMs are for the HTTP worker only (<code class="docutils literal notranslate"><span class="pre">:1886</span></code>). <code class="docutils literal notranslate"><span class="pre">-T</span></code>, <code class="docutils literal notranslate"><span class="pre">-r</span></code>, cron, and
+migrations get a cold VM.</p>
+</section>
+<section id="a-request-step-by-step">
+<h2>A request, step by step<a class="headerlink" href="#a-request-step-by-step" title="Link to this heading">#</a></h2>
+<ol class="arabic simple">
+<li><p>Read. <code class="docutils literal notranslate"><span class="pre">handle_client</span></code> (<code class="docutils literal notranslate"><span class="pre">src/server.c:1759</span></code>) reads headers into a 16 KiB
+stack buffer under a deadline. The ceiling is fixed, not <code class="docutils literal notranslate"><span class="pre">BUFSIZ</span> <span class="pre">*</span> <span class="pre">4</span></code>: that
+made it 4 KiB on macOS and musl and 32 KiB on glibc, so the same release
+refused a routine 5 KiB cookie header on two of its five targets. A header
+block that does not fit is a 431 after the unread bytes are drained, so the
+response is not replaced by a TCP reset. A malformed or incomplete header
+block is a 400, and duplicate <code class="docutils literal notranslate"><span class="pre">Content-Length</span></code> or any <code class="docutils literal notranslate"><span class="pre">Transfer-Encoding</span></code> is
+a 400. An oversized body drains and returns 413. <code class="docutils literal notranslate"><span class="pre">Expect:</span> <span class="pre">100-continue</span></code> gets
+its interim response before the body is read.</p></li>
+<li><p>Parse. <code class="docutils literal notranslate"><span class="pre">parse_request()</span></code> (<code class="docutils literal notranslate"><span class="pre">:1274</span></code>) fills <code class="docutils literal notranslate"><span class="pre">HttpMessage</span></code> with the raw framed
+message, method, and URI. The <code class="docutils literal notranslate"><span class="pre">headers</span></code> member exists but is never populated
+(<code class="docutils literal notranslate"><span class="pre">src/server.h:29</span></code>); nothing reads it.</p></li>
+<li><p>Fixed endpoints. The embedded favicon, <code class="docutils literal notranslate"><span class="pre">/_health</span></code>, and <code class="docutils literal notranslate"><span class="pre">/_livereload</span></code> answer
+before routing (<code class="docutils literal notranslate"><span class="pre">:1978</span></code>).</p></li>
+<li><p>Resolve. The path is the app root plus the URI path. Probe order:
+<code class="docutils literal notranslate"><span class="pre">path.wren</span></code>, then <code class="docutils literal notranslate"><span class="pre">index.wren</span></code> or <code class="docutils literal notranslate"><span class="pre">index.html</span></code> in a directory, then the
+deepest <code class="docutils literal notranslate"><span class="pre">folder.wren</span></code> walking up the URL segments, then the welcome page,
+then static bytes (<code class="docutils literal notranslate"><span class="pre">:2179</span></code> to <code class="docutils literal notranslate"><span class="pre">:2301</span></code>).</p></li>
+<li><p>Guard. In order: forbidden <code class="docutils literal notranslate"><span class="pre">_</span></code> and <code class="docutils literal notranslate"><span class="pre">.</span></code> components (<code class="docutils literal notranslate"><span class="pre">:2034</span></code>), origin-form
+URI only (<code class="docutils literal notranslate"><span class="pre">:2066</span></code>), root-prefix containment (<code class="docutils literal notranslate"><span class="pre">:2118</span></code>), literal <code class="docutils literal notranslate"><span class="pre">..</span></code> refusal
+(<code class="docutils literal notranslate"><span class="pre">:2141</span></code>), and a re-check on every synthesized <code class="docutils literal notranslate"><span class="pre">.wren</span></code> name (<code class="docutils literal notranslate"><span class="pre">:2183</span></code>).</p></li>
+<li><p>Dispatch. A final <code class="docutils literal notranslate"><span class="pre">.wren</span></code> component goes to <code class="docutils literal notranslate"><span class="pre">bialet_run_file()</span></code> (<code class="docutils literal notranslate"><span class="pre">:2360</span></code>).
+Anything else is served as a file with a content type from
+<code class="docutils literal notranslate"><span class="pre">get_content_type()</span></code> (<code class="docutils literal notranslate"><span class="pre">:2400</span></code>).</p></li>
+<li><p>Run. <code class="docutils literal notranslate"><span class="pre">Request.init</span></code> gets the message, the matched route prefix, uploaded
+files, and fields (<code class="docutils literal notranslate"><span class="pre">src/bialet_wren.c:1986</span></code>). The handler compiles and runs
+(<code class="docutils literal notranslate"><span class="pre">:2079</span></code>). Status, headers, and body come back from <code class="docutils literal notranslate"><span class="pre">Response</span></code> (<code class="docutils literal notranslate"><span class="pre">:2094</span></code>).</p></li>
+<li><p>Write. <code class="docutils literal notranslate"><span class="pre">write_response()</span></code> (<code class="docutils literal notranslate"><span class="pre">src/server.c:1314</span></code>) emits the status line,
+headers, <code class="docutils literal notranslate"><span class="pre">Connection:</span> <span class="pre">close</span></code>, and <code class="docutils literal notranslate"><span class="pre">Content-Length</span></code> in one <code class="docutils literal notranslate"><span class="pre">writev</span></code> (<code class="docutils literal notranslate"><span class="pre">:520</span></code>),
+then closes (<code class="docutils literal notranslate"><span class="pre">:1374</span></code>).</p></li>
+</ol>
+<p>The hot static path does no per-request <code class="docutils literal notranslate"><span class="pre">realpath</span></code>. Containment is structural:
+<code class="docutils literal notranslate"><span class="pre">open_fd_beneath_root()</span></code> (<code class="docutils literal notranslate"><span class="pre">:1455</span></code>) walks path components from a cached root
+descriptor with <code class="docutils literal notranslate"><span class="pre">O_NOFOLLOW</span></code> (<code class="docutils literal notranslate"><span class="pre">:1438</span></code>). <code class="docutils literal notranslate"><span class="pre">realpath</span></code> appears at startup, in the
+custom error pages (<code class="docutils literal notranslate"><span class="pre">:2502</span></code>), in the module loader
+(<code class="docutils literal notranslate"><span class="pre">src/bialet_wren.c:789</span></code>), and in the database path checks (<code class="docutils literal notranslate"><span class="pre">:3896</span></code>).</p>
+</section>
+<section id="sqlite">
+<h2>SQLite<a class="headerlink" href="#sqlite" title="Link to this heading">#</a></h2>
+<p>One connection per process, a global <code class="docutils literal notranslate"><span class="pre">sqlite3*</span></code> (<code class="docutils literal notranslate"><span class="pre">src/bialet_wren.c:83</span></code>). A
+forked child must not share the parent’s handle, so <code class="docutils literal notranslate"><span class="pre">bialet_reopen_db()</span></code>
+(<code class="docutils literal notranslate"><span class="pre">:4020</span></code>) closes and reopens it. The HTTP worker does this before serving
+(<code class="docutils literal notranslate"><span class="pre">src/main.c:1137</span></code>), as does each cron child (<code class="docutils literal notranslate"><span class="pre">:244</span></code>) and each test worker.</p>
+<p>Pragmas are applied on open and after every reopen (<code class="docutils literal notranslate"><span class="pre">src/bialet_wren.c:3751</span></code>):
+<code class="docutils literal notranslate"><span class="pre">foreign_keys</span></code> on, <code class="docutils literal notranslate"><span class="pre">synchronous</span></code> NORMAL, WAL only with <code class="docutils literal notranslate"><span class="pre">-w</span></code>, a 64 MB journal
+limit, 128 MB mmap, a 10 MB cache, and a 5 second busy timeout (<code class="docutils literal notranslate"><span class="pre">:3775</span></code>).</p>
+<p>The database file is forced to mode 0600, and startup refuses a database whose
+real path is a public name inside the app root (<code class="docutils literal notranslate"><span class="pre">:3782</span></code>).</p>
+<p>Migrations run in the supervisor, not the worker (<code class="docutils literal notranslate"><span class="pre">src/main.c:141</span></code>). The
+migration file is <code class="docutils literal notranslate"><span class="pre">_migration.wren</span></code> or <code class="docutils literal notranslate"><span class="pre">_app/migration.wren</span></code>, run through
+<code class="docutils literal notranslate"><span class="pre">bialet_run(&quot;migration&quot;,</span> <span class="pre">code,</span> <span class="pre">NULL)</span></code>. With no migration file, <code class="docutils literal notranslate"><span class="pre">Db.init</span></code> creates
+the schema (<code class="docutils literal notranslate"><span class="pre">:165</span></code>).</p>
+<p>The ledger is <code class="docutils literal notranslate"><span class="pre">BIALET_MIGRATIONS</span> <span class="pre">(version,</span> <span class="pre">hash,</span> <span class="pre">createdAt)</span></code>
+(<code class="docutils literal notranslate"><span class="pre">src/bialet.wren:1117</span></code>). <code class="docutils literal notranslate"><span class="pre">Db.migrate</span></code> takes <code class="docutils literal notranslate"><span class="pre">BEGIN</span> <span class="pre">IMMEDIATE</span></code>, re-checks the
+row under the lock, runs, inserts, and commits (<code class="docutils literal notranslate"><span class="pre">:1176</span></code>). A changed hash on an
+applied migration warns and does not re-run (<code class="docutils literal notranslate"><span class="pre">:1278</span></code>).</p>
+<p>A failed startup migration is fatal: the process logs the diagnostics and exits
+instead of serving against a partially migrated schema. A failure during a
+file-watch reload is not fatal, because the process is already serving with the
+previous code and schema. Under <code class="docutils literal notranslate"><span class="pre">-T</span></code> the same failure fails the run.</p>
+</section>
+<section id="limits-and-the-sandbox">
+<h2>Limits and the sandbox<a class="headerlink" href="#limits-and-the-sandbox" title="Link to this heading">#</a></h2>
+<p>Limits apply in the forked worker only, never in the supervisor
+(<code class="docutils literal notranslate"><span class="pre">src/main.c:1154</span></code>). Defaults: 128 MB soft and 256 MB hard address space, 3600
+and 7200 seconds of CPU (<code class="docutils literal notranslate"><span class="pre">:707</span></code>). Zero means no limit, and both are clamped to
+the inherited hard limit so <code class="docutils literal notranslate"><span class="pre">setrlimit</span></code> cannot fail in a loop (<code class="docutils literal notranslate"><span class="pre">:574</span></code>, <code class="docutils literal notranslate"><span class="pre">:601</span></code>).</p>
+<p><code class="docutils literal notranslate"><span class="pre">RLIMIT_AS</span></code> is Linux only (<code class="docutils literal notranslate"><span class="pre">:1154</span></code>). On macOS it is skipped with a warning
+(<code class="docutils literal notranslate"><span class="pre">:1109</span></code>). Windows applies neither limit.</p>
+<p>There is no status code for exceeding a limit. A CPU overrun kills the worker
+with <code class="docutils literal notranslate"><span class="pre">SIGXCPU</span></code> or <code class="docutils literal notranslate"><span class="pre">SIGKILL</span></code>. A failed allocation either exits through
+<code class="docutils literal notranslate"><span class="pre">safe_malloc</span></code> (<code class="docutils literal notranslate"><span class="pre">src/utils.c:29</span></code>) or crashes. Either way the client sees a closed
+connection and the supervisor restarts the worker.</p>
+<p>Request size is what produces a status: 413 (<code class="docutils literal notranslate"><span class="pre">src/server.c:1893</span></code>), with the body
+cap derived from the memory limit (<code class="docutils literal notranslate"><span class="pre">src/main.c:807</span></code>), and 431 for a header block
+over 16 KiB. Cron ticks get the same <code class="docutils literal notranslate"><span class="pre">-m/-M/-c/-C</span></code> limits as the HTTP worker;
+before that, a looping job ran with no limit at all.</p>
+</section>
+<section id="the-secret-key">
+<h2>The secret key<a class="headerlink" href="#the-secret-key" title="Link to this heading">#</a></h2>
+<p>The key loads before <code class="docutils literal notranslate"><span class="pre">bialet_init()</span></code> (<code class="docutils literal notranslate"><span class="pre">src/main.c:919</span></code>), so migrations, <code class="docutils literal notranslate"><span class="pre">-r</span></code>,
+and every request can use it. <code class="docutils literal notranslate"><span class="pre">secret_key_load()</span></code> (<code class="docutils literal notranslate"><span class="pre">src/secret.c:61</span></code>) requires a
+regular file outside the app root, at most 4096 bytes, with no NUL byte, opened
+with <code class="docutils literal notranslate"><span class="pre">O_NOFOLLOW</span></code> and re-checked after opening.</p>
+<p>It lives in a static buffer (<code class="docutils literal notranslate"><span class="pre">src/secret.c:30</span></code>), never in <code class="docutils literal notranslate"><span class="pre">BialetConfig</span></code>
+(<code class="docutils literal notranslate"><span class="pre">src/bialet.h:120</span></code>), and an <code class="docutils literal notranslate"><span class="pre">atexit</span></code> handler wipes it (<code class="docutils literal notranslate"><span class="pre">:54</span></code>).</p>
+<p>Only <code class="docutils literal notranslate"><span class="pre">Config.encrypt</span></code> and <code class="docutils literal notranslate"><span class="pre">Config.decrypt</span></code> use it, through AES-256-GCM with the
+config key name as associated data (<code class="docutils literal notranslate"><span class="pre">src/hash.c:536</span></code>). The key never becomes a
+Wren string (<code class="docutils literal notranslate"><span class="pre">src/wren_core.c:1704</span></code>).</p>
+<p>Cookies, sessions, and CSRF do not use it. A session id is
+<code class="docutils literal notranslate"><span class="pre">Util.randomString(40)</span></code> (<code class="docutils literal notranslate"><span class="pre">src/bialet.wren:466</span></code>), validated by charset and length
+only, and stored in <code class="docutils literal notranslate"><span class="pre">BIALET_SESSION</span></code>. A CSRF token is <code class="docutils literal notranslate"><span class="pre">Util.randomString(60)</span></code>
+compared with <code class="docutils literal notranslate"><span class="pre">Util.secureEquals</span></code> (<code class="docutils literal notranslate"><span class="pre">:552</span></code>). No HMAC signs either value.</p>
+</section>
+<section id="reload">
+<h2>Reload<a class="headerlink" href="#reload" title="Link to this heading">#</a></h2>
+<p>The supervisor starts the watcher after the listener is up, unless <code class="docutils literal notranslate"><span class="pre">--no-watch</span></code>
+(<code class="docutils literal notranslate"><span class="pre">src/main.c:1101</span></code>). The backend is inotify on Linux, FSEvents on macOS, and
+Win32 on Windows (<code class="docutils literal notranslate"><span class="pre">src/dmon.h:184</span></code>).</p>
+<p>On a change, <code class="docutils literal notranslate"><span class="pre">dmon_callback</span></code> (<code class="docutils literal notranslate"><span class="pre">src/main.c:446</span></code>) bumps the live-reload version and
+calls <code class="docutils literal notranslate"><span class="pre">trigger_reload_files()</span></code> for <code class="docutils literal notranslate"><span class="pre">.wren</span></code> files. That function re-runs
+migrations and reinstalls cron, debounced by three seconds (<code class="docutils literal notranslate"><span class="pre">:386</span></code>). The
+migration and cron files themselves are handled immediately (<code class="docutils literal notranslate"><span class="pre">:394</span></code>).</p>
+<p>Nothing restarts the process on a file change. A <code class="docutils literal notranslate"><span class="pre">.wren</span></code> edit is picked up by
+the next request, because a VM is built per request. A change to a framework
+<code class="docutils literal notranslate"><span class="pre">.wren</span></code> file inside the binary needs a rebuild.</p>
+</section>
+<section id="cron">
+<h2>Cron<a class="headerlink" href="#cron" title="Link to this heading">#</a></h2>
+<p>Tasks live in <code class="docutils literal notranslate"><span class="pre">_cron.wren</span></code> or <code class="docutils literal notranslate"><span class="pre">_app/cron.wren</span></code> (<code class="docutils literal notranslate"><span class="pre">src/main.c:80</span></code>). On POSIX each
+tick forks a child, which reopens the database, runs the whole file, and exits
+(<code class="docutils literal notranslate"><span class="pre">:226</span></code>). The supervisor reaps it (<code class="docutils literal notranslate"><span class="pre">:250</span></code>).</p>
+<p>There is no scheduler table. The file is re-interpreted every tick, and each
+<code class="docutils literal notranslate"><span class="pre">Cron.at</span></code> or <code class="docutils literal notranslate"><span class="pre">Cron.every</span></code> call decides from <code class="docutils literal notranslate"><span class="pre">Date.now</span></code> whether to fire
+(<code class="docutils literal notranslate"><span class="pre">src/bialet.wren:1866</span></code>).</p>
+<p>Ticks align to the wall clock, 60 seconds by default (<code class="docutils literal notranslate"><span class="pre">src/main.c:286</span></code>).
+<code class="docutils literal notranslate"><span class="pre">BIALET_CRON_TICK_SECONDS</span></code> lowers it for tests.</p>
+</section>
+<section id="errors">
+<h2>Errors<a class="headerlink" href="#errors" title="Link to this heading">#</a></h2>
+<p>A compile or runtime failure sets the error at <code class="docutils literal notranslate"><span class="pre">src/bialet_wren.c:2260</span></code>. With
+<code class="docutils literal notranslate"><span class="pre">show_errors</span></code> on, the page renders the captured error text, escaped, with a 500
+and <code class="docutils literal notranslate"><span class="pre">no-store</span></code> (<code class="docutils literal notranslate"><span class="pre">src/show_errors.c:156</span></code>). That flag comes from <code class="docutils literal notranslate"><span class="pre">dev</span></code> or from
+<code class="docutils literal notranslate"><span class="pre">BIALET_SHOW_ERRORS</span></code> in the database.</p>
+<p>In production, <code class="docutils literal notranslate"><span class="pre">custom_error()</span></code> (<code class="docutils literal notranslate"><span class="pre">src/server.c:2485</span></code>) tries <code class="docutils literal notranslate"><span class="pre">&lt;status&gt;.wren</span></code>,
+then <code class="docutils literal notranslate"><span class="pre">&lt;status&gt;.html</span></code>, then the built-in body from <code class="docutils literal notranslate"><span class="pre">src/bialet.h:257</span></code>. Handlers
+opt into that fallback with <code class="docutils literal notranslate"><span class="pre">Response.useErrorFallback</span></code>.</p>
+</section>
+<section id="central-structs">
+<h2>Central structs<a class="headerlink" href="#central-structs" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">BialetConfig</span></code> (<code class="docutils literal notranslate"><span class="pre">src/bialet.h:83</span></code>): all runtime configuration, including the
+root, limits, database path, ignore list, and the secret key file path.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">BialetResponse</span></code> (<code class="docutils literal notranslate"><span class="pre">:162</span></code>): status, header block, body, length, and ownership
+flags.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">BialetQuery</span></code>, <code class="docutils literal notranslate"><span class="pre">BialetQueryResult</span></code>, <code class="docutils literal notranslate"><span class="pre">BialetQueryRow</span></code> (<code class="docutils literal notranslate"><span class="pre">:173</span></code>): one prepared
+query, its parameters, and its materialized rows.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">HttpMessage</span></code> (<code class="docutils literal notranslate"><span class="pre">src/server.h:27</span></code>): the parsed request. Its <code class="docutils literal notranslate"><span class="pre">headers</span></code> member is
+vestigial.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">BialetCliOptions</span></code> (<code class="docutils literal notranslate"><span class="pre">src/cli.h:29</span></code>): what the argument parser decided.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">WrenVM</span></code> (<code class="docutils literal notranslate"><span class="pre">src/wren_vm.h:29</span></code>): VM state, plus the two Bialet additions.</p></li>
+</ul>
+<p>The objects an app sees (<code class="docutils literal notranslate"><span class="pre">Request</span></code>, <code class="docutils literal notranslate"><span class="pre">Response</span></code>, <code class="docutils literal notranslate"><span class="pre">Session</span></code>, <code class="docutils literal notranslate"><span class="pre">Cookie</span></code>, <code class="docutils literal notranslate"><span class="pre">HtmlNode</span></code>)
+are Wren classes in <code class="docutils literal notranslate"><span class="pre">src/bialet.wren</span></code>, not C structs. Only the call surface is
+C.</p>
+</section>
+<section id="build-time-switches">
+<h2>Build-time switches<a class="headerlink" href="#build-time-switches" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">HAVE_SSL</span></code>: OpenSSL found at build time. On, passwords use PBKDF2-HMAC-SHA256
+with 600k iterations (<code class="docutils literal notranslate"><span class="pre">src/hash.c:342</span></code>) and encryption works. Off, passwords
+fall back to a legacy 32-bit hash and <code class="docutils literal notranslate"><span class="pre">Config.encrypt</span></code> errors.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">BIALET_ALLOW_CORE_DUMPS</span></code>: default 0. Core dumps stay disabled because the
+process holds the deployment key.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">MIMALLOC=1</span></code>: link-line only, no <code class="docutils literal notranslate"><span class="pre">#ifdef</span></code>. It changes speed, not behavior.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">BIALET_SHA256_PORTABLE</span></code>: force the portable digest even with OpenSSL.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">CACHE_LINES_ARE_LE32</span></code>: fast path when replaying cached blobs.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">_WIN32</span></code>: no supervisor, no <code class="docutils literal notranslate"><span class="pre">fork()</span></code>, cron in-process, reload deferred to the
+main loop.</p></li>
+</ul>
+</section>
+<section id="invariants-a-change-must-not-break">
+<h2>Invariants a change must not break<a class="headerlink" href="#invariants-a-change-must-not-break" title="Link to this heading">#</a></h2>
+<ol class="arabic simple">
+<li><p>The secret key never reaches a core dump, a log, or a Wren string.</p></li>
+<li><p>The database file is never served, and never has a public name inside the app
+root.</p></li>
+<li><p>Path containment is structural, not string-prefix based. Use
+<code class="docutils literal notranslate"><span class="pre">open_fd_beneath_root()</span></code>.</p></li>
+<li><p>A child never shares the parent’s SQLite handle.</p></li>
+<li><p>A response carries <code class="docutils literal notranslate"><span class="pre">Connection:</span> <span class="pre">close</span></code>, and the worker handles one request at
+a time.</p></li>
+<li><p>A VM never serves two requests.</p></li>
+<li><p>A failed startup migration is fatal. A failure on a file-watch reload keeps
+the previous files serving.</p></li>
+</ol>
+</section>
+<section id="known-rough-edges">
+<h2>Known rough edges<a class="headerlink" href="#known-rough-edges" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">HttpMessage.headers</span></code> is declared and never filled.</p></li>
+<li><p>A failed startup migration exits the process; there is no flag to serve
+anyway.</p></li>
+<li><p>Windows has no supervisor, so a crash takes the server down.</p></li>
+<li><p>The migration hash check warns instead of refusing a changed migration.</p></li>
+</ul>
+</section>
+</section>
+
+
+                </article>
+              
+
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+  <div class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> Contents
+  </div>
+  <nav class="bd-toc-nav page-toc">
+    <ul class="visible nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#process-model">Process model</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-wren-vm-and-the-warm-path">The Wren VM and the warm path</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#a-request-step-by-step">A request, step by step</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#sqlite">SQLite</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#limits-and-the-sandbox">Limits and the sandbox</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-secret-key">The secret key</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#reload">Reload</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#cron">Cron</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#errors">Errors</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#central-structs">Central structs</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#build-time-switches">Build-time switches</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#invariants-a-change-must-not-break">Invariants a change must not break</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#known-rough-edges">Known rough edges</a></li>
+</ul>
+  </nav></div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+<div class="bd-footer-content__inner container">
+  
+  <div class="footer-item">
+    
+<p class="component-author">
+By Rodrigo "Albo" Arce
+</p>
+
+  </div>
+  
+  <div class="footer-item">
+    
+
+  </div>
+  
+  <div class="footer-item">
+    
+  </div>
+  
+  <div class="footer-item">
+    
+  </div>
+  
+</div>
+          </footer>
+        
+
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf"></script>
+
+  
+
+  <footer class="bd-footer">
+  </footer>
+  </body>
+</html>

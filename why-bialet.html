@@ -11,10 +11,10 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://bialet.dev/why-bialet.html" />
 <meta property="og:site_name" content="Bialet" />
-<meta property="og:description" content="Bialet makes a specific trade-off: maximum simplicity for a narrow but common set of use cases. This page explains what that means, when it’s a good fit, and how it compares to other tools. The Phi..." />
+<meta property="og:description" content="Bialet makes one trade-off: maximum simplicity for a narrow but common set of use cases. This page explains that trade-off, when it fits, and how the tool compares to others. The Philosophy: Most w..." />
 <meta property="og:image" content="https://bialet.dev/_static/og-image.png" />
 <meta property="og:image:alt" content="Bialet" />
-<meta name="description" content="Bialet makes a specific trade-off: maximum simplicity for a narrow but common set of use cases. This page explains what that means, when it’s a good fit, and how it compares to other tools. The Phi..." />
+<meta name="description" content="Bialet makes one trade-off: maximum simplicity for a narrow but common set of use cases. This page explains that trade-off, when it fits, and how the tool compares to others. The Philosophy: Most w..." />
 
     <title>Why Bialet? &#8212; Bialet</title>
   
@@ -58,7 +58,7 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'why-bialet';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=818dd914"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=49067433"></script>
     <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
@@ -67,7 +67,7 @@
     <link rel="prev" title="Small on purpose." href="index.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.4" />
+  <meta name="docsearch:version" content="1.4.6" />
   </head>
   
   
@@ -469,76 +469,74 @@
                   
   <section id="why-bialet">
 <h1>Why Bialet?<a class="headerlink" href="#why-bialet" title="Link to this heading">#</a></h1>
-<p>Bialet makes a specific trade-off: <strong>maximum simplicity for a narrow but common
-set of use cases</strong>. This page explains what that means, when it’s a good fit,
-and how it compares to other tools.</p>
+<p>Bialet makes one trade-off: <strong>maximum simplicity for a narrow but common set of
+use cases</strong>. This page explains that trade-off, when it fits, and how the tool
+compares to others.</p>
 <section id="the-philosophy">
 <h2>The Philosophy<a class="headerlink" href="#the-philosophy" title="Link to this heading">#</a></h2>
 <p>Most web frameworks optimize for flexibility. They give you middleware stacks,
-ORM layers, routing DSLs, template engines, and configuration files — all
-designed to handle any scenario you might encounter.</p>
+ORM layers, routing DSLs, template engines, and configuration files. All of that
+handles any scenario you might meet.</p>
 <p>Bialet optimizes for <strong>getting things done on a single server</strong>. It bundles the
-HTTP server, the database, and the language runtime into one binary. Your app
-is a directory of <code class="docutils literal notranslate"><span class="pre">.wren</span></code> files and a SQLite database. That’s it.</p>
-<p>If your needs fit within Bialet’s scope, you get an experience that is hard to
-assemble elsewhere: zero-config development, single-command deployment, and no
-dependency management.</p>
-<p>If your needs grow beyond that scope, you’ll want a different tool — and that’s
-okay.</p>
+HTTP server, the database, and the language runtime into one binary. Your app is
+a directory of <code class="docutils literal notranslate"><span class="pre">.wren</span></code> files and a SQLite database. That is all.</p>
+<p>If your needs fit Bialet’s scope, you get an experience that is hard to assemble
+elsewhere. Development needs no configuration, deployment takes one command, and
+you manage no dependencies.</p>
+<p>If your needs grow beyond that scope, use a different tool. That is a fine
+outcome.</p>
 </section>
 <section id="when-to-use-bialet">
 <h2>When to Use Bialet<a class="headerlink" href="#when-to-use-bialet" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><strong>Prototypes and MVPs</strong> — Go from idea to working app in minutes. No setup,
-no boilerplate.</p></li>
-<li><p><strong>Internal tools and dashboards</strong> — Admin panels, reporting UIs, data
-browsers. The database is already there.</p></li>
-<li><p><strong>Simple CRUD applications</strong> — Blogs, polls, task trackers, form-based apps.</p></li>
-<li><p><strong>Learning web development</strong> — Skip the configuration and focus on HTML,
-SQL, and basic programming concepts.</p></li>
-<li><p><strong>Single-server deployments</strong> — Small to medium traffic sites on a VPS or
+<li><p><strong>Prototypes and MVPs.</strong> Go from idea to working app in minutes, with no
+setup and no boilerplate.</p></li>
+<li><p><strong>Internal tools and dashboards.</strong> Admin panels, reporting UIs, data browsers.
+The database is already there.</p></li>
+<li><p><strong>Simple CRUD applications.</strong> Blogs, polls, task trackers, form-based apps.</p></li>
+<li><p><strong>Learning web development.</strong> Skip the configuration and focus on HTML, SQL,
+and basic programming.</p></li>
+<li><p><strong>Single-server deployments.</strong> Small to medium traffic sites on a VPS or
 shared host.</p></li>
 </ul>
 </section>
 <section id="when-not-to-use-bialet">
 <h2>When NOT to Use Bialet<a class="headerlink" href="#when-not-to-use-bialet" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><strong>High-traffic public sites</strong> — Bialet is a single-process server. It can’t
-distribute load across multiple machines.</p></li>
-<li><p><strong>Real-time applications</strong> — No WebSocket or Server-Sent Events support.
-Polling works for simple cases, but it’s not ideal.</p></li>
-<li><p><strong>Large teams with existing infrastructure</strong> — If you already have
-PostgreSQL, Redis, and a CI pipeline, Bialet’s simplicity isn’t buying you
-much.</p></li>
-<li><p><strong>Microservices</strong> — Bialet is designed for monolithic apps on a single
-server.</p></li>
-<li><p><strong>Heavily interactive UIs</strong> — Drag-and-drop editors, optimistic updates, and
+<li><p><strong>High-traffic public sites.</strong> Bialet is a single-process server, so it cannot
+distribute load across machines.</p></li>
+<li><p><strong>Real-time applications.</strong> There is no WebSocket or Server-Sent Events
+support. Polling works for simple cases, but it is not ideal.</p></li>
+<li><p><strong>Large teams with existing infrastructure.</strong> If you already run PostgreSQL,
+Redis, and a CI pipeline, Bialet’s simplicity buys you little.</p></li>
+<li><p><strong>Microservices.</strong> Bialet targets monolithic apps on a single server.</p></li>
+<li><p><strong>Heavily interactive UIs.</strong> Drag-and-drop editors, optimistic updates, and
 offline support need client-side state. Bialet re-renders the page instead.</p></li>
-<li><p><strong>Complex auth flows</strong> — Bialet supports basic auth and sessions, but not
+<li><p><strong>Complex auth flows.</strong> Bialet supports basic auth and sessions, but not
 OAuth, SAML, or multi-factor authentication out of the box.</p></li>
 </ul>
 </section>
 <section id="the-language-bet">
 <h2>The Language Bet<a class="headerlink" href="#the-language-bet" title="Link to this heading">#</a></h2>
 <p>Embedding Wren is the decision that makes Bialet Bialet. The VM is small,
-dependency-free C, so it links into the same binary as the server and SQLite;
-the language is class-based and object-oriented, so HTML, SQL, and application
-logic live in one file without a build step.</p>
-<p>It is also the biggest thing Bialet asks of you. There is no package registry,
-no LSP or autocomplete yet, and most developers have never written Wren. The
-<a class="reference internal" href="wren.html#what-wren-costs-you"><span class="std std-ref">Wren guide</span></a> states those costs plainly, and
-<a class="reference internal" href="wren.html#wren-for-javascript-and-python-developers"><span class="std std-ref">Wren for JavaScript and Python
-developers</span></a> is most of the
-mapping you need to start.</p>
+dependency-free C, so it links into the same binary as the server and SQLite.
+The language is class-based and object-oriented, so HTML, SQL, and application
+logic live in one file with no build step.</p>
+<p>It is also the biggest thing Bialet asks of you. There is no package registry and
+no LSP or autocomplete yet. Most developers have never written Wren. The <a class="reference internal" href="wren.html#what-wren-costs-you"><span class="std std-ref">Wren
+guide</span></a> states those costs plainly. <a class="reference internal" href="wren.html#wren-for-javascript-and-python-developers"><span class="std std-ref">Wren for
+JavaScript and Python
+developers</span></a> covers most of
+the mapping you need to start.</p>
 </section>
 <section id="comparisons">
 <h2>Comparisons<a class="headerlink" href="#comparisons" title="Link to this heading">#</a></h2>
 <section id="bialet-vs-react-next-js">
 <h3>Bialet vs. React / Next.js<a class="headerlink" href="#bialet-vs-react-next-js" title="Link to this heading">#</a></h3>
-<p>React is a client-side UI library; Next.js is the framework around it, adding
-routing, server rendering, and a build pipeline. Both are built to ship a
-JavaScript application to the browser and keep it running there. Bialet renders
-HTML on the server for every request and sends no component runtime at all.</p>
+<p>React is a client-side UI library. Next.js is the framework around it, adding
+routing, server rendering, and a build pipeline. Both exist to ship a JavaScript
+application to the browser and keep it running there. Bialet renders HTML on the
+server for every request and sends no component runtime.</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p></p></th>
@@ -581,26 +579,25 @@ HTML on the server for every request and sends no component runtime at all.</p>
 </tr>
 <tr class="row-even"><td><p>Ecosystem</p></td>
 <td><p>Minimal</p></td>
-<td><p>npm — the largest in web development</p></td>
+<td><p>npm, the largest in web development</p></td>
 </tr>
 </tbody>
 </table>
 </div>
 <p>React wins wherever the page has to react without a round trip: rich forms,
 in-place editing, shared client state, offline behavior. It also wins on hiring
-and libraries. Next.js pulls rendering back to the server, which narrows the
-gap, but you still own the toolchain, the hydration model, and the bundle.
-Bialet’s inline HTML looks like JSX at a glance — <a class="reference internal" href="jsx-migration.html"><span class="std std-doc">JSX to
-Bialet</span></a> lists the differences that matter when porting.</p>
+and libraries. Next.js pulls rendering back to the server, which narrows the gap.
+You still own the toolchain, the hydration model, and the bundle. Bialet’s
+inline HTML looks like JSX at a glance. <a class="reference internal" href="jsx-migration.html"><span class="std std-doc">JSX to Bialet</span></a> lists
+the differences that matter when you port.</p>
 </section>
 <section id="bialet-vs-vue">
 <h3>Bialet vs. Vue<a class="headerlink" href="#bialet-vs-vue" title="Link to this heading">#</a></h3>
-<p>Vue is the gentler of the two mainstream client frameworks: single-file
+<p>Vue is the gentler of the two mainstream client frameworks. It has single-file
 components, a reactivity system, and Nuxt for server rendering. The difference
-from Bialet isn’t syntax — it’s where state lives. In Vue the page is a
-component tree kept up to date in the browser; in Bialet the page is
-regenerated on the server and the state is whatever is in the database and the
-URL.</p>
+from Bialet is not syntax, it is where state lives. A Vue page is a component
+tree kept up to date in the browser. A Bialet page is regenerated on the server,
+and the state is whatever sits in the database and the URL.</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p></p></th>
@@ -648,19 +645,19 @@ URL.</p>
 </tbody>
 </table>
 </div>
-<p>For tables, forms, and links — most internal tools — Bialet does the same job
-with no build step and no hydration. When you need live filtering, in-place
-edits, or a genuinely app-like screen, Vue is the lighter of the two SPA
-frameworks, but it is still an SPA. A server-rendered Nuxt app sits closest to
-Bialet; the price is the toolchain you were trying to avoid.</p>
+<p>For tables, forms, and links, which covers most internal tools, Bialet does the
+same job with no build step and no hydration. Live filtering, in-place edits, or
+a genuinely app-like screen call for an SPA. Vue is the lighter of the two, but
+it is still an SPA. A server-rendered Nuxt app sits closest to Bialet, and the
+price is the toolchain you were trying to avoid.</p>
 </section>
 <section id="bialet-vs-static-site-generators">
 <h3>Bialet vs. Static Site Generators<a class="headerlink" href="#bialet-vs-static-site-generators" title="Link to this heading">#</a></h3>
 <p>Static site generators (Hugo, Jekyll, Eleventy) produce HTML files at build
 time. Bialet generates HTML at request time and includes a database.</p>
-<p>If your site has no dynamic data and no forms, use a static site generator.
-If you need a database, forms, or user-specific content, Bialet is the
-lighter alternative to a full backend framework.</p>
+<p>If your site has no dynamic data and no forms, use a static site generator. If
+you need a database, forms, or per-user content, Bialet is the lighter
+alternative to a full backend framework.</p>
 </section>
 <section id="bialet-vs-php">
 <h3>Bialet vs. PHP<a class="headerlink" href="#bialet-vs-php" title="Link to this heading">#</a></h3>
@@ -706,18 +703,18 @@ directory and serve them immediately. Both embed logic in HTML.</p>
 </table>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">pdo_sqlite</span></code> is compiled into most PHP builds, so “PHP with SQLite” is a real
-one-file setup that needs no database server. What Bialet adds is the
-executable: no web server to configure, no php.ini, no FPM worker pool, and no
-Composer step. What PHP adds is a hosting industry, a large ecosystem, and
-plenty of people who already know it.</p>
-<p>PHP wins on ecosystem, hiring, and hosting. Bialet wins on one artifact that
-runs the same way on every machine.</p>
+one-file setup that needs no database server. Bialet adds the executable. There
+is no web server to configure, no php.ini, no FPM worker pool, and no Composer
+step. PHP adds a hosting industry, a large ecosystem, and plenty of people who
+already know it.</p>
+<p>PHP wins on ecosystem, hiring, and hosting. Bialet wins on one artifact that runs
+the same way on every machine.</p>
 </section>
 <section id="bialet-vs-go">
 <h3>Bialet vs. Go<a class="headerlink" href="#bialet-vs-go" title="Link to this heading">#</a></h3>
 <p>Go is the closest match on deployment: one static binary, an HTTP server in the
-standard library, <code class="docutils literal notranslate"><span class="pre">database/sql</span></code>, and <code class="docutils literal notranslate"><span class="pre">html/template</span></code>. If a single binary is
-the whole argument, Go already wins.</p>
+standard library, <code class="docutils literal notranslate"><span class="pre">database/sql</span></code>, and <code class="docutils literal notranslate"><span class="pre">html/template</span></code>. If a single binary is the
+whole argument, Go already wins.</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p></p></th>
@@ -759,15 +756,15 @@ the whole argument, Go already wins.</p>
 </div>
 <p>Go is the better tool when you need real parallelism, a typed codebase, or a
 library for everything. Bialet is the better tool when you want to edit a
-<code class="docutils literal notranslate"><span class="pre">.wren</span></code> file and refresh, keep one small binary, and not think about
-compilation or dependencies at all.</p>
+<code class="docutils literal notranslate"><span class="pre">.wren</span></code> file and refresh. It also wins when you want one small binary and no
+compilation or dependency work at all.</p>
 </section>
 <section id="bialet-vs-pocketbase">
 <h3>Bialet vs. PocketBase<a class="headerlink" href="#bialet-vs-pocketbase" title="Link to this heading">#</a></h3>
 <p>PocketBase is also a single executable with SQLite behind it, but it is a
-backend-as-a-service, not a template engine. It ships an admin UI, a collection
-editor, auth, file storage, REST and realtime APIs, and a JavaScript SDK.
-Bialet ships a language and expects you to write the HTML.</p>
+backend as a service, not a template engine. It ships an admin UI, a collection
+editor, auth, file storage, REST and realtime APIs, and a JavaScript SDK. Bialet
+ships a language and expects you to write the HTML.</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p></p></th>
@@ -807,19 +804,19 @@ Bialet ships a language and expects you to write the HTML.</p>
 </tbody>
 </table>
 </div>
-<p>Choose PocketBase when you want a ready-made backend and a JavaScript
-frontend. Choose Bialet when the app is server-rendered pages and you want to
-write the HTML and SQL yourself.</p>
+<p>Choose PocketBase when you want a ready-made backend and a JavaScript frontend.
+Choose Bialet when the app is server-rendered pages and you want to write the
+HTML and the SQL yourself.</p>
 </section>
 <section id="bialet-vs-express-flask">
 <h3>Bialet vs. Express / Flask<a class="headerlink" href="#bialet-vs-express-flask" title="Link to this heading">#</a></h3>
 <p>Express and Flask are deliberately minimal: you add only what the app needs. A
-minimal Express app can return HTML strings and talk to SQLite through a
-driver; Flask ships Jinja2, and Python’s standard library already has
-<code class="docutils literal notranslate"><span class="pre">sqlite3</span></code>. Neither requires an ORM or a database server.</p>
+minimal Express app can return HTML strings and talk to SQLite through a driver.
+Flask ships Jinja2, and Python’s standard library already has <code class="docutils literal notranslate"><span class="pre">sqlite3</span></code>. Neither
+requires an ORM or a database server.</p>
 <p>What neither includes is the wiring: sessions with CSRF protection, database
-migrations, a request/response API, and a deployment story. Bialet’s difference
-is that all of it is in the binary and already connected.</p>
+migrations, a request and response API, and a deployment story. Bialet’s
+difference is that all of it sits in the binary and is already connected.</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p></p></th>
@@ -870,19 +867,18 @@ already know. Bialet gives you fewer decisions and fewer moving parts.</p>
 <h3>Bialet vs. HTMX plus a backend<a class="headerlink" href="#bialet-vs-htmx-plus-a-backend" title="Link to this heading">#</a></h3>
 <p>If SPA complexity is the problem but a new language is not worth it, HTMX in
 front of Flask, Express, or Go gives you partial updates without a JavaScript
-build. That is a legitimate answer, and Bialet does not beat it on flexibility:
-you keep a language and ecosystem you already know.</p>
-<p>Bialet differs in what is already assembled — server, database, sessions, CSRF,
-migrations — and in rendering whole pages by default instead of fragments. If
-you already have a backend you like, adding HTMX is less work than adopting
-Bialet. If you are starting from nothing on one server, Bialet removes more
-pieces.</p>
+build. That is a legitimate answer, and Bialet does not beat it on flexibility.
+You keep a language and an ecosystem you already know.</p>
+<p>Bialet differs in what is already assembled: server, database, sessions, CSRF,
+migrations. It also renders whole pages by default instead of fragments. If you
+already have a backend you like, adding HTMX is less work than adopting Bialet.
+If you start from nothing on one server, Bialet removes more pieces.</p>
 </section>
 <section id="bialet-vs-django-rails">
 <h3>Bialet vs. Django / Rails<a class="headerlink" href="#bialet-vs-django-rails" title="Link to this heading">#</a></h3>
 <p>Django and Rails are full-stack frameworks with ORMs, admin interfaces,
-migrations, and extensive ecosystems. Bialet is full-stack in a different way:
-it bundles the essentials, nothing more.</p>
+migrations, and extensive ecosystems. Bialet is full-stack in a different way: it
+bundles the essentials and nothing more.</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p></p></th>
@@ -918,14 +914,14 @@ it bundles the essentials, nothing more.</p>
 </tbody>
 </table>
 </div>
-<p>If you’re building a complex, long-lived application with a team, Django or
-Rails are better choices. If you’re building something simple today, Bialet
-gets you there faster.</p>
+<p>If you build a complex, long-lived application with a team, Django or Rails are
+better choices. If you build something simple today, Bialet gets you there
+faster.</p>
 </section>
 </section>
 <section id="the-trade-off">
 <h2>The Trade-off<a class="headerlink" href="#the-trade-off" title="Link to this heading">#</a></h2>
-<p>Bialet is intentionally limited. It doesn’t have:</p>
+<p>Bialet is intentionally limited. It does not have:</p>
 <ul class="simple">
 <li><p>Multi-server horizontal scaling</p></li>
 <li><p>WebSockets</p></li>
@@ -935,8 +931,8 @@ gets you there faster.</p>
 <li><p>An ORM</p></li>
 <li><p>OAuth or social login</p></li>
 </ul>
-<p>What it does have is <strong>everything you need to build a data-driven website in
-a single binary</strong>. For many projects, that’s exactly the right trade-off.</p>
+<p>What it does have is <strong>everything you need to build a data-driven website in a
+single binary</strong>. For many projects, that is exactly the right trade-off.</p>
 </section>
 </section>
 

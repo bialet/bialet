@@ -11,10 +11,10 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://bialet.dev/getting-started/index.html" />
 <meta property="og:site_name" content="Bialet" />
-<meta property="og:description" content="In this tutorial we’ll build a working poll application with Bialet. You’ll learn how to write Wren files, query a SQLite database, handle form submissions, and render dynamic HTML — all with zero ..." />
+<meta property="og:description" content="In this tutorial we’ll build a working poll application with Bialet. You’ll learn how to write Wren files, query a SQLite database, handle form submissions, and render dynamic HTML: all with zero c..." />
 <meta property="og:image" content="https://bialet.dev/_static/og-image.png" />
 <meta property="og:image:alt" content="Bialet" />
-<meta name="description" content="In this tutorial we’ll build a working poll application with Bialet. You’ll learn how to write Wren files, query a SQLite database, handle form submissions, and render dynamic HTML — all with zero ..." />
+<meta name="description" content="In this tutorial we’ll build a working poll application with Bialet. You’ll learn how to write Wren files, query a SQLite database, handle form submissions, and render dynamic HTML: all with zero c..." />
 
     <title>Getting Started &#8212; Bialet</title>
   
@@ -58,7 +58,7 @@
     <script src="../_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="../_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'getting-started/index';</script>
-    <script defer="defer" src="../_static/ai-prompt.js?v=818dd914"></script>
+    <script defer="defer" src="../_static/ai-prompt.js?v=49067433"></script>
     <script defer="defer" src="../_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="../_static/favicon.ico"/>
     <link rel="index" title="Index" href="../genindex.html" />
@@ -67,7 +67,7 @@
     <link rel="prev" title="Quick start: a guestbook" href="../quickstart.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.4" />
+  <meta name="docsearch:version" content="1.4.6" />
   </head>
   
   
@@ -457,7 +457,7 @@
 <h1>Getting Started<a class="headerlink" href="#getting-started" title="Link to this heading">#</a></h1>
 <p>In this tutorial we’ll build a working poll application with Bialet. You’ll
 learn how to write <a class="reference internal" href="../wren.html"><span class="std std-doc">Wren</span></a> files, query a SQLite database, handle
-form submissions, and render dynamic HTML — all with zero configuration.</p>
+form submissions, and render dynamic HTML: all with zero configuration.</p>
 <div class="tip admonition">
 <p class="admonition-title">Building with an AI assistant instead?</p>
 <p>Paste the <a class="reference internal" href="../ai-prompt.html"><span class="std std-doc">AI Coding Prompt</span></a> into Claude, ChatGPT, or Cursor,
@@ -469,7 +469,7 @@ what you want to build.</p>
 <blockquote>
 <div><p>ℹ️ <strong>Bialet has no router to configure.</strong> Every <code class="docutils literal notranslate"><span class="pre">.wren</span></code> file is a URL at the
 same path, just like a static HTML file: <code class="docutils literal notranslate"><span class="pre">about.wren</span></code> → <code class="docutils literal notranslate"><span class="pre">/about</span></code>.</p>
-<p>Dynamic data lives in the query string or the path — both are equal:
+<p>Dynamic data lives in the query string or the path, both are equal:
 <code class="docutils literal notranslate"><span class="pre">article.wren</span></code> → <code class="docutils literal notranslate"><span class="pre">/article?id=123</span></code> with <code class="docutils literal notranslate"><span class="pre">var</span> <span class="pre">id</span> <span class="pre">=</span> <span class="pre">Request.get(&quot;id&quot;)</span></code>, or
 <code class="docutils literal notranslate"><span class="pre">/article/my-post</span></code> with <code class="docutils literal notranslate"><span class="pre">var</span> <span class="pre">slug</span> <span class="pre">=</span> <span class="pre">Request.route(0)</span></code>. Keep routes
 shallow; Bialet discourages complex routing. See
@@ -485,9 +485,9 @@ chapter-by-chapter tour.</p>
 <p>A simple poll that lets users vote “Yes” or “No” and see live results with
 percentage bars. <a class="reference external" href="https://poll.bialet.dev/">Check it live</a>.</p>
 <ul class="simple">
-<li><p><strong>Vote page</strong> — Form with radio buttons, styled with Tailwind</p></li>
-<li><p><strong>Results page</strong> — Progress bars showing vote distribution</p></li>
-<li><p><strong>Database</strong> — SQLite table for poll options and vote counts</p></li>
+<li><p><strong>Vote page</strong>: Form with radio buttons, styled with Tailwind</p></li>
+<li><p><strong>Results page</strong>: Progress bars showing vote distribution</p></li>
+<li><p><strong>Database</strong>: SQLite table for poll options and vote counts</p></li>
 </ul>
 <p><img alt="Poll Vote" src="../_images/poll-vote.png" />
 <img alt="Poll Results" src="../_images/poll-results.png" /></p>

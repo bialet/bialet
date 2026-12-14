@@ -172,6 +172,20 @@ your Wren code. There is no stack to assemble around it.
 
 ----
 
+A page is a file
+----------------
+
+A route is a Wren file at the matching path. Whatever it returns is the
+response body, and HTML literals are escaped for you:
+
+.. code-block:: wren
+
+   // index.wren
+   var name = Request.get("name") || "world"
+   return <h1>Hello, {{ name }}!</h1>
+
+----
+
 What it costs
 -------------
 
@@ -239,9 +253,9 @@ Built with Bialet
 
 `dev.ar <https://home.dev.ar/>`_ is a free ``.dev.ar`` subdomain service
 running on Bialet: server-rendered pages, a session login, and a redirect
-dashboard. Over 22 days it served about 160,000 requests — two-thirds of them
-scanner traffic answered with a 403 or 404 — with fewer than 0.1% 5xx
-responses. :doc:`showcase`
+dashboard. Over 22 days it served about 160,000 requests. Two-thirds of them
+were scanner traffic, answered with a 403 or 404. Fewer than 0.1% of the
+responses were 5xx. :doc:`showcase`
 
 .. raw:: html
 

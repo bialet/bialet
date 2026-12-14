@@ -60,9 +60,10 @@ sudo install -d -o app  -g app  -m 0700 /srv/app/shared
 sudo -u app sh -c 'umask 0077; openssl rand -hex 32 > /srv/app/shared/secret.key'
 ```
 
-The key file holds 64 hex characters (the AES-256 key) or a passphrase, must
-resolve outside the app root, and is refused at startup if it is empty, over
-4 KB, or inside the tree ([Encrypted Values at Rest](security.md#encrypted-values-at-rest)).
+The key file holds 64 hex characters (the AES-256 key) or a passphrase of at
+least 16 bytes, must resolve outside the app root, and is refused at startup if
+it is empty, shorter than 16 bytes, over 4 KB, or inside the tree
+([Encrypted Values at Rest](security.md#encrypted-values-at-rest)).
 
 Bialet creates a new database and a new `-l` log with mode `0600` itself, and
 SQLite gives `-wal`/`-shm` the database's mode, so those do not depend on the
@@ -242,8 +243,8 @@ never compresses a body: both are the proxy's job, which is why the block above
 sets `gzip`. Do not compress a page that renders a secret next to reflected
 input (see the compression pitfall in
 [Static Files](deployment.md#static-files)). To cache too, either serve a public
-asset directory from nginx — releases are immutable, so hashed asset filenames
-can take a long `max-age` — or enable `proxy_cache`;
+asset directory from nginx (releases are immutable, so hashed asset filenames
+can take a long `max-age`) or enable `proxy_cache`;
 [Static Files](deployment.md#static-files) has the two shapes and the
 configuration that is wrong. Do not add
 `proxy_ignore_headers Cache-Control`: Bialet marks every Wren response
@@ -365,7 +366,7 @@ spans releases.
 ## Pitfalls
 
 > ⚠️ Pitfall: a database or log inside the app root is public unless its name
-> starts with `_` or `.` — Bialet exits with status 11 otherwise, and
+> starts with `_` or `.`: Bialet exits with status 11 otherwise, and
 > `.well-known` counts as public. That is why `-d`, `-l`, and `-k` are absolute
 > paths into `shared/`; do not make them relative.
 

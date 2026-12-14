@@ -11,10 +11,10 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://bialet.dev/markdown.html" />
 <meta property="og:site_name" content="Bialet" />
-<meta property="og:description" content="Bialet renders Markdown to HTML with a built-in parser. No external library, no bundler — the renderer ships inside the binary. Rendering Markdown: Four methods on the Markdown class: Use the resul..." />
+<meta property="og:description" content="Bialet renders Markdown to HTML with a built-in parser. No external library, no bundler: the renderer ships inside the binary. Rendering Markdown: Four methods on the Markdown class: Use the result..." />
 <meta property="og:image" content="https://bialet.dev/_static/og-image.png" />
 <meta property="og:image:alt" content="Bialet" />
-<meta name="description" content="Bialet renders Markdown to HTML with a built-in parser. No external library, no bundler — the renderer ships inside the binary. Rendering Markdown: Four methods on the Markdown class: Use the resul..." />
+<meta name="description" content="Bialet renders Markdown to HTML with a built-in parser. No external library, no bundler: the renderer ships inside the binary. Rendering Markdown: Four methods on the Markdown class: Use the result..." />
 
     <title>Markdown &#8212; Bialet</title>
   
@@ -58,7 +58,7 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'markdown';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=818dd914"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=49067433"></script>
     <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
@@ -67,7 +67,7 @@
     <link rel="prev" title="Forms" href="forms.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.4" />
+  <meta name="docsearch:version" content="1.4.6" />
   </head>
   
   
@@ -458,7 +458,7 @@
   <section id="markdown">
 <h1>Markdown<a class="headerlink" href="#markdown" title="Link to this heading">#</a></h1>
 <p>Bialet renders Markdown to HTML with a built-in parser. No external library,
-no bundler — the renderer ships inside the binary.</p>
+no bundler: the renderer ships inside the binary.</p>
 <section id="rendering-markdown">
 <h2>Rendering Markdown<a class="headerlink" href="#rendering-markdown" title="Link to this heading">#</a></h2>
 <p>Four methods on the <code class="docutils literal notranslate"><span class="pre">Markdown</span></code> class:</p>
@@ -475,7 +475,7 @@ no bundler — the renderer ships inside the binary.</p>
 <span class="k">var</span><span class="w"> </span><span class="n">meta</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Markdown</span><span class="o">.</span><span class="n">meta</span><span class="p">(</span><span class="s2">"cards/01.md"</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>Use the result anywhere a string works — interpolate it into a page:</p>
+<p>Use the result anywhere a string works: interpolate it into a page:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">return</span><span class="w"> </span><span class="x">&lt;main&gt;</span>
 <span class="x">  {{ Markdown.file("docs/readme.md") }}</span>
 <span class="x">&lt;/main&gt;</span>
@@ -574,7 +574,7 @@ content, and <code class="docutils literal notranslate"><span class="pre">Markdo
 </div>
 <p>CommonMark and GitHub Flavored Markdown are <strong>not</strong> fully supported. Syntax
 outside this list (footnotes, task lists, strikethrough, nested lists) is not
-rendered — it comes through as plain text. Test your Markdown against the
+rendered: it comes through as plain text. Test your Markdown against the
 renderer before relying on it.</p>
 </section>
 <section id="security">
@@ -613,8 +613,8 @@ value.</p>
 list only decides which files the HTTP server will serve. It does <strong>not</strong>
 restrict <code class="docutils literal notranslate"><span class="pre">Markdown.file()</span></code>, <code class="docutils literal notranslate"><span class="pre">Markdown.list()</span></code> or <code class="docutils literal notranslate"><span class="pre">Markdown.meta()</span></code>: a root-level
 <code class="docutils literal notranslate"><span class="pre">README.md</span></code> or <code class="docutils literal notranslate"><span class="pre">AGENTS.md</span></code> is ignored over HTTP but still readable and listable
-from Wren. (Root-level Markdown is hidden by a built-in rule — uppercase
-initial, <code class="docutils literal notranslate"><span class="pre">.md</span></code> suffix — that <code class="docutils literal notranslate"><span class="pre">-i</span></code> does not touch; nested Markdown is served.)
+from Wren. Root-level Markdown is hidden by a built-in rule (uppercase initial, <code class="docutils literal notranslate"><span class="pre">.md</span></code>
+suffix) that <code class="docutils literal notranslate"><span class="pre">-i</span></code> does not touch, and nested Markdown is served.
 Do not put secrets in a public-named Markdown file. Name it with a leading <code class="docutils literal notranslate"><span class="pre">_</span></code>
 or <code class="docutils literal notranslate"><span class="pre">.</span></code>, or pass only values from an allow-list to the Markdown API.</p>
 <p><strong>Front matter is skipped by <code class="docutils literal notranslate"><span class="pre">Markdown.file()</span></code>, not parsed into the output.</strong> A
@@ -622,8 +622,8 @@ leading <code class="docutils literal notranslate"><span class="pre">---</span><
 read its keys; the renderer never includes them.</p>
 <p><strong>Converting the rendered HTML to a <code class="docutils literal notranslate"><span class="pre">String</span></code> loses its safe marker.</strong>
 <code class="docutils literal notranslate"><span class="pre">Markdown.file()</span></code> returns an <code class="docutils literal notranslate"><span class="pre">HtmlNode</span></code>, which <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code> inserts verbatim. As soon
-as you turn it into a plain <code class="docutils literal notranslate"><span class="pre">String</span></code> — with <code class="docutils literal notranslate"><span class="pre">.toString</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;%(...)&quot;</span></code>, or
-<code class="docutils literal notranslate"><span class="pre">.split(...)</span></code> — the value is ordinary text again and <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code> escapes its tags.
+as you turn it into a plain <code class="docutils literal notranslate"><span class="pre">String</span></code> (with <code class="docutils literal notranslate"><span class="pre">.toString</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;%(...)&quot;</span></code>, or
+<code class="docutils literal notranslate"><span class="pre">.split(...)</span></code>), the value is ordinary text again and <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code> escapes its tags.
 Re-mark the piece you want to render with <code class="docutils literal notranslate"><span class="pre">.raw</span></code>:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Split a post at &lt;!--more--&gt; and render the first part inline</span>
 <span class="k">var</span><span class="w"> </span><span class="n">chunks</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Markdown</span><span class="o">.</span><span class="n">file</span><span class="p">(</span><span class="s2">"post.md"</span><span class="p">)</span><span class="o">.</span><span class="n">toString</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"&lt;!--more--&gt;"</span><span class="p">)</span>

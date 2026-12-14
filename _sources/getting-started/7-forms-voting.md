@@ -20,7 +20,7 @@ class Poll {
 ```
 
 - `construct new()` defines the constructor
-- `options` is a getter — called like a property: `poll.options`
+- `options` is a getter, called like a property: `poll.options`
 - `vote(opt)` takes the poll option ID and increments its vote count
 
 ## Build the vote form
@@ -52,7 +52,7 @@ return Template.layout(
 
 ## Handle the form POST
 
-Handle form submission on the same page — show errors inline, then redirect
+Handle form submission on the same page: show errors inline, then redirect
 on success:
 
 ```wren
@@ -76,7 +76,7 @@ return Template.layout(
 
 Key points:
 - `Request.isPost` detects form submissions
-- `Request.post("vote")` reads the submitted value — use `|| ""` since it returns `null` when missing
+- `Request.post("vote")` reads the submitted value: use `|| ""` since it returns `null` when missing
 - `Response.redirect("/results")` sends the browser to the results page
 - `return` after redirect stops further script execution
 

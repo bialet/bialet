@@ -11,10 +11,10 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://bialet.dev/security.html" />
 <meta property="og:site_name" content="Bialet" />
-<meta property="og:description" content="Bialet keeps the framework small, and that extends to security:{{ }} interpolation escapes output by default, and there is no ORM hiding your SQL — you write the queries yourself. The sharp edges a..." />
+<meta property="og:description" content="Bialet keeps the framework small, and that extends to security:{{ }} interpolation escapes output by default, and there is no ORM hiding your SQL: you write the queries yourself. The sharp edges ar..." />
 <meta property="og:image" content="https://bialet.dev/_static/og-image.png" />
 <meta property="og:image:alt" content="Bialet" />
-<meta name="description" content="Bialet keeps the framework small, and that extends to security:{{ }} interpolation escapes output by default, and there is no ORM hiding your SQL — you write the queries yourself. The sharp edges a..." />
+<meta name="description" content="Bialet keeps the framework small, and that extends to security:{{ }} interpolation escapes output by default, and there is no ORM hiding your SQL: you write the queries yourself. The sharp edges ar..." />
 
     <title>Security &#8212; Bialet</title>
   
@@ -58,7 +58,7 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'security';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=818dd914"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=49067433"></script>
     <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
@@ -67,7 +67,7 @@
     <link rel="prev" title="Live Reload" href="live-reload.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.4" />
+  <meta name="docsearch:version" content="1.4.6" />
   </head>
   
   
@@ -481,15 +481,15 @@
   <section id="security">
 <h1>Security<a class="headerlink" href="#security" title="Link to this heading">#</a></h1>
 <p>Bialet keeps the framework small, and that extends to security: <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code>
-interpolation escapes output by default, and there is no ORM hiding your SQL —
+interpolation escapes output by default, and there is no ORM hiding your SQL:
 you write the queries yourself. The sharp edges are explicit and few. This page
 is the central reference for keeping a Bialet app safe.</p>
 <p>Three rules cover most real-world damage:</p>
 <ol class="arabic simple">
-<li><p><strong>Trust <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code> to escape untrusted output</strong> — interpolation escapes by
+<li><p><strong>Trust <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code> to escape untrusted output</strong>: interpolation escapes by
 default. Mark intentionally-raw HTML with <code class="docutils literal notranslate"><span class="pre">HtmlNode</span></code> or <code class="docutils literal notranslate"><span class="pre">.raw</span></code>.</p></li>
-<li><p><strong>Parameterize SQL</strong> — never build a query from string concatenation.</p></li>
-<li><p><strong>Validate state-changing requests</strong> — check <code class="docutils literal notranslate"><span class="pre">Session.csrfOk</span></code> on POSTs.</p></li>
+<li><p><strong>Parameterize SQL</strong>: never build a query from string concatenation.</p></li>
+<li><p><strong>Validate state-changing requests</strong>: check <code class="docutils literal notranslate"><span class="pre">Session.csrfOk</span></code> on POSTs.</p></li>
 </ol>
 <section id="built-in-protections">
 <h2>Built-in Protections<a class="headerlink" href="#built-in-protections" title="Link to this heading">#</a></h2>
@@ -540,7 +540,7 @@ default. Mark intentionally-raw HTML with <code class="docutils literal notransl
 <section id="cross-site-scripting-xss">
 <h2>Cross-Site Scripting (XSS)<a class="headerlink" href="#cross-site-scripting-xss" title="Link to this heading">#</a></h2>
 <p>The <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code> interpolation <strong>escapes HTML by default</strong>. Any plain value you
-interpolate — a string from user input, the database, or a URL parameter — is
+interpolate (a string from user input, the database, or a URL parameter) is
 escaped before it reaches the page, in attribute values as well as element
 bodies:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">var</span><span class="w"> </span><span class="n">userInput</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"&lt;script&gt;alert('xss')&lt;/script&gt;"</span>
@@ -555,6 +555,24 @@ standalone helper <code class="docutils literal notranslate"><span class="pre">U
 </pre></div>
 </div>
 <blockquote>
+<div><p>⚠️ Pitfall: escaping is for HTML text and quoted attribute values, and it is
+<strong>not</strong> enough in these places:</p>
+<ul class="simple">
+<li><p><strong>Unquoted attributes.</strong> <code class="docutils literal notranslate"><span class="pre">&lt;input</span> <span class="pre">value={{</span> <span class="pre">x</span> <span class="pre">}}&gt;</span></code> with
+<code class="docutils literal notranslate"><span class="pre">x</span> <span class="pre">=</span> <span class="pre">&quot;x</span> <span class="pre">onfocus=alert(1)</span> <span class="pre">autofocus&quot;</span></code> becomes <code class="docutils literal notranslate"><span class="pre">value=x</span> <span class="pre">onfocus=...</span></code>: the
+space ends the value and the browser sees two more attributes. Always quote
+(<code class="docutils literal notranslate"><span class="pre">value=&quot;{{</span> <span class="pre">x</span> <span class="pre">}}&quot;</span></code>).</p></li>
+<li><p><strong>JavaScript and CSS.</strong> A <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">x</span> <span class="pre">}}</span></code> inside <code class="docutils literal notranslate"><span class="pre">onclick=&quot;go('{{</span> <span class="pre">x</span> <span class="pre">}}')&quot;</span></code> is
+HTML-escaped, then the browser <strong>decodes</strong> the entities before running the
+script, so <code class="docutils literal notranslate"><span class="pre">');alert(1);//</span></code> executes. Do not build script from interpolated
+data; put the value in a <code class="docutils literal notranslate"><span class="pre">data-</span></code> attribute and read it with
+<code class="docutils literal notranslate"><span class="pre">dataset</span></code>.</p></li>
+<li><p><strong>URLs.</strong> <code class="docutils literal notranslate"><span class="pre">href=&quot;{{</span> <span class="pre">x</span> <span class="pre">}}&quot;</span></code> with <code class="docutils literal notranslate"><span class="pre">javascript:</span></code> is still a script URL. An app
+that lets a user choose a link target has to validate the scheme itself;
+template escaping will not.</p></li>
+</ul>
+</div></blockquote>
+<blockquote>
 <div><p>⚠️ Pitfall: <strong>Do not add <code class="docutils literal notranslate"><span class="pre">.safe</span></code> inside <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code>.</strong> Since interpolation
 already escapes, <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">userInput.safe</span> <span class="pre">}}</span></code> escapes the text twice
 (<code class="docutils literal notranslate"><span class="pre">&amp;amp;lt;</span></code> instead of <code class="docutils literal notranslate"><span class="pre">&amp;lt;</span></code>). Drop <code class="docutils literal notranslate"><span class="pre">.safe</span></code> from templates.</p>
@@ -564,11 +582,11 @@ already escapes, <code class="docutils literal notranslate"><span class="pre">{{
 <p>Values that are already rendered HTML are marked with an <code class="docutils literal notranslate"><span class="pre">HtmlNode</span></code> and are
 left untouched by interpolation:</p>
 <ul class="simple">
-<li><p><strong>HTML string literals</strong> — <code class="docutils literal notranslate"><span class="pre">&lt;div&gt;...&lt;/div&gt;</span></code> evaluates to an <code class="docutils literal notranslate"><span class="pre">HtmlNode</span></code>.</p></li>
-<li><p><strong>Nested <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code> blocks</strong> — their result is an <code class="docutils literal notranslate"><span class="pre">HtmlNode</span></code>, so nesting
+<li><p><strong>HTML string literals</strong>: <code class="docutils literal notranslate"><span class="pre">&lt;div&gt;...&lt;/div&gt;</span></code> evaluates to an <code class="docutils literal notranslate"><span class="pre">HtmlNode</span></code>.</p></li>
+<li><p><strong>Nested <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code> blocks</strong>: their result is an <code class="docutils literal notranslate"><span class="pre">HtmlNode</span></code>, so nesting
 <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">outer</span> <span class="pre">}}</span></code> around inner markup does not double-escape it.</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">.raw</span></code></strong> — <code class="docutils literal notranslate"><span class="pre">&quot;&lt;b&gt;bold&lt;/b&gt;&quot;.raw</span></code> marks a string as safe HTML.</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">HtmlNode.new(...)</span></code></strong> — wrap a runtime string explicitly.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">.raw</span></code></strong>: <code class="docutils literal notranslate"><span class="pre">&quot;&lt;b&gt;bold&lt;/b&gt;&quot;.raw</span></code> marks a string as safe HTML.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">HtmlNode.new(...)</span></code></strong>: wrap a runtime string explicitly.</p></li>
 </ul>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">var</span><span class="w"> </span><span class="n">userText</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"&lt;script&gt;alert('xss')&lt;/script&gt;"</span>
 <span class="k">var</span><span class="w"> </span><span class="n">card</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="x">&lt;div class="card"&gt;&lt;p&gt;</span><span class="n">kept</span><span class="w"> </span><span class="x">&lt;b&gt;raw&lt;/b&gt;&lt;/p&gt;&lt;/div&gt;</span>
@@ -594,7 +612,7 @@ markup:</p>
 <blockquote>
 <div><p>⚠️ Pitfall: <code class="docutils literal notranslate"><span class="pre">HtmlNode</span></code> and <code class="docutils literal notranslate"><span class="pre">.raw</span></code> assert that the string is already safe.
 They do not sanitize JavaScript, CSS, or URLs. Never interpolate untrusted
-input into a <code class="docutils literal notranslate"><span class="pre">&lt;script&gt;</span></code> block or a <code class="docutils literal notranslate"><span class="pre">javascript:</span></code> URL — restructure the page
+input into a <code class="docutils literal notranslate"><span class="pre">&lt;script&gt;</span></code> block or a <code class="docutils literal notranslate"><span class="pre">javascript:</span></code> URL, restructure the page
 so it cannot happen.</p>
 </div></blockquote>
 </section>
@@ -603,7 +621,7 @@ so it cannot happen.</p>
 <p>The built-in Markdown parser escapes HTML <strong>only inside code blocks and inline
 code</strong>. Raw HTML in paragraphs, headings, and lists passes through unescaped,
 so rendering untrusted input with <code class="docutils literal notranslate"><span class="pre">Markdown.html()</span></code> can still produce XSS:</p>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// WRONG — raw HTML passes through to the output</span>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// WRONG: raw HTML passes through to the output</span>
 <span class="k">var</span><span class="w"> </span><span class="n">content</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Markdown</span><span class="o">.</span><span class="n">html</span><span class="p">(</span><span class="s2">"&lt;script&gt;alert('xss')&lt;/script&gt;"</span><span class="p">)</span>
 </pre></div>
 </div>
@@ -619,17 +637,17 @@ the <a class="reference internal" href="markdown.html"><span class="std std-doc"
 <p>Backtick Query objects use <strong>prepared statements</strong> with <code class="docutils literal notranslate"><span class="pre">?</span></code> placeholders.
 The query string and the values are sent to SQLite separately, so values
 cannot change the structure of the SQL.</p>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// CORRECT — parameterized</span>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// CORRECT: parameterized</span>
 <span class="sb">`SELECT * FROM users WHERE name = ? AND active = 1`</span><span class="o">.</span><span class="n">fetch</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
 
-<span class="c1">// CORRECT — multiple parameters</span>
+<span class="c1">// CORRECT: multiple parameters</span>
 <span class="sb">`INSERT INTO messages (text, session) VALUES (?, ?)`</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="n">msg</span><span class="p">,</span><span class="w"> </span><span class="nc">Session</span><span class="o">.</span><span class="n">id</span><span class="p">)</span>
 
-<span class="c1">// WRONG — never build SQL from strings</span>
+<span class="c1">// WRONG: never build SQL from strings</span>
 <span class="sb">`SELECT * FROM users WHERE name = '%(name)'`</span><span class="o">.</span><span class="n">fetch</span>
 </pre></div>
 </div>
-<p>You cannot concatenate or interpolate into a backtick Query object — the
+<p>You cannot concatenate or interpolate into a backtick Query object: the
 compiler rejects it. That constraint removes the most common injection path
 entirely. Stay inside it.</p>
 <p>Two places tempt people out of it:</p>
@@ -641,7 +659,7 @@ the <code class="docutils literal notranslate"><span class="pre">order()</span><
 </pre></div>
 </div>
 </li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">LIMIT</span></code> / <code class="docutils literal notranslate"><span class="pre">OFFSET</span></code>.</strong> These accept only integers. Parameterize them —
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">LIMIT</span></code> / <code class="docutils literal notranslate"><span class="pre">OFFSET</span></code>.</strong> These accept only integers. Parameterize them:
 never concatenate user input:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="sb">`SELECT * FROM products LIMIT ? OFFSET ?`</span><span class="o">.</span><span class="n">fetch</span><span class="p">([</span><span class="n">limit</span><span class="p">,</span><span class="w"> </span><span class="n">offset</span><span class="p">])</span>
 </pre></div>
@@ -662,7 +680,7 @@ Query examples.</p>
 <p>Bialet ships built-in CSRF tokens via <code class="docutils literal notranslate"><span class="pre">Session</span></code>. A token is generated per
 session, stored server-side, and rendered as a hidden form field. On
 submission, the token in the request is compared against the stored token
-using <code class="docutils literal notranslate"><span class="pre">Util.secureEquals</span></code> — a constant-time comparison that does not leak
+using <code class="docutils literal notranslate"><span class="pre">Util.secureEquals</span></code>: a constant-time comparison that does not leak
 timing information.</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">var</span><span class="w"> </span><span class="n">session</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Session</span><span class="o">.</span><span class="n">new</span><span class="p">()</span>
 <span class="k">var</span><span class="w"> </span><span class="n">verified</span>
@@ -725,13 +743,23 @@ attacks. Keep the explicit token check on any form that writes data.</p>
 </table>
 </div>
 <p>You can override any of these by passing an options map, for example
-<code class="docutils literal notranslate"><span class="pre">Cookie.set(&quot;pref&quot;,</span> <span class="pre">&quot;dark&quot;,</span> <span class="pre">{&quot;SameSite&quot;:</span> <span class="pre">&quot;Strict&quot;})</span></code>. Be careful overriding
-<code class="docutils literal notranslate"><span class="pre">HttpOnly</span></code> or <code class="docutils literal notranslate"><span class="pre">Secure</span></code> — both are there for a reason.</p>
+<code class="docutils literal notranslate"><span class="pre">Cookie.set(&quot;pref&quot;,</span> <span class="pre">&quot;dark&quot;,</span> <span class="pre">{&quot;SameSite&quot;:</span> <span class="pre">&quot;Strict&quot;})</span></code>. Option names are
+case-insensitive. Be careful overriding <code class="docutils literal notranslate"><span class="pre">HttpOnly</span></code> or <code class="docutils literal notranslate"><span class="pre">Secure</span></code>, both are there
+for a reason.</p>
+<p><code class="docutils literal notranslate"><span class="pre">Secure</span></code> is decided from the request’s <code class="docutils literal notranslate"><span class="pre">X-Forwarded-Proto</span></code>, which a client can
+set unless the proxy overwrites it. Behind a TLS-terminating proxy that does not
+guarantee the header, mark every cookie Secure explicitly:</p>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="nc">Cookie</span><span class="o">.</span><span class="n">forceSecure</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</pre></div>
+</div>
 <section id="regenerate-the-session-id-on-login">
 <h3>Regenerate the session id on login<a class="headerlink" href="#regenerate-the-session-id-on-login" title="Link to this heading">#</a></h3>
-<p>The session id is adopted from the client when it has a valid shape, so an
-attacker who plants an identifier before the victim logs in keeps reading the
-authenticated session unless the app rotates it:</p>
+<p>The session id is adopted only when this server issued it: an identifier that
+looks well formed but has no rows in <code class="docutils literal notranslate"><span class="pre">BIALET_SESSION</span></code> is discarded and replaced
+with a fresh one. Planting <code class="docutils literal notranslate"><span class="pre">BIALETSESSID=AAAA</span></code> before login therefore does not
+attach the victim to the attacker’s session.</p>
+<p>Rotating after login is still worth doing. It makes the pre-login identifier
+worthless and is what the documented login handler does:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nc">Util</span><span class="o">.</span><span class="n">verify</span><span class="p">(</span><span class="n">password</span><span class="p">,</span><span class="w"> </span><span class="n">user</span><span class="p">[</span><span class="s2">"password"</span><span class="p">]))</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="nc">Session</span><span class="o">.</span><span class="n">rotate</span><span class="p">()</span><span class="w">                 </span><span class="c1">// before any authenticated write</span>
 <span class="w">  </span><span class="nc">Session</span><span class="o">.</span><span class="n">new</span><span class="p">()</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="s2">"user_id"</span><span class="p">,</span><span class="w"> </span><span class="n">user</span><span class="p">[</span><span class="s2">"id"</span><span class="p">])</span>
@@ -740,8 +768,11 @@ authenticated session unless the app rotates it:</p>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">Session.rotate()</span></code> deletes the old id’s rows, mints a fresh 40-character id, and
-sets the cookie. An app that skips it is session-fixation vulnerable, and the
-CSRF token is stored under the same id, so the planter gets a valid token too.</p>
+sets the cookie. Only an id this server issued is ever adopted, so guessing one
+is worthless; planting a <em>real</em> identifier (cookie tossing from a sibling host,
+a shared domain) still attaches the victim to that session, which is what
+<code class="docutils literal notranslate"><span class="pre">rotate()</span></code> stops. Without it an anonymous session (a cart, a CSRF token issued
+before login) is carried into the logged-in one.</p>
 <p>Sessions are stored in SQLite in the <code class="docutils literal notranslate"><span class="pre">BIALET_SESSION</span></code> table. The session
 cookie (<code class="docutils literal notranslate"><span class="pre">BIALETSESSID</span></code> by default) holds only a 40-character random ID; all
 data lives server-side. Clear a session with <code class="docutils literal notranslate"><span class="pre">Session.destroy()</span></code>.</p>
@@ -798,15 +829,28 @@ value, so raising or lowering it needs no migration.</p>
 so those 100 ms are 100 ms in which nobody else is served. Hashing 50 users in
 a loop is a 5-second stall, not a 5-second startup; seed users once, not on
 every request.</p></li>
-<li><p><strong>An unthrottled login endpoint is a CPU-exhaustion vector.</strong> Every POST burns
-~100 ms whether or not the account exists. Throttle it (<a class="reference internal" href="#login-throttling">below</a>).</p></li>
+<li><p><strong>An unthrottled login endpoint is a CPU-exhaustion vector.</strong> Every verified
+attempt burns ~100 ms. Throttle it (<a class="reference internal" href="#login-throttling">below</a>).</p></li>
 </ul>
+<blockquote>
+<div><p>⚠️ Pitfall: <code class="docutils literal notranslate"><span class="pre">user</span> <span class="pre">&amp;&amp;</span> <span class="pre">Util.verify(password,</span> <span class="pre">user[&quot;password&quot;])</span></code> is a username
+oracle. When the user does not exist the <code class="docutils literal notranslate"><span class="pre">&amp;&amp;</span></code> short-circuits and the request
+returns in about a millisecond; when it does, the KDF runs for ~100 ms, and the
+difference tells an attacker which addresses are registered. If usernames are
+secret, verify against a fixed dummy hash on the miss so both paths cost the
+same:</p>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">var</span><span class="w"> </span><span class="nc">DUMMY</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"pbkdf2$600000$43c091ff44934c13a9e95332a26d058c$b980f3135aaabe051d8e26c914ba98df7349403113c425c6bee9eb22f126ae9a"</span>
+<span class="k">var</span><span class="w"> </span><span class="n">stored</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">user</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">user</span><span class="p">[</span><span class="s2">"password"</span><span class="p">]</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nc">DUMMY</span>
+<span class="k">var</span><span class="w"> </span><span class="n">ok</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Util</span><span class="o">.</span><span class="n">verify</span><span class="p">(</span><span class="n">password</span><span class="p">,</span><span class="w"> </span><span class="n">stored</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">user</span>
+</pre></div>
+</div>
+</div></blockquote>
 <blockquote>
 <div><p>⚠️ Pitfall: do not lower the iteration count because login <em>feels</em> slow. Fewer
 attempts is the fix; a cheaper hash is not. A hash that takes an attacker a
 second to crack is not protecting anything.</p>
 </div></blockquote>
-<p><code class="docutils literal notranslate"><span class="pre">Util.hash(null)</span></code> aborts — an absent form field must not silently become the
+<p><code class="docutils literal notranslate"><span class="pre">Util.hash(null)</span></code> aborts: an absent form field must not silently become the
 four-character password <code class="docutils literal notranslate"><span class="pre">&quot;null&quot;</span></code>. <code class="docutils literal notranslate"><span class="pre">Util.verify(null,</span> <span class="pre">anyHash)</span></code> returns <code class="docutils literal notranslate"><span class="pre">false</span></code>
 instead of aborting, because <code class="docutils literal notranslate"><span class="pre">Request.post</span></code> returns <code class="docutils literal notranslate"><span class="pre">null</span></code> for a missing field
 and a failed login is a 401, not a 500.</p>
@@ -869,7 +913,9 @@ everything on reload.</p>
 <span class="w">  </span><span class="p">}</span>
 <span class="w">  </span><span class="k">var</span><span class="w"> </span><span class="n">password</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Request</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="s2">"password"</span><span class="p">)</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="s2">""</span>
 <span class="w">  </span><span class="k">var</span><span class="w"> </span><span class="n">user</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`SELECT * FROM users WHERE email = ?`</span><span class="o">.</span><span class="n">first</span><span class="p">(</span><span class="n">email</span><span class="p">)</span>
-<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">user</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nc">Util</span><span class="o">.</span><span class="n">verify</span><span class="p">(</span><span class="n">password</span><span class="p">,</span><span class="w"> </span><span class="n">user</span><span class="p">[</span><span class="s2">"password"</span><span class="p">]))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="c1">// DUMMY is the fixed hash from the username-oracle note above.</span>
+<span class="w">  </span><span class="k">var</span><span class="w"> </span><span class="n">stored</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">user</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">user</span><span class="p">[</span><span class="s2">"password"</span><span class="p">]</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nc">DUMMY</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">user</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nc">Util</span><span class="o">.</span><span class="n">verify</span><span class="p">(</span><span class="n">password</span><span class="p">,</span><span class="w"> </span><span class="n">stored</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="nc">LoginAttempts</span><span class="o">.</span><span class="n">clear</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
 <span class="w">    </span><span class="nc">Session</span><span class="o">.</span><span class="n">rotate</span><span class="p">()</span>
 <span class="w">    </span><span class="c1">// ... authenticated work</span>
@@ -886,7 +932,7 @@ one indexed <code class="docutils literal notranslate"><span class="pre">SELECT<
 <li><p>Because the key includes the client, exhausting the budget locks that client
 out, not the account globally. Users behind one NAT share a budget; raise
 <code class="docutils literal notranslate"><span class="pre">max_</span></code> if that matters more than the tighter bound.</p></li>
-<li><p>The expired-row <code class="docutils literal notranslate"><span class="pre">DELETE</span></code> runs on each failure — rare by construction — and
+<li><p>The expired-row <code class="docutils literal notranslate"><span class="pre">DELETE</span></code> runs on each failure (rare by construction) and
 uses the <code class="docutils literal notranslate"><span class="pre">at</span></code> index, so the table stays small without a cron job.</p></li>
 </ul>
 </section>
@@ -911,14 +957,15 @@ chmod<span class="w"> </span><span class="m">600</span><span class="w"> </span>/
 bialet<span class="w"> </span>-k<span class="w"> </span>/etc/myapp/secret.key<span class="w"> </span>/www/myapp
 </pre></div>
 </div>
-<p>The file holds either 64 hex characters — used directly as the AES-256 key — or
-a passphrase, which is stretched with PBKDF2-HMAC-SHA256 (600,000 iterations)
-and a per-message random salt. Prefer the raw key: <code class="docutils literal notranslate"><span class="pre">openssl</span> <span class="pre">rand</span> <span class="pre">-hex</span> <span class="pre">32</span></code>, a
+<p>The file holds either 64 hex characters (used directly as the AES-256 key) or
+a passphrase of at least 16 bytes, which is stretched with PBKDF2-HMAC-SHA256
+(600,000 iterations) and a per-message random salt. Prefer the raw key: <code class="docutils literal notranslate"><span class="pre">openssl</span> <span class="pre">rand</span> <span class="pre">-hex</span> <span class="pre">32</span></code>, a
 systemd <code class="docutils literal notranslate"><span class="pre">LoadCredential=</span></code>, a Docker secret, or a Kubernetes Secret all produce
 one, and the passphrase path costs a few hundred milliseconds per call.</p>
 <p><code class="docutils literal notranslate"><span class="pre">-k</span></code> is refused at startup when the file is missing, is not a regular file, is
-empty, is larger than 4 KB, contains a NUL byte, or resolves inside the app root
-— the tree that gets copied along with the database. A key file readable by
+empty or shorter than 16 bytes, is larger than 4 KB, contains a NUL byte, or
+resolves inside the app root:
+the tree that gets copied along with the database. A key file readable by
 group or others still starts the server, but prints a warning to stderr.
 Leading and trailing whitespace is trimmed, so a passphrase cannot begin or end
 with one; use the hex form if that matters.</p>
@@ -939,7 +986,7 @@ with one; use the hex form if that matters.</p>
 <td><p>ciphertext only</p></td>
 </tr>
 <tr class="row-odd"><td><p>write access to <code class="docutils literal notranslate"><span class="pre">_db.sqlite3</span></code></p></td>
-<td><p>cannot forge a value — the GCM tag fails — but can delete rows, roll a value back to an earlier ciphertext, or swap ciphertext between columns that share a key</p></td>
+<td><p>cannot forge a value (the GCM tag fails) but can delete rows, roll a value back to an earlier ciphertext, or swap ciphertext between columns that share a key</p></td>
 </tr>
 <tr class="row-even"><td><p>a shell as the Bialet user, while it runs</p></td>
 <td><p>plaintext: it can read the key file, inspect the process, or just call <code class="docutils literal notranslate"><span class="pre">Config.decrypt</span></code></p></td>
@@ -955,8 +1002,8 @@ right control for backups, snapshots, and environments that copy production
 data; it does nothing against a compromised host. Isolate the key by ownership
 and mount it read-only where you can.</p>
 <p><code class="docutils literal notranslate"><span class="pre">Config.encrypt</span></code> also binds the config key name into the GCM tag. Copying an
-encrypted row to a different key — for example, moving the admin credential into
-a field rendered on a public page — makes <code class="docutils literal notranslate"><span class="pre">Config.decrypt</span></code> return <code class="docutils literal notranslate"><span class="pre">null</span></code> rather
+encrypted row to a different key (for example, moving the admin credential into
+a field rendered on a public page) makes <code class="docutils literal notranslate"><span class="pre">Config.decrypt</span></code> return <code class="docutils literal notranslate"><span class="pre">null</span></code> rather
 than hand back a value in the wrong place.</p>
 <p>There is no automatic key rotation. Envelopes record their own parameters
 (<code class="docutils literal notranslate"><span class="pre">bgcm1$&lt;iterations&gt;$&lt;salt&gt;$&lt;iv&gt;$&lt;ciphertext+tag&gt;</span></code>), so rotating means
@@ -972,7 +1019,7 @@ distinguish those cases, so a caller cannot use the failure as an oracle.</p>
 <blockquote>
 <div><p>⚠️ Pitfall: <code class="docutils literal notranslate"><span class="pre">Config.encrypt</span></code> writes the ciphertext, then you read it back with
 <code class="docutils literal notranslate"><span class="pre">Config.decrypt</span></code>. <code class="docutils literal notranslate"><span class="pre">Config.get</span></code> returns the envelope, not the plaintext. Code
-that logs <code class="docutils literal notranslate"><span class="pre">Config.get</span></code> for debugging is logging ciphertext — harmless — but
+that logs <code class="docutils literal notranslate"><span class="pre">Config.get</span></code> for debugging is logging ciphertext (harmless), but
 code that starts with <code class="docutils literal notranslate"><span class="pre">Config.get</span></code> where it needs a secret is a bug.</p>
 </div></blockquote>
 <blockquote>
@@ -991,7 +1038,7 @@ you bind Bialet to <code class="docutils literal notranslate"><span class="pre">
 <a class="reference internal" href="deployment.html"><span class="std std-doc">Deployment</span></a> for configs.</p>
 <p>When requests arrive through a proxy, Bialet detects HTTPS from the
 <code class="docutils literal notranslate"><span class="pre">X-Forwarded-Proto</span></code> / <code class="docutils literal notranslate"><span class="pre">Forwarded</span></code> headers. That is how the <code class="docutils literal notranslate"><span class="pre">Secure</span></code> cookie
-attribute is decided. Only set those headers from a proxy you trust — never
+attribute is decided. Only set those headers from a proxy you trust: never
 forward user-supplied ones unchanged.</p>
 </section>
 <section id="reverse-proxy-hardening">
@@ -1007,11 +1054,11 @@ Configure the proxy to:</p>
 before parsing: the cap is the smaller of <code class="docutils literal notranslate"><span class="pre">-b</span></code> (default 128 KB) and a
 memory-safe ceiling set by <code class="docutils literal notranslate"><span class="pre">-m</span></code> (soft limit / 512). Keep these defaults for
 forms that send only fields; raise them only when your app genuinely accepts
-large uploads, and raise <code class="docutils literal notranslate"><span class="pre">-u</span></code> (the per-file upload cap) alongside — the
+large uploads, and raise <code class="docutils literal notranslate"><span class="pre">-u</span></code> (the per-file upload cap) alongside: the
 effective upload limit is the smaller of <code class="docutils literal notranslate"><span class="pre">-u</span></code> and the body cap minus ~8 KB
 of multipart framing. At the proxy, set <code class="docutils literal notranslate"><span class="pre">client_max_body_size</span></code> (nginx),
 <code class="docutils literal notranslate"><span class="pre">LimitRequestBody</span></code> (Apache), or an equivalent to match your app’s real
-upload limit — a cap <em>above</em> it just lets oversized bodies reach the
+upload limit: a cap <em>above</em> it lets oversized bodies reach the
 framework’s own check, and a cap <em>below</em> it breaks legitimate uploads.</p></li>
 <li><p><strong>Enforce a total body-read deadline.</strong> Bialet already bounds the header
 block at 5 seconds and the body at 30 seconds, with each <code class="docutils literal notranslate"><span class="pre">recv()</span></code> capped at
@@ -1023,7 +1070,7 @@ Apache).</p></li>
 in nginx; the default in most proxies). This keeps a slow client from
 holding the upstream socket.</p></li>
 <li><p><strong>Deny private files at the proxy too.</strong> Bialet already returns 403 for
-<code class="docutils literal notranslate"><span class="pre">_</span></code>/<code class="docutils literal notranslate"><span class="pre">.</span></code>-prefixed paths, but the proxy can return 403 first — a second layer
+<code class="docutils literal notranslate"><span class="pre">_</span></code>/<code class="docutils literal notranslate"><span class="pre">.</span></code>-prefixed paths, but the proxy can return 403 first: a second layer
 in case an app or a planted symlink ever serves such a file.</p></li>
 </ul>
 <p>See <a class="reference internal" href="deployment.html"><span class="std std-doc">Deployment</span></a> for ready-to-paste nginx, Apache, and Caddy
@@ -1037,7 +1084,7 @@ low as your uploads actually require.</p>
 <section id="private-files">
 <h3>Private Files<a class="headerlink" href="#private-files" title="Link to this heading">#</a></h3>
 <p>Files and directories whose name starts with <code class="docutils literal notranslate"><span class="pre">_</span></code> or <code class="docutils literal notranslate"><span class="pre">.</span></code> are forbidden from
-direct HTTP access — the server returns 403. This is what protects
+direct HTTP access: the server returns 403. This is what protects
 <code class="docutils literal notranslate"><span class="pre">_app.wren</span></code>, <code class="docutils literal notranslate"><span class="pre">_migration.wren</span></code>, <code class="docutils literal notranslate"><span class="pre">_db.sqlite3</span></code>, and your configuration from
 being downloaded. Name anything private with a leading <code class="docutils literal notranslate"><span class="pre">_</span></code> or <code class="docutils literal notranslate"><span class="pre">.</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">/_health</span></code> is reserved for the server itself and is answered only to a direct
@@ -1061,7 +1108,7 @@ case-sensitive, applies only as the first path segment (<code class="docutils li
 is still 403), and does not survive path traversal
 (<code class="docutils literal notranslate"><span class="pre">/.well-known/../.env</span></code> is still 403). See
 <a class="reference internal" href="advanced-routing.html#the-well-known-exception"><span class="std std-ref">Advanced Routing</span></a>. Never place
-secrets under <code class="docutils literal notranslate"><span class="pre">.well-known</span></code> — it is world-readable by definition.</p>
+secrets under <code class="docutils literal notranslate"><span class="pre">.well-known</span></code>: it is world-readable by definition.</p>
 <blockquote>
 <div><p>⚠️ Pitfall: <code class="docutils literal notranslate"><span class="pre">_db.sqlite3</span></code> contains your data and your session table.
 It is already blocked from HTTP access, but the app directory on disk is
@@ -1075,7 +1122,7 @@ restrict filesystem access to the user that runs the server.</p>
 only the user running the server can read it; SQLite gives the <code class="docutils literal notranslate"><span class="pre">-wal</span></code> and
 <code class="docutils literal notranslate"><span class="pre">-shm</span></code> files the same mode. A database that already exists keeps its mode: one
 created by an older version under the common <code class="docutils literal notranslate"><span class="pre">umask</span> <span class="pre">022</span></code> is a world-readable
-<code class="docutils literal notranslate"><span class="pre">0644</span></code> file, and any local user on a shared host can read the whole database —
+<code class="docutils literal notranslate"><span class="pre">0644</span></code> file, and any local user on a shared host can read the whole database:
 uploaded files, password hashes, and cached remote modules included.</p>
 <p>A restrictive umask also covers every other file the server creates:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">umask</span><span class="w"> </span><span class="m">0077</span>
@@ -1094,7 +1141,7 @@ any migration or restore that recreates the file:</p>
 </div>
 <blockquote>
 <div><p>⚠️ Pitfall: a world-readable <code class="docutils literal notranslate"><span class="pre">_db.sqlite3</span></code> is as exposed as a leaked
-backup — no HTTP request is needed to read it. Restrict the app root to
+backup: no HTTP request is needed to read it. Restrict the app root to
 the user that runs the server and keep the file out of shared backups.</p>
 </div></blockquote>
 </section>
@@ -1106,13 +1153,13 @@ limits the blast radius of a runaway script or a memory-exhaustion attack:</p>
 </pre></div>
 </div>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">-m</span></code> / <code class="docutils literal notranslate"><span class="pre">-M</span></code> — soft / hard memory limit in MB, enforced on <strong>Linux only</strong>
+<li><p><code class="docutils literal notranslate"><span class="pre">-m</span></code> / <code class="docutils literal notranslate"><span class="pre">-M</span></code>: soft / hard memory limit in MB, enforced on <strong>Linux only</strong>
 (<code class="docutils literal notranslate"><span class="pre">RLIMIT_AS</span></code> on the HTTP child). macOS and Windows builds run with no memory
 ceiling; put a container or service-manager limit around them instead.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">-c</span></code> / <code class="docutils literal notranslate"><span class="pre">-C</span></code> — soft / hard CPU time limit in seconds: the soft one sends
+<li><p><code class="docutils literal notranslate"><span class="pre">-c</span></code> / <code class="docutils literal notranslate"><span class="pre">-C</span></code>, soft / hard CPU time limit in seconds: the soft one sends
 <code class="docutils literal notranslate"><span class="pre">SIGXCPU</span></code>, the hard one <code class="docutils literal notranslate"><span class="pre">SIGKILL</span></code>, and the supervisor restarts the HTTP child
 on either (which drops the bytecode cache). <code class="docutils literal notranslate"><span class="pre">0</span></code> disables the limit.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">-b</span></code> — max request body in KB (default 128 KB)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">-b</span></code>: max request body in KB (default 128 KB)</p></li>
 </ul>
 <p>Request bodies are rejected with <code class="docutils literal notranslate"><span class="pre">413</span> <span class="pre">Payload</span> <span class="pre">Too</span> <span class="pre">Large</span></code> before parsing when
 they exceed the smaller of the <code class="docutils literal notranslate"><span class="pre">-b</span></code> limit and a memory-safe ceiling (<code class="docutils literal notranslate"><span class="pre">-m</span></code> /
@@ -1126,7 +1173,7 @@ a crafted body cannot crash the server child or stall it for minutes.</p>
 <ul class="simple">
 <li><p>SQLite <code class="docutils literal notranslate"><span class="pre">PRAGMA</span> <span class="pre">foreign_keys</span></code> is <strong>on</strong> by default, so orphaned rows
 cannot accumulate through a careless delete.</p></li>
-<li><p>File uploads are stored inside the SQLite database, not on disk — they
+<li><p>File uploads are stored inside the SQLite database, not on disk: they
 are never served from a writable directory. See the <code class="docutils literal notranslate"><span class="pre">File</span></code> class in the
 <a class="reference internal" href="reference.html"><span class="std std-doc">Reference</span></a>.</p></li>
 <li><p>Every response carries <code class="docutils literal notranslate"><span class="pre">X-Content-Type-Options:</span> <span class="pre">nosniff</span></code>. Responses rendered
@@ -1152,7 +1199,7 @@ your domain classes before saving, and again in the form handler.</p></li>
 <ol class="arabic simple">
 <li><p>Interpolate untrusted values with <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code> and rely on the automatic
 escaping; mark intentional markup with <code class="docutils literal notranslate"><span class="pre">HtmlNode</span></code> or <code class="docutils literal notranslate"><span class="pre">.raw</span></code>.</p></li>
-<li><p>Never build SQL from strings — use <code class="docutils literal notranslate"><span class="pre">?</span></code> placeholders and pass values as
+<li><p>Never build SQL from strings: use <code class="docutils literal notranslate"><span class="pre">?</span></code> placeholders and pass values as
 parameters.</p></li>
 <li><p>Use <code class="docutils literal notranslate"><span class="pre">.order()</span></code> with an allow-list for sortable columns.</p></li>
 <li><p>Put <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">session.csrf</span> <span class="pre">}}</span></code> in every state-changing form and check

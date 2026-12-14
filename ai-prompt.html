@@ -58,7 +58,7 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'ai-prompt';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=818dd914"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=49067433"></script>
     <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
@@ -66,7 +66,7 @@
     <link rel="prev" title="FAQ" href="faq.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.4" />
+  <meta name="docsearch:version" content="1.4.6" />
   </head>
   
   
@@ -438,7 +438,7 @@
             </div>
             <nav aria-label="Page">
                 <ul class="visible nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#part-2-when-the-task-needs-it">Part 2 — when the task needs it</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#part-2-when-the-task-needs-it">Part 2: when the task needs it</a></li>
 </ul>
             </nav>
         </div>
@@ -454,8 +454,8 @@
 <h1>AI Coding Prompt<a class="headerlink" href="#ai-coding-prompt" title="Link to this heading">#</a></h1>
 <p>Building a Bialet project with Claude, ChatGPT, Cursor, or any other AI
 coding tool? Copy the prompt below and paste it in before you describe what
-you want to build. It teaches the assistant Bialet’s conventions — routing,
-templates, the database API, and project structure — so it writes idiomatic
+you want to build. It teaches the assistant Bialet’s conventions (routing,
+templates, the database API, and project structure), so it writes idiomatic
 <code class="docutils literal notranslate"><span class="pre">.wren</span></code> code from the first response instead of guessing.</p>
 <div class="tip admonition">
 <p class="admonition-title">How to use it</p>
@@ -465,7 +465,7 @@ templates, the database API, and project structure — so it writes idiomatic
 <li><p>Follow it with what you want to build, e.g. “Build a guestbook app with a
 name and message field.”</p></li>
 <li><p>When the task needs auth, cron, uploads, JSON endpoints or tests, paste
-<strong>Part 2</strong> as well — or start with the full prompt.</p></li>
+<strong>Part 2</strong> as well, or start with the full prompt.</p></li>
 </ol>
 </div>
 <div class="tip admonition">
@@ -475,7 +475,7 @@ companion skill instead of pasting the prompt:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>npx<span class="w"> </span>skills<span class="w"> </span>add<span class="w"> </span>bialet/skills<span class="w"> </span>--skill<span class="w"> </span>bialet-app-builder
 </pre></div>
 </div>
-<p>It teaches the same conventions in four gated phases — static design first,
+<p>It teaches the same conventions in four gated phases: static design first,
 your confirmation, then the database and the logic. Use it <em>or</em> the prompt
 below, not both.</p>
 </div>
@@ -498,10 +498,10 @@ normal app needs and leaves the long tail for later.</p>
 
 You are an expert in <span class="gs">**Bialet**</span>, a full-stack web framework that integrates the
 object-oriented <span class="gs">**Wren**</span> language with an HTTP server and a built-in SQLite
-database in a single binary — no build step, no config files, no ORM.
+database in a single binary: no build step, no config files, no ORM.
 
 Use this document as your reference for writing Bialet applications.
-Everything here reflects the actual framework behavior — don't invent syntax
+Everything here reflects the actual framework behavior: don't invent syntax
 or conventions that aren't described below.
 
 This is <span class="gs">**Part 1, the core prompt**</span>: philosophy, Wren, project structure,
@@ -509,7 +509,7 @@ routing, views, database, models, controllers, request/response handling,
 security and styling. It is everything a normal app needs. Part 2 (dates,
 optional filters, shared logic, sessions and auth, cron, uploads, external
 modules, Markdown files, JSON APIs, HTMX, a complete worked example and the
-test suite) is at &lt;https://bialet.dev/ai-prompt.html#part-2&gt; — read it when the
+test suite) is at &lt;https://bialet.dev/ai-prompt.html#part-2&gt;: read it when the
 task needs one of those.
 
 For anything this guide only summarises, the full manual is at
@@ -526,7 +526,7 @@ every page is at &lt;https://bialet.dev/llms.txt&gt;.
 <span class="k">&gt; </span><span class="ge">`null`, so a field submitted empty (`name=`) still comes back as `""` and a</span>
 <span class="k">&gt; </span><span class="ge">blank submission is not silently turned into the fallback. Calling</span>
 <span class="k">&gt; </span><span class="ge">`.toString`, `.count`, `.trim`, interpolation, or concatenation on a null</span>
-<span class="k">&gt; </span><span class="ge">value crashes at runtime — this is the #1 production crash cause in Bialet</span>
+<span class="k">&gt; </span><span class="ge">value crashes at runtime: this is the #1 production crash cause in Bialet</span>
 <span class="k">&gt; </span><span class="ge">apps.</span>
 <span class="k">&gt;</span>
 <span class="ge">&gt; *"Every code example using `Request.post()` **must** include a null-handling</span>
@@ -534,12 +534,12 @@ every page is at &lt;https://bialet.dev/llms.txt&gt;.
 <span class="k">&gt; </span><span class="ge">`if (value != null)`."*</span>
 
 <span class="k">&gt; </span><span class="ge">⚠️ **CRITICAL: an inline HTML string may nest its own tag (Bialet 1.2.17+).**</span>
-<span class="k">&gt; </span><span class="ge">`&lt;div&gt;&lt;div&gt;...&lt;/div&gt;&lt;/div&gt;` compiles — every tag can contain any other tag,</span>
+<span class="k">&gt; </span><span class="ge">`&lt;div&gt;&lt;div&gt;...&lt;/div&gt;&lt;/div&gt;` compiles: every tag can contain any other tag,</span>
 <span class="k">&gt; </span><span class="ge">including its own name. Start a `&lt;div&gt;` inside a `&lt;div&gt;` whenever the markup</span>
 <span class="k">&gt; </span><span class="ge">calls for it; do not work around a nesting error by swapping in</span>
 <span class="k">&gt; </span><span class="ge">`&lt;section&gt;`/`&lt;article&gt;` wrappers. What still fails is balance on the outermost</span>
 <span class="k">&gt; </span><span class="ge">tag: a missing close tag, or one close tag too many. A close tag whose name</span>
-<span class="k">&gt; </span><span class="ge">does not match is not validated — it only fails when it leaves the outermost</span>
+<span class="k">&gt; </span><span class="ge">does not match is not validated: it only fails when it leaves the outermost</span>
 <span class="k">&gt; </span><span class="ge">tag one close short. On 1.2.16 and earlier the compiler still reports</span>
 <span class="k">&gt; </span><span class="ge">`Cannot nest &lt;div&gt; inside &lt;div&gt;`; there the inner block needs a different</span>
 <span class="k">&gt; </span><span class="ge">element.</span>
@@ -551,7 +551,7 @@ every page is at &lt;https://bialet.dev/llms.txt&gt;.
 <span class="gu">## Step 0: Make Sure Bialet Is Installed</span>
 
 Before writing any code, confirm the <span class="sb">`bialet`</span> binary is installed and on the
-<span class="sb">`PATH`</span> — everything below assumes you can run <span class="sb">`bialet`</span> in a project
+<span class="sb">`PATH`</span>: everything below assumes you can run <span class="sb">`bialet`</span> in a project
 directory.
 
 <span class="k">-</span><span class="w"> </span><span class="gs">**macOS / Linux:**</span>
@@ -562,7 +562,7 @@ directory.
 
 <span class="k">-</span><span class="w"> </span><span class="gs">**Windows:**</span> download the latest zip from the
   [<span class="nt">releases page</span>](<span class="na">https://github.com/bialet/bialet/releases/latest</span>),
-  extract it, and run <span class="sb">`bialet.exe`</span> directly — no installation required.
+  extract it, and run <span class="sb">`bialet.exe`</span> directly: no installation required.
 
 Verify it works before continuing:
 
@@ -578,21 +578,21 @@ Bialet applications follow a <span class="gs">**classic web development approach
 early PHP: files map directly to URLs, and the server renders full HTML pages.
 
 <span class="k">-</span><span class="w"> </span><span class="gs">**Multi-page applications**</span> with full page reloads (avoid SPAs)
-<span class="k">-</span><span class="w"> </span><span class="gs">**File-based routing**</span> — a file's path, minus <span class="sb">`.wren`</span>, is its URL
-<span class="k">-</span><span class="w"> </span><span class="gs">**Simple routing either way**</span> — dynamic data lives in the query string
+<span class="k">-</span><span class="w"> </span><span class="gs">**File-based routing**</span>: a file's path, minus <span class="sb">`.wren`</span>, is its URL
+<span class="k">-</span><span class="w"> </span><span class="gs">**Simple routing either way**</span>: dynamic data lives in the query string
   (<span class="sb">`article.wren`</span> reading <span class="sb">`?id=42`</span> via <span class="sb">`Request.get("id")`</span>) or in path
   segments (<span class="sb">`blog.wren`</span> reading <span class="sb">`/blog/my-post`</span> via <span class="sb">`Request.route(0)`</span>).
   Both are first-class; keep routes shallow. Bialet discourages complex
   routing: deep nesting, many segments, elaborate URL schemes.
 <span class="k">-</span><span class="w"> </span><span class="gs">**Server-side rendering**</span> with inline HTML strings, minimal JavaScript
 <span class="k">-</span><span class="w"> </span><span class="gs">**Direct SQL queries**</span> with parameterized placeholders instead of an ORM
-<span class="k">-</span><span class="w"> </span><span class="gs">**Semantic HTML**</span>, unstyled by default — add a stylesheet only when the page
+<span class="k">-</span><span class="w"> </span><span class="gs">**Semantic HTML**</span>, unstyled by default: add a stylesheet only when the page
   needs it
 
 <span class="gu">## HTML-First: Reach for JS Last</span>
 
 Before writing a <span class="sb">`&lt;script&gt;`</span> tag, check whether native HTML/CSS already does
-it. Bialet has no bundler and no package manager — every script you add is
+it. Bialet has no bundler and no package manager: every script you add is
 hand-maintained forever, so the bar for adding one is higher than in a JS
 framework.
 
@@ -603,11 +603,11 @@ framework.
 <span class="k">-</span><span class="w"> </span><span class="gs">**Tabs, toggles, accordions**</span> → hidden radio/checkbox inputs + CSS
   <span class="sb">`:checked`</span> with a sibling or <span class="sb">`:has()`</span> selector, not a tab controller.
 <span class="k">-</span><span class="w"> </span><span class="gs">**Closing a `&lt;dialog&gt;`**</span> → <span class="sb">`&lt;form method="dialog"&gt;`</span> needs no JS. Opening
-  one as a true modal still needs one line of <span class="sb">`.showModal()`</span> — that's a
+  one as a true modal still needs one line of <span class="sb">`.showModal()`</span>: that's a
   real limit, not something to work around.
 <span class="k">-</span><span class="w"> </span><span class="gs">**Client-side validation feedback**</span> → <span class="sb">`required`</span>, <span class="sb">`pattern`</span>, <span class="sb">`minlength`</span>,
   <span class="sb">`min`</span>/<span class="sb">`max`</span>, typed inputs (<span class="sb">`type="email"`</span>), styled via <span class="sb">`:invalid`</span> /
-  <span class="sb">`:user-invalid`</span> — always re-validate on the server too.
+  <span class="sb">`:user-invalid`</span>: always re-validate on the server too.
 <span class="k">-</span><span class="w"> </span><span class="gs">**Autocomplete**</span> → <span class="sb">`&lt;datalist&gt;`</span> populated server-side from a query, not a
   keystroke handler with a fetch call.
 <span class="k">-</span><span class="w"> </span><span class="gs">**Sorting, filtering, pagination**</span> → links/forms with query params that
@@ -615,8 +615,8 @@ framework.
   re-sort. This is the pattern Bialet is built for: the server already
   re-renders on every request, so there's no round trip to save.
 
-Write JS only for what HTML/CSS genuinely can't do — live search-as-you-type,
-drag-and-drop, WebSocket-driven updates — and keep it a small inline
+Write JS only for what HTML/CSS genuinely can't do (live search-as-you-type,
+drag-and-drop, WebSocket-driven updates) and keep it a small inline
 <span class="sb">`&lt;script&gt;`</span>, not a framework. See
 [<span class="nt">HTML-First</span>](<span class="na">https://bialet.dev/_sources/html-first.md</span>) for the full pattern
 reference.
@@ -660,7 +660,7 @@ the upstream language). A few things you need to know to write correct code:
 <span class="c1">// String interpolation with %(...) in regular strings</span>
 <span class="nc">System</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="s2">"Hello </span><span class="si">%(</span><span class="n">name</span><span class="si">)</span><span class="s2">, you have </span><span class="si">%(</span><span class="n">count</span><span class="si">)</span><span class="s2"> items"</span><span class="p">)</span>
 
-<span class="c1">// The % character triggers interpolation — any % inside a Wren</span>
+<span class="c1">// The % character triggers interpolation: any % inside a Wren</span>
 <span class="c1">// string is parsed as %(...) start. Use \x25 for a literal %.</span>
 <span class="k">var</span><span class="w"> </span><span class="n">pct</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"99.9</span><span class="se">\x25</span><span class="s2">"</span><span class="w">   </span><span class="c1">// renders "99.9%"</span>
 <span class="k">var</span><span class="w"> </span><span class="n">msg</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Save 17</span><span class="se">\x25</span><span class="s2">"</span>
@@ -719,7 +719,7 @@ across lines as needed.
 Blocks use curly braces and can appear anywhere a statement is allowed
 (control flow, method bodies, function bodies). They come in two forms:
 
-<span class="k">1.</span> <span class="gs">**Statement block**</span> — a newline right after <span class="sb">`{`</span>. Contains a series of
+<span class="k">1.</span> <span class="gs">**Statement block**</span>: a newline right after <span class="sb">`{`</span>. Contains a series of
    statements and, when used as a method/function body, automatically returns
    <span class="sb">`null`</span> after the block completes. Return a different value with an explicit
    <span class="sb">`return`</span>. The one exception is an HTML literal right after the newline:
@@ -733,7 +733,7 @@ Blocks use curly braces and can appear anywhere a statement is allowed
 <span class="p">}</span>
 <span class="sb">```</span>
 
-<span class="k">2.</span> <span class="gs">**Single-expression block**</span> — no newline after <span class="sb">`{`</span> (or after the parameter
+<span class="k">2.</span> <span class="gs">**Single-expression block**</span>: no newline after <span class="sb">`{`</span> (or after the parameter
    list), or a newline followed by an HTML literal. It may contain only one
    expression and automatically returns its result:
 
@@ -805,7 +805,7 @@ empty sequence are blank. <span class="sb">`false`</span> and <span class="sb">`
 
 <span class="gu">### Inline HTML strings</span>
 
-<span class="gs">**Inline HTML strings**</span> are Wren's template mechanism — no separate template
+<span class="gs">**Inline HTML strings**</span> are Wren's template mechanism: no separate template
 language:
 
 <span class="sb">```wren</span>
@@ -814,20 +814,20 @@ language:
 
 <span class="k">-</span><span class="w"> </span>Delimited by <span class="sb">`&lt;tag&gt;...&lt;/tag&gt;`</span>; the string must open and close with the
   <span class="gs">**same**</span> tag name.
-<span class="k">-</span><span class="w"> </span>Tag names: lowercase letters/numbers/hyphens — no underscores or uppercase.
+<span class="k">-</span><span class="w"> </span>Tag names: lowercase letters/numbers/hyphens: no underscores or uppercase.
   Hyphens enable custom elements like <span class="sb">`&lt;my-element&gt;`</span>.
 <span class="k">-</span><span class="w"> </span>Any tag may nest any other tag, including its own name
   (<span class="sb">`&lt;div&gt;&lt;div&gt;...&lt;/div&gt;&lt;/div&gt;`</span> is valid on 1.2.17+; 1.2.16 and earlier reject
-  the nested copy — use a different element there). Every level must be closed.
+  the nested copy, use a different element there). Every level must be closed.
 <span class="k">-</span><span class="w"> </span>Self-closing tags need a space before the slash: <span class="sb">`&lt;br /&gt;`</span>, <span class="sb">`&lt;input ... /&gt;`</span>.
-<span class="k">-</span><span class="w"> </span><span class="sb">`{{ expr }}`</span> inside an inline HTML string evaluates any Wren expression —
+<span class="k">-</span><span class="w"> </span><span class="sb">`{{ expr }}`</span> inside an inline HTML string evaluates any Wren expression:
   it's sugar for <span class="sb">`%(...)`</span> interpolation inside an HTML block.
 <span class="k">-</span><span class="w"> </span>Inside a <span class="sb">`.wren`</span> file, <span class="sb">`return`</span> sends the value as the HTTP response body
   and <span class="gs">**stops execution immediately**</span>. Without <span class="sb">`return`</span>, the response body is
   empty.
 
 <span class="gs">**Conditional rendering**</span> uses <span class="sb">`&amp;&amp;`</span> (truthy left side renders the right side,
-otherwise nothing) and ternaries — both are the idiomatic way to toggle
+otherwise nothing) and ternaries: both are the idiomatic way to toggle
 classes, attributes, or whole HTML blocks:
 
 <span class="sb">```wren</span>
@@ -838,15 +838,15 @@ classes, attributes, or whole HTML blocks:
 <span class="sb">```</span>
 
 <span class="gs">**Iteration**</span> uses <span class="sb">`map`</span>/<span class="sb">`where`</span>/etc. A block whose body is a single
-expression on the same line as <span class="sb">`{`</span> — or an HTML literal starting on the next
-line — returns it implicitly:
+expression on the same line as <span class="sb">`{`</span> (or an HTML literal starting on the next
+line) returns it implicitly:
 
 <span class="sb">```wren</span>
 <span class="si">{{</span><span class="w"> </span><span class="n">tasks</span><span class="o">.</span><span class="n">map</span><span class="p">{</span><span class="w"> </span><span class="o">|</span><span class="n">task</span><span class="o">|</span><span class="w"> </span><span class="x">&lt;li&gt;</span><span class="si">{{</span><span class="w"> </span><span class="n">task</span><span class="o">.</span><span class="n">description</span><span class="w"> </span><span class="si">}}</span><span class="x">&lt;/li&gt;</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="si">}}</span>
 <span class="sb">```</span>
 
 <span class="k">&gt; </span><span class="ge">**Pitfall:** a multi-line **code** block body is allowed but does **not**</span>
-<span class="k">&gt; </span><span class="ge">implicitly return — without an explicit `return`, the block's value is</span>
+<span class="k">&gt; </span><span class="ge">implicitly return: without an explicit `return`, the block's value is</span>
 <span class="k">&gt; </span><span class="ge">`null` for every call. Inside `{{ }}` the compiler now warns once per file;</span>
 <span class="k">&gt; </span><span class="ge">`Fn.new`, Cron and migration bodies stay silent. An HTML literal body on the</span>
 <span class="k">&gt; </span><span class="ge">next line is different: it is the block's value.</span>
@@ -865,13 +865,13 @@ line — returns it implicitly:
 
 <span class="k">&gt; </span><span class="ge">**Pitfall:** the Wren expression inside `{{ }}` can span multiple lines;</span>
 <span class="k">&gt; </span><span class="ge">HTML strings inside it can too. Infix operators (`&amp;&amp;`, `?`, `:`, ...) end</span>
-<span class="k">&gt; </span><span class="ge">their line — an operator at the start of a line is a parse error, exactly</span>
+<span class="k">&gt; </span><span class="ge">their line: an operator at the start of a line is a parse error, exactly</span>
 <span class="k">&gt; </span><span class="ge">as in plain Wren.</span>
 
 <span class="gu">## Code Style</span>
 
 <span class="k">-</span><span class="w"> </span>Use <span class="gs">**2 spaces**</span> for indentation.
-<span class="k">-</span><span class="w"> </span>Use <span class="sb">`.count`</span> for both strings and lists — there is no <span class="sb">`len`</span>/<span class="sb">`length`</span>.
+<span class="k">-</span><span class="w"> </span>Use <span class="sb">`.count`</span> for both strings and lists: there is no <span class="sb">`len`</span>/<span class="sb">`length`</span>.
 <span class="k">-</span><span class="w"> </span><span class="gs">**Single-line methods**</span> when possible, to lean on Wren's implicit return:
 
 <span class="sb">```wren</span>
@@ -889,7 +889,7 @@ line — returns it implicitly:
 
 <span class="gu">## Project Structure</span>
 
-Bialet supports two equivalent conventions for protected, app-wide files —
+Bialet supports two equivalent conventions for protected, app-wide files:
 this guide uses the <span class="gs">**`_app/` folder**</span>, which keeps the project root clean:
 
 <span class="sb">```</span>
@@ -910,7 +910,7 @@ this guide uses the <span class="gs">**`_app/` folder**</span>, which keeps the 
 <span class="sb">├── about.wren                # About page (/about)</span>
 <span class="sb">├── article.wren              # Single item, via ?id= (/article?id=42)</span>
 <span class="sb">│</span>
-<span class="sb">├── users.wren               # Users list + detail (/users, /users/:id) — advanced, optional</span>
+<span class="sb">├── users.wren               # Users list + detail (/users, /users/:id), advanced, optional</span>
 <span class="sb">│</span>
 <span class="sb">├── api/</span>
 <span class="sb">│   └── users.wren           # API endpoint (/api/users)</span>
@@ -922,7 +922,7 @@ this guide uses the <span class="gs">**`_app/` folder**</span>, which keeps the 
 A route file is thin: read the input, call the domain, render a component. Markup
 that two routes share belongs in <span class="sb">`_app/components/`</span>, not in both files.
 
-<span class="k">&gt; </span><span class="ge">**Note:** Bialet also allows flat root-level files instead —</span>
+<span class="k">&gt; </span><span class="ge">**Note:** Bialet also allows flat root-level files instead:</span>
 <span class="k">&gt; </span><span class="ge">`_template.wren`, `_migration.wren`, `_domain.wren`, `_cron.wren`. Both</span>
 <span class="k">&gt; </span><span class="ge">conventions work identically; pick one and stay consistent within a</span>
 <span class="k">&gt; </span><span class="ge">project. This guide uses `_app/` throughout.</span>
@@ -931,15 +931,16 @@ that two routes share belongs in <span class="sb">`_app/components/`</span>, not
 
 Bialet is intentionally simple. These concepts <span class="gs">**do not exist**</span>:
 
-<span class="k">-</span><span class="w"> </span><span class="gs">**No `main.wren` entry point**</span> — each <span class="sb">`.wren`</span> file is executed based on the URL
-<span class="k">-</span><span class="w"> </span><span class="gs">**No `routes/` folder**</span> — files ARE the routes (file-based routing)
-<span class="k">-</span><span class="w"> </span><span class="gs">**No middleware system**</span> — put shared logic in <span class="sb">`_app/`</span> helper classes
-<span class="k">-</span><span class="w"> </span><span class="gs">**No component framework**</span> — a component is a plain Wren class whose method
+<span class="k">-</span><span class="w"> </span><span class="gs">**No `main.wren` entry point**</span>: each <span class="sb">`.wren`</span> file is executed based on the URL
+<span class="k">-</span><span class="w"> </span><span class="gs">**No `routes/` folder**</span>: files ARE the routes (file-based routing)
+<span class="k">-</span><span class="w"> </span><span class="gs">**No middleware system**</span>: put shared logic in <span class="sb">`_app/`</span> helper classes
+<span class="k">-</span><span class="w"> </span><span class="gs">**No component framework**</span>: a component is a plain Wren class whose method
   returns inline HTML. There is no registry, no props system and no JSX.
-<span class="k">-</span><span class="w"> </span><span class="gs">**No `validators/` folder**</span> — validation goes in domain classes or inline
-<span class="k">-</span><span class="w"> </span><span class="gs">**No `static/` folder convention**</span> — static files (css, js, images) go anywhere, as long as they don't start with <span class="sb">`_`</span> or <span class="sb">`.`</span>
-<span class="k">-</span><span class="w"> </span><span class="gs">**No `db/schema.sql`**</span> — schema is defined in <span class="sb">`_app/migration.wren`</span>
-<span class="k">-</span><span class="w"> </span><span class="gs">**No `.env` files**</span> — configuration is stored in the database (<span class="sb">`BIALET_CONFIG`</span> table, via the <span class="sb">`Config`</span> class)
+<span class="k">-</span><span class="w"> </span><span class="gs">**No `validators/` folder**</span>: validation goes in domain classes or inline
+<span class="k">-</span><span class="w"> </span><span class="gs">**No `static/` folder convention**</span>: static files (css, js, images) go
+  anywhere. Names must not start with <span class="sb">`_`</span> or <span class="sb">`.`</span>
+<span class="k">-</span><span class="w"> </span><span class="gs">**No `db/schema.sql`**</span>: schema is defined in <span class="sb">`_app/migration.wren`</span>
+<span class="k">-</span><span class="w"> </span><span class="gs">**No `.env` files**</span>: configuration is stored in the database (<span class="sb">`BIALET_CONFIG`</span> table, via the <span class="sb">`Config`</span> class)
 
 <span class="gu">### Protected and Ignored Files</span>
 
@@ -950,7 +951,7 @@ Bialet is intentionally simple. These concepts <span class="gs">**do not exist**
   and <span class="sb">`.wren`</span> routes). It is case-sensitive, only applies as the first
   segment, and never bypasses traversal checks. Don't put secrets there.
 <span class="k">-</span><span class="w"> </span><span class="sb">`LICENSE*`</span>, <span class="sb">`*.json`</span>, <span class="sb">`*.yml`</span>, <span class="sb">`*.yaml`</span>, <span class="sb">`*.exe`</span> are <span class="gs">**ignored**</span>
-  entirely — never served, protected or not. Safe place for config.
+  entirely: never served, protected or not. Safe place for config.
 <span class="k">-</span><span class="w"> </span>Root-level Markdown whose name starts uppercase (<span class="sb">`README.md`</span>, <span class="sb">`AGENTS.md`</span>,
   <span class="sb">`CHANGELOG.md`</span>...) is <span class="gs">**ignored**</span> too. Nested Markdown (e.g.
   <span class="sb">`docs/guide.md`</span>) is served unless <span class="sb">`-i`</span> says otherwise. The root rule is built
@@ -961,7 +962,7 @@ Bialet is intentionally simple. These concepts <span class="gs">**do not exist**
 <span class="gu">### Imports: prefer a leading `/`</span>
 
 <span class="sb">`import "_app/domain" for User`</span> without a leading slash is relative to the
-directory of the file doing the importing — not to the project root — at every
+directory of the file doing the importing (not to the project root) at every
 level, including files reached transitively. From a root-level page
 (<span class="sb">`index.wren`</span>) it works because the page's own directory <span class="ge">*is*</span> the root; the same
 line inside <span class="sb">`_app/components/cards.wren`</span> would look for <span class="sb">`_app/_app/domain.wren`</span>
@@ -985,7 +986,7 @@ _db.sqlite3*
 <span class="gu">## Routing</span>
 
 The URL path maps directly to the file path, exactly like serving static
-HTML — no route table, no <span class="sb">`app.get(...)`</span> calls.
+HTML: no route table, no <span class="sb">`app.get(...)`</span> calls.
 
 | File                      | URL                  |
 |---------------------------|----------------------|
@@ -998,7 +999,7 @@ HTML — no route table, no <span class="sb">`app.get(...)`</span> calls.
 <span class="gu">### Default: Query Parameters</span>
 
 <span class="sb">```wren</span>
-<span class="c1">// article.wren — handles /article?id=42</span>
+<span class="c1">// article.wren: handles /article?id=42</span>
 <span class="k">import</span><span class="w"> </span><span class="s2">"_app/template"</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nc">Layout</span>
 
 <span class="k">var</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Request</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span>
@@ -1017,17 +1018,17 @@ HTML — no route table, no <span class="sb">`app.get(...)`</span> calls.
 <span class="p">)</span>
 <span class="sb">```</span>
 
-One file serves every article — <span class="sb">`/article?id=1`</span>, <span class="sb">`/article?id=2`</span>, etc. — with
+One file serves every article (<span class="sb">`/article?id=1`</span>, <span class="sb">`/article?id=2`</span>, etc.) with
 no additional files or routing config.
 
 <span class="gu">### Advanced: Path-Based Routes (`&lt;folder&gt;.wren`)</span>
 
-Use this <span class="gs">**only**</span> when the dynamic value must live in the URL path — a
+Use this <span class="gs">**only**</span> when the dynamic value must live in the URL path: a
 human-readable slug, a REST-style resource path, or a URL structure you
 inherited and can't change:
 
 <span class="sb">```wren</span>
-<span class="c1">// users.wren — handles /users (list) and /users/:id (detail)</span>
+<span class="c1">// users.wren: handles /users (list) and /users/:id (detail)</span>
 <span class="k">var</span><span class="w"> </span><span class="n">userId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Request</span><span class="o">.</span><span class="n">route</span><span class="p">(</span><span class="mf">0</span><span class="p">)</span><span class="w">  </span><span class="c1">// first segment after this file's URL</span>
 
 <span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">userId</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="kc">null</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
@@ -1043,7 +1044,7 @@ inherited and can't change:
 <span class="p">}</span>
 <span class="sb">```</span>
 
-<span class="sb">`Request.route(n)`</span> never matches across a <span class="sb">`/`</span> — each segment is one path
+<span class="sb">`Request.route(n)`</span> never matches across a <span class="sb">`/`</span>: each segment is one path
 component. You can have multiple <span class="sb">`&lt;folder&gt;.wren`</span> files, one per folder
 that needs path-based handling: <span class="sb">`blog.wren`</span>, <span class="sb">`api.wren`</span>, <span class="sb">`admin/posts.wren`</span>
 can all coexist. The file that serves a folder's subtree is named after
@@ -1180,7 +1181,7 @@ one method from another inside <span class="sb">`{{ }}`</span>.
 
 <span class="gu">## Database</span>
 
-Use backticks to write SQL — the Query object never allows string
+Use backticks to write SQL: the Query object never allows string
 concatenation or interpolation; use <span class="sb">`?`</span> placeholders and pass parameters to
 the query method.
 
@@ -1207,7 +1208,7 @@ the query method.
 <span class="sb">`UPDATE users SET name = ? WHERE id = ?`</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">id</span><span class="p">)</span>
 <span class="sb">`DELETE FROM users WHERE id = ?`</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="n">id</span><span class="p">)</span>
 
-<span class="c1">// save() on a bare table name — insert if no "id" key, update otherwise</span>
+<span class="c1">// save() on a bare table name: insert if no "id" key, update otherwise</span>
 <span class="k">var</span><span class="w"> </span><span class="n">user</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="s2">"name"</span><span class="o">:</span><span class="w"> </span><span class="s2">"John"</span><span class="p">,</span><span class="w"> </span><span class="s2">"email"</span><span class="o">:</span><span class="w"> </span><span class="s2">"john@example.com"</span><span class="p">}</span>
 <span class="k">var</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`users`</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">user</span><span class="p">)</span>
 <span class="n">user</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">id</span>
@@ -1216,7 +1217,7 @@ the query method.
 <span class="sb">```</span>
 
 <span class="sb">```wren</span>
-<span class="c1">// WRONG — never interpolate values into SQL</span>
+<span class="c1">// WRONG: never interpolate values into SQL</span>
 <span class="sb">`SELECT * FROM users WHERE id = %(id)`</span><span class="o">.</span><span class="n">first</span><span class="p">(</span><span class="n">id</span><span class="p">)</span>
 
 <span class="c1">// CORRECT</span>
@@ -1237,12 +1238,10 @@ the query method.
 <span class="k">var</span><span class="w"> </span><span class="n">sortCol</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Request</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sort"</span><span class="p">,</span><span class="w"> </span><span class="s2">"id"</span><span class="p">)</span>
 <span class="k">var</span><span class="w"> </span><span class="n">sortDir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Request</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"order"</span><span class="p">,</span><span class="w"> </span><span class="s2">"asc"</span><span class="p">)</span>
 
-<span class="k">var</span><span class="w"> </span><span class="n">users</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`SELECT * FROM users`</span>
-<span class="w">  </span><span class="o">.</span><span class="n">order</span><span class="p">(</span><span class="n">sortCol</span><span class="p">,</span><span class="w"> </span><span class="n">sortDir</span><span class="p">,</span><span class="w"> </span><span class="n">allowedSorts</span><span class="p">)</span>
-<span class="w">  </span><span class="o">.</span><span class="n">fetch</span>
+<span class="k">var</span><span class="w"> </span><span class="n">users</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`SELECT * FROM users`</span><span class="o">.</span><span class="n">order</span><span class="p">(</span><span class="n">sortCol</span><span class="p">,</span><span class="w"> </span><span class="n">sortDir</span><span class="p">,</span><span class="w"> </span><span class="n">allowedSorts</span><span class="p">)</span><span class="o">.</span><span class="n">fetch</span>
 <span class="sb">```</span>
 
-Invalid columns fall back to the first entry in <span class="sb">`allowedColumns`</span> — this
+Invalid columns fall back to the first entry in <span class="sb">`allowedColumns`</span>: this
 prevents SQL injection through user-controlled sort parameters. Pass a limit
 as a 4th argument for quick "top N" queries.
 
@@ -1316,9 +1315,9 @@ Always pass <span class="sb">`LIMIT`</span>/<span class="sb">`OFFSET`</span> as 
   logs a warning and does not run the new SQL; write a new migration instead.
   A <span class="sb">`Fn`</span> migration stores no hash, so editing a callback is not detected.
 <span class="k">-</span><span class="w"> </span>Runs on every app start and every file update.
-<span class="k">-</span><span class="w"> </span>The migration <span class="gs">**name**</span> is the dedup key — it only runs once. Use a
+<span class="k">-</span><span class="w"> </span>The migration <span class="gs">**name**</span> is the dedup key: it only runs once. Use a
   descriptive name.
-<span class="k">-</span><span class="w"> </span><span class="sb">`_migration.wren`</span> (root) and <span class="sb">`_app/migration.wren`</span> are equivalent — this
+<span class="k">-</span><span class="w"> </span><span class="sb">`_migration.wren`</span> (root) and <span class="sb">`_app/migration.wren`</span> are equivalent: this
   guide uses the <span class="sb">`_app/`</span> form.
 <span class="k">-</span><span class="w"> </span>To edit a migration without applying it, serve with <span class="sb">`--no-watch`</span> (no
   save-triggered run), check the file with <span class="sb">`bialet -t _migration.wren`</span> (it
@@ -1366,14 +1365,14 @@ caution, but never drop or restructure them.
 <span class="sb">```</span>
 
 <span class="k">&gt; </span><span class="ge">**CRITICAL: `` `table`.save(this) `` persists exactly one value per</span>
-<span class="k">&gt; </span><span class="ge">underlying field, in field-declaration order — not one per getter, and</span>
+<span class="k">&gt; </span><span class="ge">underlying field, in field-declaration order, not one per getter, and</span>
 <span class="k">&gt; </span><span class="ge">not one per constructor argument.** Every real table column needs a</span>
 <span class="k">&gt; </span><span class="ge">corresponding field (a getter like `createdAt { _createdAt }` is enough</span>
 <span class="k">&gt; </span><span class="ge">to make the field exist, even if you never assign it), or `save()` fails</span>
 <span class="k">&gt; </span><span class="ge">with `table X has N columns but M values were supplied`. A field that</span>
 <span class="k">&gt; </span><span class="ge">evaluates to `null` also defeats any SQL `DEFAULT` on that column, since</span>
 <span class="k">&gt; </span><span class="ge">SQLite only applies `DEFAULT` when a column is omitted from the INSERT,</span>
-<span class="k">&gt; </span><span class="ge">never when it's explicitly `NULL` — set the real value in the</span>
+<span class="k">&gt; </span><span class="ge">never when it's explicitly `NULL`: set the real value in the</span>
 <span class="k">&gt; </span><span class="ge">constructor instead (`if (!_createdAt) _createdAt = Date.new().toString`</span>
 <span class="k">&gt; </span><span class="ge">above), don't rely on the table default.</span>
 
@@ -1391,7 +1390,7 @@ to instances of a class whose <span class="sb">`construct new(data)`</span> acce
 Each <span class="sb">`.wren`</span> page file is a controller: handle the request first, then render.
 
 <span class="sb">```wren</span>
-<span class="c1">// users/index.wren — controller for /users</span>
+<span class="c1">// users/index.wren: controller for /users</span>
 <span class="k">import</span><span class="w"> </span><span class="s2">"/_app/template"</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nc">Layout</span>
 <span class="k">import</span><span class="w"> </span><span class="s2">"/_app/domain"</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nc">User</span>
 
@@ -1427,13 +1426,13 @@ Each <span class="sb">`.wren`</span> page file is a controller: handle the reque
 
 <span class="k">&gt; </span><span class="ge">**Pitfall:** always `return Response.redirect(...)`. A bare</span>
 <span class="k">&gt; </span><span class="ge">`Response.redirect(...)` without `return` still runs the rest of the script,</span>
-<span class="k">&gt; </span><span class="ge">so the 302 carries an unexpected body. There is no error — the redirect just</span>
+<span class="k">&gt; </span><span class="ge">so the 302 carries an unexpected body. There is no error: the redirect</span>
 <span class="k">&gt; </span><span class="ge">isn't clean.</span>
 
 <span class="gu">## Request Handling</span>
 
 <span class="sb">```wren</span>
-<span class="c1">// Query parameters — the second argument is the default for a missing one</span>
+<span class="c1">// Query parameters: the second argument is the default for a missing one</span>
 <span class="k">var</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Request</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span>
 <span class="k">var</span><span class="w"> </span><span class="n">page</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Request</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"page"</span><span class="p">,</span><span class="w"> </span><span class="s2">"1"</span><span class="p">)</span>
 <span class="nc">Request</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span><span class="w">   </span><span class="c1">// alias for Request.get("id")</span>
@@ -1476,7 +1475,7 @@ Each <span class="sb">`.wren`</span> page file is a controller: handle the reque
 <span class="sb">```</span>
 
 <span class="k">&gt; </span><span class="ge">**Pitfall:** `Request.get(name)` never reads the POST body, even when the</span>
-<span class="k">&gt; </span><span class="ge">current request is a POST — it only ever reads the URL query string. If a</span>
+<span class="k">&gt; </span><span class="ge">current request is a POST: it only ever reads the URL query string. If a</span>
 <span class="k">&gt; </span><span class="ge">value needs to survive both a GET (rendering a form) and the POST that</span>
 <span class="k">&gt; </span><span class="ge">submits it, read both explicitly:</span>
 <span class="k">&gt; </span><span class="ge">`Request.get("slug", Request.post("slug", ""))`.</span>
@@ -1488,8 +1487,8 @@ Each <span class="sb">`.wren`</span> page file is a controller: handle the reque
 <span class="k">&gt; </span><span class="ge">`Host` lets the requester choose the domain in a generated link.</span>
 <span class="k">&gt;</span>
 <span class="ge">&gt; **Pitfall:** on failed Basic auth, `Request.login` sets a `401` status and</span>
-<span class="k">&gt; </span><span class="ge">the `WWW-Authenticate` header but does **not** stop the script by itself</span>
-<span class="k">&gt; </span><span class="ge">— always `return` immediately when it's not `false` (as above), or the</span>
+<span class="k">&gt; </span><span class="ge">the `WWW-Authenticate` header but does **not** stop the script by itself:</span>
+<span class="k">&gt; </span><span class="ge">always `return` immediately when it's not `false` (as above), or the</span>
 <span class="k">&gt; </span><span class="ge">rest of the handler still runs and its output becomes the body of the</span>
 <span class="k">&gt; </span><span class="ge">401 response.</span>
 
@@ -1520,9 +1519,9 @@ so processing continues.
 
 <span class="gu">## Security Checklist</span>
 
-<span class="k">1.</span> <span class="gs">**Never concatenate or interpolate values into SQL**</span> — always use <span class="sb">`?`</span>
+<span class="k">1.</span> <span class="gs">**Never concatenate or interpolate values into SQL**</span>: always use <span class="sb">`?`</span>
    placeholders and pass parameters to the query method.
-<span class="k">2.</span> <span class="gs">**Rely on `{{ }}` auto-escaping**</span> — interpolation escapes plain strings
+<span class="k">2.</span> <span class="gs">**Rely on `{{ }}` auto-escaping**</span>: interpolation escapes plain strings
    (user input, database, URL) automatically. Mark intentionally-raw markup
    with <span class="sb">`HtmlNode`</span> or <span class="sb">`.raw`</span>.
 <span class="k">3.</span> <span class="gs">**Always `return` before `Response.redirect(...)`**</span> so the rest of the
@@ -1533,10 +1532,10 @@ so processing continues.
    experiments.
 
 <span class="sb">```wren</span>
-<span class="c1">// WRONG — SQL injection</span>
+<span class="c1">// WRONG: SQL injection</span>
 <span class="sb">`SELECT * FROM users WHERE name = '%(name)'`</span><span class="o">.</span><span class="n">fetch</span>
 
-<span class="c1">// WRONG — XSS</span>
+<span class="c1">// WRONG: XSS</span>
 <span class="x">&lt;p&gt;</span><span class="si">{{</span><span class="w"> </span><span class="n">userInput</span><span class="o">.</span><span class="n">safe</span><span class="w"> </span><span class="si">}}</span><span class="x">&lt;/p&gt;</span><span class="w">  </span><span class="c1">// double-escaped: interpolation already escapes</span>
 
 <span class="c1">// CORRECT</span>
@@ -1546,8 +1545,8 @@ so processing continues.
 
 <span class="gu">## Semantic HTML &amp; Styling</span>
 
-Use proper elements — <span class="sb">`&lt;header&gt;`</span>, <span class="sb">`&lt;nav&gt;`</span>, <span class="sb">`&lt;main&gt;`</span>, <span class="sb">`&lt;article&gt;`</span>, <span class="sb">`&lt;section&gt;`</span>,
-<span class="sb">`&lt;aside&gt;`</span>, <span class="sb">`&lt;footer&gt;`</span> — so the page reads correctly with no stylesheet at all.
+Use proper elements (<span class="sb">`&lt;header&gt;`</span>, <span class="sb">`&lt;nav&gt;`</span>, <span class="sb">`&lt;main&gt;`</span>, <span class="sb">`&lt;article&gt;`</span>, <span class="sb">`&lt;section&gt;`</span>,
+<span class="sb">`&lt;aside&gt;`</span>, <span class="sb">`&lt;footer&gt;`</span>) so the page reads correctly with no stylesheet at all.
 
 <span class="gs">**No CSS by default.**</span> Do not add a framework, a reset, or a font CDN unless the
 user asks for styling or the page has to look finished. A correct page is
@@ -1557,28 +1556,28 @@ semantic HTML and nothing else; the tutorial's styled version adds one small
 When the page does need presentation, write a small modern stylesheet yourself:
 a system font stack, CSS variables for color and spacing, a readable column with
 <span class="sb">`max-width`</span> and <span class="sb">`margin-inline: auto`</span>, and <span class="sb">`@media (prefers-color-scheme)`</span> for
-dark mode. Keep it one file and a few dozen lines. Simple <span class="ge">*code*</span> is the goal —
+dark mode. Keep it one file and a few dozen lines. Simple <span class="ge">*code*</span> is the goal,
 not a plain-looking UI: the page should still be clean and pleasant to use.
 
-If the user prefers a framework, classless ones fit Bialet best — semantic
+If the user prefers a framework, classless ones fit Bialet best: semantic
 elements come pre-styled with no classes. <span class="gs">**µCSS**</span> (&lt;https://mucss.org/&gt;) is a
 good default: one CSS file, with the theme in the filename (<span class="sb">`mu.fuchsia.css`</span>,
 <span class="sb">`mu.blue.css`</span>, ...). <span class="gs">**Beak CSS**</span> works the same way. <span class="gs">**Bulma**</span>
 (&lt;https://bulma.io/&gt;) is the class-based alternative when they want prebuilt
-components. Tailwind and vanilla CSS also work — Bialet just outputs plain
+components. Tailwind and vanilla CSS also work: Bialet outputs plain
 HTML, so any CSS approach applies unchanged. Stylesheets go anywhere except
 behind a <span class="sb">`_`</span>/<span class="sb">`.`</span> prefix (those return 403).
 
 <span class="gu">### Do not ship the default look</span>
 
 A Bialet page is plain HTML, so nothing hides a generic template. Ask what the
-thing actually <span class="ge">*is*</span> — a bakery's order sheet and a fuel dashboard do not look
-alike — and then avoid the defaults a model reaches for:
+thing actually <span class="ge">*is*</span> (a bakery's order sheet and a fuel dashboard do not look
+alike) and then avoid the defaults a model reaches for:
 
 <span class="k">-</span><span class="w"> </span><span class="gs">**Everything centered.**</span> A centered hero, centered cards, centered headings:
   it reads as a slide deck. Left-align the body; center only what is short and
   symmetric.
-<span class="k">-</span><span class="w"> </span><span class="gs">**Gradient heroes, glassmorphism, purple–blue palettes.**</span> Pick one accent
+<span class="k">-</span><span class="w"> </span><span class="gs">**Gradient heroes, glassmorphism, purple-blue palettes.**</span> Pick one accent
   derived from the subject and use it sparingly.
 <span class="k">-</span><span class="w"> </span><span class="gs">**The same border radius on every element.**</span> One <span class="sb">`border-radius`</span> on cards,
   buttons and inputs flattens hierarchy. Vary it or leave it square.
@@ -1610,7 +1609,7 @@ bialet<span class="w"> </span>-T<span class="w">                         </span>
 <span class="k">3.</span> <span class="gs">**No extra folders**</span>: no <span class="sb">`routes/`</span>, <span class="sb">`validators/`</span>, <span class="sb">`middleware/`</span>, <span class="sb">`static/`</span>
 <span class="k">4.</span> <span class="gs">**Routing**</span>: query parameters by default (<span class="sb">`Request.get`</span>); <span class="sb">`&lt;folder&gt;.wren`</span> +
    <span class="sb">`Request.route(n)`</span> only for path-based URLs, as an exception
-<span class="k">5.</span> <span class="gs">**Controllers**</span>: each <span class="sb">`.wren`</span> file IS a route — logic at the top, view at
+<span class="k">5.</span> <span class="gs">**Controllers**</span>: each <span class="sb">`.wren`</span> file IS a route, logic at the top, view at
    the bottom, always <span class="sb">`return Response.redirect(...)`</span>
 <span class="k">6.</span> <span class="gs">**Models**</span>: domain classes with validation and <span class="sb">`.to(Class)`</span> mapping
 <span class="k">7.</span> <span class="gs">**Database**</span>: backtick SQL, <span class="sb">`?`</span> placeholders, <span class="sb">`_app/migration.wren`</span> for schema
@@ -1633,16 +1632,16 @@ bialet<span class="w"> </span>-T<span class="w">                         </span>
 </pre></div>
 </div>
 <section id="part-2-when-the-task-needs-it">
-<span id="part-2"></span><h2>Part 2 — when the task needs it<a class="headerlink" href="#part-2-when-the-task-needs-it" title="Link to this heading">#</a></h2>
+<span id="part-2"></span><h2>Part 2: when the task needs it<a class="headerlink" href="#part-2-when-the-task-needs-it" title="Link to this heading">#</a></h2>
 <p>Dates, optional filters, shared logic, sessions and auth, cron, uploads,
 external modules, Markdown files, JSON APIs, HTMX, a complete worked example and
 the test suite. Nothing here is needed to build a CRUD page; read it when the
 task calls for it.</p>
-<div class="highlight-markdown notranslate"><div class="highlight"><pre><span></span><span class="gh"># Bialet Project Development Prompt — Part 2: Reference</span>
+<div class="highlight-markdown notranslate"><div class="highlight"><pre><span></span><span class="gh"># Bialet Project Development Prompt: Part 2, Reference</span>
 
 Part 1 is the core prompt: philosophy, Wren, structure, routing, views,
 database, models, controllers, request/response and security. Everything below
-is needed only when the task calls for it — auth, cron, uploads, JSON
+is needed only when the task calls for it: auth, cron, uploads, JSON
 endpoints, a full worked example, tests. The main chat does not need it up
 front.
 
@@ -1653,7 +1652,7 @@ Split by concern, not by size:
 <span class="k">-</span><span class="w"> </span><span class="gs">**Route files are controllers.**</span> One <span class="sb">`.wren`</span> file per URL: read input, call
   the domain, <span class="sb">`return`</span> a component. If a route owns a <span class="sb">`&lt;li&gt;`</span> or a card that
   another route also needs, that markup is in the wrong place.
-<span class="k">-</span><span class="w"> </span><span class="gs">**Components render.**</span> One class per region of the page — <span class="sb">`Layout`</span> in
+<span class="k">-</span><span class="w"> </span><span class="gs">**Components render.**</span> One class per region of the page: <span class="sb">`Layout`</span> in
   <span class="sb">`template.wren`</span>, <span class="sb">`Nav`</span>, <span class="sb">`Hud`</span> and <span class="sb">`Cards`</span> in <span class="sb">`_app/components/`</span>, one file
   each. A component takes its data as parameters and returns an inline HTML
   block.
@@ -1668,7 +1667,7 @@ Split by concern, not by size:
   (<span class="sb">`Cards.tool`</span>, <span class="sb">`Cards.mission`</span>). Split a growing layout class into <span class="sb">`Cards`</span>,
   <span class="sb">`Hud`</span>, <span class="sb">`Nav`</span> and <span class="sb">`Layout`</span> instead of adding methods to one god class.
 <span class="k">-</span><span class="w"> </span><span class="gs">**Repeated markup is app debt.**</span> If the same card, status bar or navigation
-  appears in two pages, extract a method and call it from both — the framework
+  appears in two pages, extract a method and call it from both: the framework
   will not do it for you.
 
 <span class="gu">## Dates</span>
@@ -1680,7 +1679,7 @@ Split by concern, not by size:
 <span class="k">var</span><span class="w"> </span><span class="n">instant</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Date</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="mf">1700000000</span><span class="p">,</span><span class="w"> </span><span class="s2">"UTC"</span><span class="p">)</span><span class="w">          </span><span class="c1">// epoch SECONDS + zone (like Date.fromUnix)</span>
 
 <span class="n">d</span><span class="o">.</span><span class="n">year</span><span class="err">;</span><span class="w"> </span><span class="n">d</span><span class="o">.</span><span class="n">month</span><span class="err">;</span><span class="w"> </span><span class="n">d</span><span class="o">.</span><span class="n">day</span><span class="w">                             </span><span class="c1">// singular</span>
-<span class="n">d</span><span class="o">.</span><span class="n">hours</span><span class="err">;</span><span class="w"> </span><span class="n">d</span><span class="o">.</span><span class="n">minutes</span><span class="err">;</span><span class="w"> </span><span class="n">d</span><span class="o">.</span><span class="n">seconds</span><span class="w">                      </span><span class="c1">// PLURAL -- d.hour raises an error</span>
+<span class="n">d</span><span class="o">.</span><span class="n">hours</span><span class="err">;</span><span class="w"> </span><span class="n">d</span><span class="o">.</span><span class="n">minutes</span><span class="err">;</span><span class="w"> </span><span class="n">d</span><span class="o">.</span><span class="n">seconds</span><span class="w">                      </span><span class="c1">// plural; d.hour/.minute/.second also work</span>
 <span class="n">d</span><span class="o">.</span><span class="n">unix</span><span class="w">                                              </span><span class="c1">// Unix timestamp (seconds)</span>
 <span class="n">d</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="s2">"#Y-#m-#d"</span><span class="p">)</span><span class="w">                                </span><span class="c1">// strftime-style tokens, # not %</span>
 <span class="n">d1</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">d2</span><span class="err">;</span><span class="w"> </span><span class="n">d1</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">d2</span><span class="err">;</span><span class="w"> </span><span class="n">d2</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">d1</span><span class="err">;</span><span class="w"> </span><span class="n">d1</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">d2</span><span class="p">)</span><span class="w">             </span><span class="c1">// comparisons; subtracting dates gives seconds</span>
@@ -1692,7 +1691,7 @@ Split by concern, not by size:
 <span class="k">&gt; </span><span class="ge">`Date.new(d.unix)` round-trips. `+`/`-` with a number shift **seconds**;</span>
 <span class="k">&gt; </span><span class="ge">`d2 - d1` returns seconds (same as `.diff`); `d1 + d2` is refused because</span>
 <span class="k">&gt; </span><span class="ge">adding two instants has no meaning. Use `addDays(n)` for calendar days</span>
-<span class="k">&gt; </span><span class="ge">(leap-day, month-end and DST safe — `09:00` stays `09:00`). There is no</span>
+<span class="k">&gt; </span><span class="ge">(leap-day, month-end and DST safe: `09:00` stays `09:00`). There is no</span>
 <span class="k">&gt; </span><span class="ge">`addMonths` in core: clamp the day in a helper (see</span>
 <span class="k">&gt; </span><span class="ge">[Recipes](https://bialet.dev/_sources/recipes.md)).</span>
 
@@ -1707,7 +1706,7 @@ fragments. Write one static query and bypass each filter with <span class="sb">`
 <span class="k">var</span><span class="w"> </span><span class="n">search</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Request</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"search"</span><span class="p">,</span><span class="w"> </span><span class="s2">""</span><span class="p">)</span>
 <span class="k">var</span><span class="w"> </span><span class="n">users</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`SELECT * FROM users WHERE (? = '' OR name LIKE '%' || ? || '%')`</span><span class="o">.</span><span class="n">fetch</span><span class="p">(</span><span class="n">search</span><span class="p">,</span><span class="w"> </span><span class="n">search</span><span class="p">)</span>
 
-<span class="c1">// Boolean flag bypasses the filter — tri-state "all/active/completed"</span>
+<span class="c1">// Boolean flag bypasses the filter: tri-state "all/active/completed"</span>
 <span class="k">static</span><span class="w"> </span><span class="n">list</span><span class="p">(</span><span class="n">filter</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="sb">`SELECT * FROM tasks</span>
 <span class="sb">  WHERE session = ? AND (? = 1 OR finished = ?)</span>
 <span class="sb">  ORDER BY createdAt ASC`</span><span class="o">.</span><span class="n">fetch</span><span class="p">(</span><span class="nc">Session</span><span class="o">.</span><span class="n">id</span><span class="p">,</span><span class="w"> </span><span class="n">filter</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s2">"all"</span><span class="p">,</span><span class="w"> </span><span class="n">filter</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s2">"active"</span><span class="p">)</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="nc">Task</span><span class="p">)</span><span class="w"> </span><span class="p">}</span>
@@ -1719,8 +1718,8 @@ own bypass, to let callers omit any combination of them.
 
 <span class="gu">## Shared Logic (Instead of Middleware)</span>
 
-There's no middleware in Bialet. Put shared logic — auth checks, rate
-limiting — in a helper class under <span class="sb">`_app/`</span>:
+There's no middleware in Bialet. Put shared logic (auth checks, rate
+limiting) in a helper class under <span class="sb">`_app/`</span>:
 
 <span class="sb">```wren</span>
 <span class="c1">// _app/auth.wren</span>
@@ -1742,7 +1741,7 @@ limiting — in a helper class under <span class="sb">`_app/`</span>:
 <span class="sb">```</span>
 
 <span class="sb">```wren</span>
-<span class="c1">// send.wren — POST /send</span>
+<span class="c1">// send.wren: POST /send</span>
 <span class="k">import</span><span class="w"> </span><span class="s2">"_app/auth"</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nc">Auth</span>
 
 <span class="k">var</span><span class="w"> </span><span class="n">account</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Auth</span><span class="o">.</span><span class="n">require</span><span class="p">()</span>
@@ -1762,12 +1761,16 @@ Session data is server-side and per visitor. You always work with an
   <span class="sb">`.set(key, value)`</span>, <span class="sb">`.csrf`</span>, <span class="sb">`.csrfOk`</span>
 
 <span class="sb">```wren</span>
+<span class="c1">// Fixed PBKDF2 hash checked when the user is missing, so a failed lookup costs</span>
+<span class="c1">// the same as a wrong password (no username oracle).</span>
+<span class="k">var</span><span class="w"> </span><span class="nc">DUMMY</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"pbkdf2$600000$43c091ff44934c13a9e95332a26d058c$b980f3135aaabe051d8e26c914ba98df7349403113c425c6bee9eb22f126ae9a"</span>
+
 <span class="k">var</span><span class="w"> </span><span class="n">session</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Session</span><span class="o">.</span><span class="n">new</span><span class="p">()</span>
 
 <span class="c1">// Login</span>
 <span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nc">Request</span><span class="o">.</span><span class="n">isPost</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="k">var</span><span class="w"> </span><span class="n">user</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`SELECT * FROM users WHERE email = ?`</span><span class="o">.</span><span class="n">first</span><span class="p">(</span><span class="nc">Request</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="s2">"email"</span><span class="p">,</span><span class="w"> </span><span class="s2">""</span><span class="p">))</span>
-<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">user</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nc">Util</span><span class="o">.</span><span class="n">verify</span><span class="p">(</span><span class="nc">Request</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="s2">"password"</span><span class="p">,</span><span class="w"> </span><span class="s2">""</span><span class="p">),</span><span class="w"> </span><span class="n">user</span><span class="p">[</span><span class="s2">"password"</span><span class="p">]))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">user</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nc">Util</span><span class="o">.</span><span class="n">verify</span><span class="p">(</span><span class="nc">Request</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="s2">"password"</span><span class="p">,</span><span class="w"> </span><span class="s2">""</span><span class="p">),</span><span class="w"> </span><span class="n">user</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">user</span><span class="p">[</span><span class="s2">"password"</span><span class="p">]</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nc">DUMMY</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="nc">Session</span><span class="o">.</span><span class="n">rotate</span><span class="p">()</span><span class="w">            </span><span class="c1">// before any authenticated write</span>
 <span class="w">    </span><span class="n">session</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="s2">"userId"</span><span class="p">,</span><span class="w"> </span><span class="n">user</span><span class="p">[</span><span class="s2">"id"</span><span class="p">])</span>
 <span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nc">Response</span><span class="o">.</span><span class="n">redirect</span><span class="p">(</span><span class="s2">"/dashboard"</span><span class="p">)</span>
@@ -1783,7 +1786,7 @@ Session data is server-side and per visitor. You always work with an
 <span class="sb">```</span>
 
 <span class="k">&gt; </span><span class="ge">⚠️ Pitfall: `Session.get(key)` returns `null` when the key is absent, exactly</span>
-<span class="k">&gt; </span><span class="ge">like `Request.post(name)` — guard it before using the value:</span>
+<span class="k">&gt; </span><span class="ge">like `Request.post(name)`, guard it before using the value:</span>
 <span class="k">&gt; </span><span class="ge">`var name = session.get("name") || "guest"` or</span>
 <span class="k">&gt; </span><span class="ge">`session.get("name") ? ... : ...`. Calling `Session.set(...)`,</span>
 <span class="k">&gt; </span><span class="ge">`Session.get(...)`, `Session.csrf` or `Session.csrfOk` on the class (instead</span>
@@ -1791,7 +1794,7 @@ Session data is server-side and per visitor. You always work with an
 <span class="k">&gt; </span><span class="ge">`Session metaclass does not implement '...'`.</span>
 
 <span class="sb">`Session`</span> is also useful to scope data to an anonymous visitor without any
-login system — e.g. a per-visitor todo list (here the static <span class="sb">`Session.id`</span> is
+login system, e.g. a per-visitor todo list (here the static <span class="sb">`Session.id`</span> is
 fine):
 
 <span class="sb">```wren</span>
@@ -1815,7 +1818,7 @@ token, and <span class="sb">`session.csrfOk`</span> validates it when processing
 <span class="k">import</span><span class="w"> </span><span class="s2">"/_app/domain"</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nc">Task</span>
 
 <span class="c1">// Runs when the current minute is divisible by the given value</span>
-<span class="c1">// (safe values: 1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30 — anything that</span>
+<span class="c1">// (safe values: 1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30, anything that</span>
 <span class="c1">// doesn't divide 60, like 90, never fires)</span>
 <span class="nc">Cron</span><span class="o">.</span><span class="n">every</span><span class="p">(</span><span class="mf">5</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">|</span><span class="n">date</span><span class="o">|</span><span class="w"> </span><span class="nc">System</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="s2">"👋 Hello, from Cron!"</span><span class="p">)</span><span class="w"> </span><span class="p">}</span>
 
@@ -1850,7 +1853,7 @@ with <span class="sb">`Response.file(id)`</span>. Unprocessed uploads and files 
 
 <span class="gu">## External Imports</span>
 
-Import community Wren modules straight from GitHub — no package manager:
+Import community Wren modules straight from GitHub, no package manager:
 
 <span class="sb">```wren</span>
 <span class="k">import</span><span class="w"> </span><span class="s2">"gh:owner/repo/path/to/file"</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nc">ClassName</span><span class="w">             </span><span class="c1">// main branch</span>
@@ -1859,7 +1862,7 @@ Import community Wren modules straight from GitHub — no package manager:
 <span class="sb">```</span>
 
 The <span class="sb">`.wren`</span> extension is auto-appended for <span class="sb">`gh:`</span> imports (required for full
-URLs). Modules are downloaded once and cached in <span class="sb">`BIALET_REMOTE_MODULES`</span> —
+URLs). Modules are downloaded once and cached in <span class="sb">`BIALET_REMOTE_MODULES`</span>:
 they never auto-update, so pin a tag for anything beyond a quick experiment.
 
 Local project imports (<span class="sb">`import "_app/domain"`</span> vs <span class="sb">`import "/_app/domain"`</span>)
@@ -1875,7 +1878,7 @@ are covered in Part 1, under Imports.
 <span class="gu">## JSON APIs</span>
 
 <span class="sb">```wren</span>
-<span class="c1">// api/users.wren — handles /api/users</span>
+<span class="c1">// api/users.wren: handles /api/users</span>
 
 <span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nc">Response</span><span class="o">.</span><span class="n">cors</span><span class="p">)</span><span class="w"> </span><span class="k">return</span>
 
@@ -1917,8 +1920,8 @@ are covered in Part 1, under Imports.
 <span class="k">return</span><span class="w"> </span><span class="nc">Response</span><span class="o">.</span><span class="n">json</span><span class="p">({</span><span class="s2">"error"</span><span class="o">:</span><span class="w"> </span><span class="s2">"Not found"</span><span class="p">})</span>
 <span class="sb">```</span>
 
-This single-file pattern — one <span class="sb">`.wren`</span> file handling GET/POST/PUT/DELETE via
-<span class="sb">`Request.method`</span>, with the resource id from a query parameter — is the
+This single-file pattern (one <span class="sb">`.wren`</span> file handling GET/POST/PUT/DELETE via
+<span class="sb">`Request.method`</span>, with the resource id from a query parameter) is the
 idiomatic way to build a REST endpoint in Bialet. Reach for a
 <span class="sb">`&lt;folder&gt;.wren`</span> route file only when the id truly needs to live in the URL
 path.
@@ -1944,9 +1947,9 @@ improves UX (inline delete, edit-in-place):
 <span class="sb">│   ├── migration.wren</span>
 <span class="sb">│   └── domain.wren</span>
 <span class="sb">├── .gitignore</span>
-<span class="sb">├── index.wren        # / — list + add form</span>
-<span class="sb">├── toggle.wren        # POST /toggle — mark done/undone</span>
-<span class="sb">├── delete.wren         # POST /delete — remove a task</span>
+<span class="sb">├── index.wren        # /: list + add form</span>
+<span class="sb">├── toggle.wren        # POST /toggle: mark done/undone</span>
+<span class="sb">├── delete.wren         # POST /delete: remove a task</span>
 <span class="sb">└── css/</span>
 <span class="sb">    └── style.css</span>
 <span class="sb">```</span>
@@ -2096,7 +2099,7 @@ A component returns <span class="sb">`HtmlNode`</span>; call <span class="sb">`.
 file's database savepoint: seed rows and set configuration there, and keep its
 top-level <span class="sb">`var`</span> names unique. Each file starts from the migrated database plus
 what <span class="sb">`_init.wren`</span> seeds, and everything it writes is rolled back when the file
-ends — file order does not matter.
+ends: file order does not matter.
 
 <span class="sb">```wren</span>
 <span class="c1">// _tests/tasks.wren</span>
@@ -2178,7 +2181,7 @@ ends — file order does not matter.
   </div>
   <nav class="bd-toc-nav page-toc">
     <ul class="visible nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#part-2-when-the-task-needs-it">Part 2 — when the task needs it</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#part-2-when-the-task-needs-it">Part 2: when the task needs it</a></li>
 </ul>
   </nav></div>
 

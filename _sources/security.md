@@ -1,16 +1,16 @@
 # Security
 
 Bialet keeps the framework small, and that extends to security: `{{ }}`
-interpolation escapes output by default, and there is no ORM hiding your SQL —
+interpolation escapes output by default, and there is no ORM hiding your SQL:
 you write the queries yourself. The sharp edges are explicit and few. This page
 is the central reference for keeping a Bialet app safe.
 
 Three rules cover most real-world damage:
 
-1. **Trust `{{ }}` to escape untrusted output** — interpolation escapes by
+1. **Trust `{{ }}` to escape untrusted output**: interpolation escapes by
    default. Mark intentionally-raw HTML with `HtmlNode` or `.raw`.
-2. **Parameterize SQL** — never build a query from string concatenation.
-3. **Validate state-changing requests** — check `Session.csrfOk` on POSTs.
+2. **Parameterize SQL**: never build a query from string concatenation.
+3. **Validate state-changing requests**: check `Session.csrfOk` on POSTs.
 
 ## Built-in Protections
 
@@ -28,7 +28,7 @@ Three rules cover most real-world damage:
 ## Cross-Site Scripting (XSS)
 
 The `{{ }}` interpolation **escapes HTML by default**. Any plain value you
-interpolate — a string from user input, the database, or a URL parameter — is
+interpolate (a string from user input, the database, or a URL parameter) is
 escaped before it reaches the page, in attribute values as well as element
 bodies:
 
@@ -46,6 +46,22 @@ standalone helper `Util.htmlEscape(str)` returns the same result:
 var escaped = Util.htmlEscape(userInput)
 ```
 
+> ⚠️ Pitfall: escaping is for HTML text and quoted attribute values, and it is
+> **not** enough in these places:
+>
+> - **Unquoted attributes.** `<input value={{ x }}>` with
+>   `x = "x onfocus=alert(1) autofocus"` becomes `value=x onfocus=...`: the
+>   space ends the value and the browser sees two more attributes. Always quote
+>   (`value="{{ x }}"`).
+> - **JavaScript and CSS.** A `{{ x }}` inside `onclick="go('{{ x }}')"` is
+>   HTML-escaped, then the browser **decodes** the entities before running the
+>   script, so `');alert(1);//` executes. Do not build script from interpolated
+>   data; put the value in a `data-` attribute and read it with
+>   `dataset`.
+> - **URLs.** `href="{{ x }}"` with `javascript:` is still a script URL. An app
+>   that lets a user choose a link target has to validate the scheme itself;
+>   template escaping will not.
+
 > ⚠️ Pitfall: **Do not add `.safe` inside `{{ }}`.** Since interpolation
 > already escapes, `{{ userInput.safe }}` escapes the text twice
 > (`&amp;lt;` instead of `&lt;`). Drop `.safe` from templates.
@@ -55,11 +71,11 @@ var escaped = Util.htmlEscape(userInput)
 Values that are already rendered HTML are marked with an `HtmlNode` and are
 left untouched by interpolation:
 
-- **HTML string literals** — `<div>...</div>` evaluates to an `HtmlNode`.
-- **Nested `{{ }}` blocks** — their result is an `HtmlNode`, so nesting
+- **HTML string literals**: `<div>...</div>` evaluates to an `HtmlNode`.
+- **Nested `{{ }}` blocks**: their result is an `HtmlNode`, so nesting
   `{{ outer }}` around inner markup does not double-escape it.
-- **`.raw`** — `"<b>bold</b>".raw` marks a string as safe HTML.
-- **`HtmlNode.new(...)`** — wrap a runtime string explicitly.
+- **`.raw`**: `"<b>bold</b>".raw` marks a string as safe HTML.
+- **`HtmlNode.new(...)`**: wrap a runtime string explicitly.
 
 ```wren
 var userText = "<script>alert('xss')</script>"
@@ -87,7 +103,7 @@ var items = ["<b>a</b>", "b"]
 
 > ⚠️ Pitfall: `HtmlNode` and `.raw` assert that the string is already safe.
 > They do not sanitize JavaScript, CSS, or URLs. Never interpolate untrusted
-> input into a `<script>` block or a `javascript:` URL — restructure the page
+> input into a `<script>` block or a `javascript:` URL, restructure the page
 > so it cannot happen.
 
 ### Markdown rendering
@@ -97,7 +113,7 @@ code**. Raw HTML in paragraphs, headings, and lists passes through unescaped,
 so rendering untrusted input with `Markdown.html()` can still produce XSS:
 
 ```wren
-// WRONG — raw HTML passes through to the output
+// WRONG: raw HTML passes through to the output
 var content = Markdown.html("<script>alert('xss')</script>")
 ```
 
@@ -115,17 +131,17 @@ The query string and the values are sent to SQLite separately, so values
 cannot change the structure of the SQL.
 
 ```wren
-// CORRECT — parameterized
+// CORRECT: parameterized
 `SELECT * FROM users WHERE name = ? AND active = 1`.fetch(name)
 
-// CORRECT — multiple parameters
+// CORRECT: multiple parameters
 `INSERT INTO messages (text, session) VALUES (?, ?)`.query(msg, Session.id)
 
-// WRONG — never build SQL from strings
+// WRONG: never build SQL from strings
 `SELECT * FROM users WHERE name = '%(name)'`.fetch
 ```
 
-You cannot concatenate or interpolate into a backtick Query object — the
+You cannot concatenate or interpolate into a backtick Query object: the
 compiler rejects it. That constraint removes the most common injection path
 entirely. Stay inside it.
 
@@ -139,7 +155,7 @@ Two places tempt people out of it:
       ["price", "name", "createdAt"], 50).fetch
   ```
 
-- **`LIMIT` / `OFFSET`.** These accept only integers. Parameterize them —
+- **`LIMIT` / `OFFSET`.** These accept only integers. Parameterize them:
   never concatenate user input:
 
   ```wren
@@ -159,7 +175,7 @@ Query examples.
 Bialet ships built-in CSRF tokens via `Session`. A token is generated per
 session, stored server-side, and rendered as a hidden form field. On
 submission, the token in the request is compared against the stored token
-using `Util.secureEquals` — a constant-time comparison that does not leak
+using `Util.secureEquals`: a constant-time comparison that does not leak
 timing information.
 
 ```wren
@@ -202,14 +218,27 @@ Cookies set through `Cookie.set` get secure defaults:
 | `Secure`    | auto       | Added when the request arrives over HTTPS  |
 
 You can override any of these by passing an options map, for example
-`Cookie.set("pref", "dark", {"SameSite": "Strict"})`. Be careful overriding
-`HttpOnly` or `Secure` — both are there for a reason.
+`Cookie.set("pref", "dark", {"SameSite": "Strict"})`. Option names are
+case-insensitive. Be careful overriding `HttpOnly` or `Secure`, both are there
+for a reason.
+
+`Secure` is decided from the request's `X-Forwarded-Proto`, which a client can
+set unless the proxy overwrites it. Behind a TLS-terminating proxy that does not
+guarantee the header, mark every cookie Secure explicitly:
+
+```wren
+Cookie.forceSecure = true
+```
 
 ### Regenerate the session id on login
 
-The session id is adopted from the client when it has a valid shape, so an
-attacker who plants an identifier before the victim logs in keeps reading the
-authenticated session unless the app rotates it:
+The session id is adopted only when this server issued it: an identifier that
+looks well formed but has no rows in `BIALET_SESSION` is discarded and replaced
+with a fresh one. Planting `BIALETSESSID=AAAA` before login therefore does not
+attach the victim to the attacker's session.
+
+Rotating after login is still worth doing. It makes the pre-login identifier
+worthless and is what the documented login handler does:
 
 ```wren
 if (Util.verify(password, user["password"])) {
@@ -220,8 +249,11 @@ if (Util.verify(password, user["password"])) {
 ```
 
 `Session.rotate()` deletes the old id's rows, mints a fresh 40-character id, and
-sets the cookie. An app that skips it is session-fixation vulnerable, and the
-CSRF token is stored under the same id, so the planter gets a valid token too.
+sets the cookie. Only an id this server issued is ever adopted, so guessing one
+is worthless; planting a *real* identifier (cookie tossing from a sibling host,
+a shared domain) still attaches the victim to that session, which is what
+`rotate()` stops. Without it an anonymous session (a cart, a CSRF token issued
+before login) is carried into the logged-in one.
 
 Sessions are stored in SQLite in the `BIALET_SESSION` table. The session
 cookie (`BIALETSESSID` by default) holds only a 40-character random ID; all
@@ -285,14 +317,27 @@ Two consequences you have to design around:
   so those 100 ms are 100 ms in which nobody else is served. Hashing 50 users in
   a loop is a 5-second stall, not a 5-second startup; seed users once, not on
   every request.
-- **An unthrottled login endpoint is a CPU-exhaustion vector.** Every POST burns
-  ~100 ms whether or not the account exists. Throttle it ([below](#login-throttling)).
+- **An unthrottled login endpoint is a CPU-exhaustion vector.** Every verified
+  attempt burns ~100 ms. Throttle it ([below](#login-throttling)).
+
+> ⚠️ Pitfall: `user && Util.verify(password, user["password"])` is a username
+> oracle. When the user does not exist the `&&` short-circuits and the request
+> returns in about a millisecond; when it does, the KDF runs for ~100 ms, and the
+> difference tells an attacker which addresses are registered. If usernames are
+> secret, verify against a fixed dummy hash on the miss so both paths cost the
+> same:
+>
+> ```wren
+> var DUMMY = "pbkdf2$600000$43c091ff44934c13a9e95332a26d058c$b980f3135aaabe051d8e26c914ba98df7349403113c425c6bee9eb22f126ae9a"
+> var stored = user ? user["password"] : DUMMY
+> var ok = Util.verify(password, stored) && user
+> ```
 
 > ⚠️ Pitfall: do not lower the iteration count because login *feels* slow. Fewer
 > attempts is the fix; a cheaper hash is not. A hash that takes an attacker a
 > second to crack is not protecting anything.
 
-`Util.hash(null)` aborts — an absent form field must not silently become the
+`Util.hash(null)` aborts: an absent form field must not silently become the
 four-character password `"null"`. `Util.verify(null, anyHash)` returns `false`
 instead of aborting, because `Request.post` returns `null` for a missing field
 and a failed login is a 401, not a 500.
@@ -361,7 +406,9 @@ if (Request.isPost) {
   }
   var password = Request.post("password") || ""
   var user = `SELECT * FROM users WHERE email = ?`.first(email)
-  if (user && Util.verify(password, user["password"])) {
+  // DUMMY is the fixed hash from the username-oracle note above.
+  var stored = user ? user["password"] : DUMMY
+  if (user && Util.verify(password, stored)) {
     LoginAttempts.clear(key)
     Session.rotate()
     // ... authenticated work
@@ -377,7 +424,7 @@ if (Request.isPost) {
 - Because the key includes the client, exhausting the budget locks that client
   out, not the account globally. Users behind one NAT share a budget; raise
   `max_` if that matters more than the tighter bound.
-- The expired-row `DELETE` runs on each failure — rare by construction — and
+- The expired-row `DELETE` runs on each failure (rare by construction) and
   uses the `at` index, so the table stays small without a cron job.
 
 ## Secure Configuration & Deployment
@@ -404,15 +451,16 @@ chmod 600 /etc/myapp/secret.key
 bialet -k /etc/myapp/secret.key /www/myapp
 ```
 
-The file holds either 64 hex characters — used directly as the AES-256 key — or
-a passphrase, which is stretched with PBKDF2-HMAC-SHA256 (600,000 iterations)
-and a per-message random salt. Prefer the raw key: `openssl rand -hex 32`, a
+The file holds either 64 hex characters (used directly as the AES-256 key) or
+a passphrase of at least 16 bytes, which is stretched with PBKDF2-HMAC-SHA256
+(600,000 iterations) and a per-message random salt. Prefer the raw key: `openssl rand -hex 32`, a
 systemd `LoadCredential=`, a Docker secret, or a Kubernetes Secret all produce
 one, and the passphrase path costs a few hundred milliseconds per call.
 
 `-k` is refused at startup when the file is missing, is not a regular file, is
-empty, is larger than 4 KB, contains a NUL byte, or resolves inside the app root
-— the tree that gets copied along with the database. A key file readable by
+empty or shorter than 16 bytes, is larger than 4 KB, contains a NUL byte, or
+resolves inside the app root:
+the tree that gets copied along with the database. A key file readable by
 group or others still starts the server, but prints a warning to stderr.
 Leading and trailing whitespace is trimmed, so a passphrase cannot begin or end
 with one; use the hex form if that matters.
@@ -429,7 +477,7 @@ Be precise about what this buys:
 | An attacker has | Result |
 | --- | --- |
 | a copy of `_db.sqlite3` (backup, snapshot, stray download) | ciphertext only |
-| write access to `_db.sqlite3` | cannot forge a value — the GCM tag fails — but can delete rows, roll a value back to an earlier ciphertext, or swap ciphertext between columns that share a key |
+| write access to `_db.sqlite3` | cannot forge a value (the GCM tag fails) but can delete rows, roll a value back to an earlier ciphertext, or swap ciphertext between columns that share a key |
 | a shell as the Bialet user, while it runs | plaintext: it can read the key file, inspect the process, or just call `Config.decrypt` |
 | the key file | plaintext for every copy of the database built with it |
 
@@ -439,8 +487,8 @@ data; it does nothing against a compromised host. Isolate the key by ownership
 and mount it read-only where you can.
 
 `Config.encrypt` also binds the config key name into the GCM tag. Copying an
-encrypted row to a different key — for example, moving the admin credential into
-a field rendered on a public page — makes `Config.decrypt` return `null` rather
+encrypted row to a different key (for example, moving the admin credential into
+a field rendered on a public page) makes `Config.decrypt` return `null` rather
 than hand back a value in the wrong place.
 
 There is no automatic key rotation. Envelopes record their own parameters
@@ -459,7 +507,7 @@ distinguish those cases, so a caller cannot use the failure as an oracle.
 
 > ⚠️ Pitfall: `Config.encrypt` writes the ciphertext, then you read it back with
 > `Config.decrypt`. `Config.get` returns the envelope, not the plaintext. Code
-> that logs `Config.get` for debugging is logging ciphertext — harmless — but
+> that logs `Config.get` for debugging is logging ciphertext (harmless), but
 > code that starts with `Config.get` where it needs a secret is a bug.
 
 > ⚠️ Pitfall: encryption requires an OpenSSL 1.1+ build. Without it,
@@ -477,7 +525,7 @@ you bind Bialet to `127.0.0.1` so only the proxy talks to it. See
 
 When requests arrive through a proxy, Bialet detects HTTPS from the
 `X-Forwarded-Proto` / `Forwarded` headers. That is how the `Secure` cookie
-attribute is decided. Only set those headers from a proxy you trust — never
+attribute is decided. Only set those headers from a proxy you trust: never
 forward user-supplied ones unchanged.
 
 ### Reverse Proxy Hardening
@@ -493,11 +541,11 @@ Configure the proxy to:
   before parsing: the cap is the smaller of `-b` (default 128 KB) and a
   memory-safe ceiling set by `-m` (soft limit / 512). Keep these defaults for
   forms that send only fields; raise them only when your app genuinely accepts
-  large uploads, and raise `-u` (the per-file upload cap) alongside — the
+  large uploads, and raise `-u` (the per-file upload cap) alongside: the
   effective upload limit is the smaller of `-u` and the body cap minus ~8 KB
   of multipart framing. At the proxy, set `client_max_body_size` (nginx),
   `LimitRequestBody` (Apache), or an equivalent to match your app's real
-  upload limit — a cap *above* it just lets oversized bodies reach the
+  upload limit: a cap *above* it lets oversized bodies reach the
   framework's own check, and a cap *below* it breaks legitimate uploads.
 - **Enforce a total body-read deadline.** Bialet already bounds the header
   block at 5 seconds and the body at 30 seconds, with each `recv()` capped at
@@ -509,7 +557,7 @@ Configure the proxy to:
   in nginx; the default in most proxies). This keeps a slow client from
   holding the upstream socket.
 - **Deny private files at the proxy too.** Bialet already returns 403 for
-  `_`/`.`-prefixed paths, but the proxy can return 403 first — a second layer
+  `_`/`.`-prefixed paths, but the proxy can return 403 first: a second layer
   in case an app or a planted symlink ever serves such a file.
 
 See [Deployment](deployment.md) for ready-to-paste nginx, Apache, and Caddy
@@ -522,7 +570,7 @@ configs with these settings.
 ### Private Files
 
 Files and directories whose name starts with `_` or `.` are forbidden from
-direct HTTP access — the server returns 403. This is what protects
+direct HTTP access: the server returns 403. This is what protects
 `_app.wren`, `_migration.wren`, `_db.sqlite3`, and your configuration from
 being downloaded. Name anything private with a leading `_` or `.`.
 
@@ -549,7 +597,7 @@ case-sensitive, applies only as the first path segment (`/foo/.well-known/x`
 is still 403), and does not survive path traversal
 (`/.well-known/../.env` is still 403). See
 [Advanced Routing](#the-well-known-exception). Never place
-secrets under `.well-known` — it is world-readable by definition.
+secrets under `.well-known`: it is world-readable by definition.
 
 > ⚠️ Pitfall: `_db.sqlite3` contains your data and your session table.
 > It is already blocked from HTTP access, but the app directory on disk is
@@ -562,7 +610,7 @@ On Linux and macOS Bialet creates a new `_db.sqlite3` with mode `0600`, so
 only the user running the server can read it; SQLite gives the `-wal` and
 `-shm` files the same mode. A database that already exists keeps its mode: one
 created by an older version under the common `umask 022` is a world-readable
-`0644` file, and any local user on a shared host can read the whole database —
+`0644` file, and any local user on a shared host can read the whole database:
 uploaded files, password hashes, and cached remote modules included.
 
 A restrictive umask also covers every other file the server creates:
@@ -587,7 +635,7 @@ chmod 600 /www/myapp/_db.sqlite3
 ```
 
 > ⚠️ Pitfall: a world-readable `_db.sqlite3` is as exposed as a leaked
-> backup — no HTTP request is needed to read it. Restrict the app root to
+> backup: no HTTP request is needed to read it. Restrict the app root to
 > the user that runs the server and keep the file out of shared backups.
 
 ### Resource Limits
@@ -599,13 +647,13 @@ limits the blast radius of a runaway script or a memory-exhaustion attack:
 bialet -p 7001 -m 1024 -M 2048 -c 600 -C 900 /www/myapp
 ```
 
-- `-m` / `-M` — soft / hard memory limit in MB, enforced on **Linux only**
+- `-m` / `-M`: soft / hard memory limit in MB, enforced on **Linux only**
   (`RLIMIT_AS` on the HTTP child). macOS and Windows builds run with no memory
   ceiling; put a container or service-manager limit around them instead.
-- `-c` / `-C` — soft / hard CPU time limit in seconds: the soft one sends
+- `-c` / `-C`, soft / hard CPU time limit in seconds: the soft one sends
   `SIGXCPU`, the hard one `SIGKILL`, and the supervisor restarts the HTTP child
   on either (which drops the bytecode cache). `0` disables the limit.
-- `-b` — max request body in KB (default 128 KB)
+- `-b`: max request body in KB (default 128 KB)
 
 Request bodies are rejected with `413 Payload Too Large` before parsing when
 they exceed the smaller of the `-b` limit and a memory-safe ceiling (`-m` /
@@ -619,7 +667,7 @@ See the resource limits table in [Deployment](deployment.md) for defaults.
 
 - SQLite `PRAGMA foreign_keys` is **on** by default, so orphaned rows
   cannot accumulate through a careless delete.
-- File uploads are stored inside the SQLite database, not on disk — they
+- File uploads are stored inside the SQLite database, not on disk: they
   are never served from a writable directory. See the `File` class in the
   [Reference](reference.md).
 - Every response carries `X-Content-Type-Options: nosniff`. Responses rendered
@@ -642,7 +690,7 @@ See the resource limits table in [Deployment](deployment.md) for defaults.
 
 1. Interpolate untrusted values with `{{ }}` and rely on the automatic
    escaping; mark intentional markup with `HtmlNode` or `.raw`.
-2. Never build SQL from strings — use `?` placeholders and pass values as
+2. Never build SQL from strings: use `?` placeholders and pass values as
    parameters.
 3. Use `.order()` with an allow-list for sortable columns.
 4. Put `{{ session.csrf }}` in every state-changing form and check

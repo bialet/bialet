@@ -58,7 +58,7 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'tests';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=818dd914"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=49067433"></script>
     <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
@@ -67,7 +67,7 @@
     <link rel="prev" title="Cron Tasks" href="cron.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.4" />
+  <meta name="docsearch:version" content="1.4.6" />
   </head>
   
   
@@ -584,7 +584,7 @@ Keep tests in a file independent of each other, or split them.</p>
 <h3>Where the test goes<a class="headerlink" href="#where-the-test-goes" title="Link to this heading">#</a></h3>
 <p>Mirror your route files. A route in <code class="docutils literal notranslate"><span class="pre">hi.wren</span></code> gets <code class="docutils literal notranslate"><span class="pre">_tests/hi.wren</span></code>; a todo app
 in <code class="docutils literal notranslate"><span class="pre">tasks.wren</span></code> gets <code class="docutils literal notranslate"><span class="pre">_tests/tasks.wren</span></code>. The directory name is all the runner
-needs — any <code class="docutils literal notranslate"><span class="pre">_tests/*.wren</span></code> file runs, in any order.</p>
+needs: any <code class="docutils literal notranslate"><span class="pre">_tests/*.wren</span></code> file runs, in any order.</p>
 </section>
 <section id="arrange-act-assert">
 <h3>Arrange, act, assert<a class="headerlink" href="#arrange-act-assert" title="Link to this heading">#</a></h3>
@@ -994,7 +994,7 @@ keep a black-box test for every feature that matters and use the import when the
 unit is hard to reach from outside.</p>
 <section id="components">
 <h3>Components<a class="headerlink" href="#components" title="Link to this heading">#</a></h3>
-<p>Components are plain classes with methods that return HTML — see
+<p>Components are plain classes with methods that return HTML: see
 <a class="reference internal" href="template.html"><span class="std std-doc">Template Classes / Components</span></a>. Call them like any other method:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// _app/components/layout.wren</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Layout</span><span class="w"> </span><span class="p">{</span>
@@ -1170,7 +1170,7 @@ the chain and the assertions can share one expression:</p>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">.body</span></code> has two roles. With an argument it sets a raw request body; with none it
 reads the response body back after <code class="docutils literal notranslate"><span class="pre">apply()</span></code>. <code class="docutils literal notranslate"><span class="pre">.body(rawString)</span></code> and
-<code class="docutils literal notranslate"><span class="pre">.post(name,</span> <span class="pre">value)</span></code> cover the two common bodies — reach for <code class="docutils literal notranslate"><span class="pre">.fields</span></code> /
+<code class="docutils literal notranslate"><span class="pre">.post(name,</span> <span class="pre">value)</span></code> cover the two common bodies: reach for <code class="docutils literal notranslate"><span class="pre">.fields</span></code> /
 <code class="docutils literal notranslate"><span class="pre">.files</span></code> only when a test needs a real multipart payload.</p>
 <blockquote>
 <div><p>⚠️ Pitfall: <code class="docutils literal notranslate"><span class="pre">Fixture</span></code> does not run the router and does not follow redirects.
@@ -1288,7 +1288,7 @@ inherit them.</p>
 </table>
 </div>
 <p>Only matched calls are recorded. An unmatched URL is not stubbed, so it goes to
-the real network with the real timeout — slow tests, flaky failures, and a live
+the real network with the real timeout: slow tests, flaky failures, and a live
 third party receiving your test data.</p>
 <blockquote>
 <div><p>⚠️ Pitfall: an unmatched URL still hits the network. If a test is slow or
@@ -1333,8 +1333,8 @@ a parameter instead, or assert against the real date.</p>
 <span class="nc">Test</span><span class="o">.</span><span class="n">randomSeed</span><span class="p">()</span><span class="w">                   </span><span class="c1">// restore the OS CSPRNG</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">randomSeed</span></code> makes <code class="docutils literal notranslate"><span class="pre">Util.randomString</span></code> — and the session ids, CSRF tokens and
-tokens built on it — repeatable. Use it when a test needs to know a generated
+<p><code class="docutils literal notranslate"><span class="pre">randomSeed</span></code> makes <code class="docutils literal notranslate"><span class="pre">Util.randomString</span></code> (and the session ids, CSRF tokens and
+tokens built on it) repeatable. Use it when a test needs to know a generated
 value in advance. Call <code class="docutils literal notranslate"><span class="pre">Test.randomSeed()</span></code> with no argument to restore the OS
 CSPRNG.</p>
 </section>

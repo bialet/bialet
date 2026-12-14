@@ -58,7 +58,7 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'jsx-migration';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=818dd914"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=49067433"></script>
     <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
@@ -67,7 +67,7 @@
     <link rel="prev" title="Template" href="template.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.4" />
+  <meta name="docsearch:version" content="1.4.6" />
   </head>
   
   
@@ -480,18 +480,18 @@
 <p>You are moving a React/JSX codebase to Bialet. The good news: inline HTML
 strings look a lot like JSX. The bad news: the surface similarity hides hard
 limits that will bite you on the first nested list. This page is the
-cheatsheet — the five differences that turn JSX code into Bialet code.</p>
+cheatsheet: the five differences that turn JSX code into Bialet code.</p>
 <p>The short version: inline HTML strings are <strong>plain strings</strong>, not a component
 tree. No props, no children, no expressions-in-markup outside <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code>, and no
 <code class="docutils literal notranslate"><span class="pre">dangerouslySetInnerHTML</span></code>.</p>
 <hr class="docutils" />
 <section id="tag-nesting">
 <h2>1. Tag Nesting<a class="headerlink" href="#tag-nesting" title="Link to this heading">#</a></h2>
-<p>JSX lets you nest any element inside any element, and Bialet does too — a tag
+<p>JSX lets you nest any element inside any element, and Bialet does too: a tag
 may contain its own name at any depth. The difference is balance: the parser
 tracks how many copies of the outermost tag are open and ends the string at the
 close tag that matches it, so every level must be closed.</p>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Fine — the same tag nests, at any depth</span>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Fine: the same tag nests, at any depth</span>
 <span class="k">var</span><span class="w"> </span><span class="n">fine</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="x">&lt;div&gt;&lt;div&gt;</span><span class="nc">Hello</span><span class="x">&lt;/div&gt;&lt;/div&gt;</span>
 <span class="k">var</span><span class="w"> </span><span class="n">deep</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="x">&lt;section&gt;</span>
 <span class="x">  &lt;div&gt;</span>
@@ -499,25 +499,25 @@ close tag that matches it, so every level must be closed.</p>
 <span class="w">  </span><span class="x">&lt;/div&gt;</span>
 <span class="x">&lt;/section&gt;</span>
 
-<span class="c1">// Compilation error — the outer &lt;div&gt; is never closed</span>
+<span class="c1">// Compilation error: the outer &lt;div&gt; is never closed</span>
 <span class="k">var</span><span class="w"> </span><span class="n">bad</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="x">&lt;div&gt;&lt;div&gt;</span><span class="nc">Hello</span><span class="x">&lt;/div&gt;</span>
 </pre></div>
 </div>
 <p><strong>Pitfall:</strong> because only the outermost tag name is tracked, a <em>different</em> tag
 left unclosed is served as-is and repaired by the browser, not by the compiler:</p>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Compiles — &lt;span&gt; is never closed, the markup is served verbatim</span>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Compiles: &lt;span&gt; is never closed, the markup is served verbatim</span>
 <span class="k">var</span><span class="w"> </span><span class="n">loose</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="x">&lt;div&gt;&lt;span&gt;</span><span class="nc">Hello</span><span class="x">&lt;/div&gt;</span>
 </pre></div>
 </div>
 <p>Two parser quirks to unlearn from JSX:</p>
 <ul class="simple">
 <li><p><strong>Mismatched closing tags are not validated.</strong> <code class="docutils literal notranslate"><span class="pre">&lt;div&gt;&lt;span&gt;Hello&lt;/div&gt;</span></code>
-compiles and is served verbatim — the browser auto-closes the <code class="docutils literal notranslate"><span class="pre">&lt;span&gt;</span></code> at
+compiles and is served verbatim: the browser auto-closes the <code class="docutils literal notranslate"><span class="pre">&lt;span&gt;</span></code> at
 render time. Write well-formed HTML yourself; there is no compiler checking
 your balance.</p></li>
 <li><p><strong>Tag names are restricted.</strong> Lowercase, start with a letter, only letters,
 numbers, and hyphens. <code class="docutils literal notranslate"><span class="pre">&lt;MyComponent&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">&lt;my_component&gt;</span></code> are compiler
-errors. PascalCase component names are a JSX thing — see section 4.</p></li>
+errors. PascalCase component names are a JSX thing: see section 4.</p></li>
 </ul>
 </section>
 <hr class="docutils" />
@@ -525,7 +525,7 @@ errors. PascalCase component names are a JSX thing — see section 4.</p></li>
 <h2>2. Map Callback Restrictions<a class="headerlink" href="#map-callback-restrictions" title="Link to this heading">#</a></h2>
 <p>In JSX you write <code class="docutils literal notranslate"><span class="pre">{items.map(item</span> <span class="pre">=&gt;</span> <span class="pre">&lt;li&gt;{item}&lt;/li&gt;)}</span></code> and the arrow function
 can hold any logic. In Bialet the <code class="docutils literal notranslate"><span class="pre">map</span></code> callback is a <strong>single Wren
-expression</strong> — the inline HTML string itself:</p>
+expression</strong>: the inline HTML string itself:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">var</span><span class="w"> </span><span class="n">items</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"Apple"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Banana"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Cherry"</span><span class="p">]</span>
 <span class="k">var</span><span class="w"> </span><span class="n">html</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="x">&lt;ul&gt;</span><span class="si">{{</span><span class="w"> </span><span class="n">items</span><span class="o">.</span><span class="n">map</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">|</span><span class="n">item</span><span class="o">|</span><span class="w"> </span><span class="x">&lt;li&gt;</span><span class="si">{{</span><span class="w"> </span><span class="n">item</span><span class="w"> </span><span class="si">}}</span><span class="x">&lt;/li&gt;</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="si">}}</span><span class="x">&lt;/ul&gt;</span>
 <span class="c1">// Output: &lt;ul&gt;&lt;li&gt;Apple&lt;/li&gt;&lt;li&gt;Banana&lt;/li&gt;&lt;li&gt;Cherry&lt;/li&gt;&lt;/ul&gt;</span>
@@ -537,7 +537,7 @@ expression</strong> — the inline HTML string itself:</p>
 <p>You cannot declare a variable inside <code class="docutils literal notranslate"><span class="pre">map</span></code>. A <code class="docutils literal notranslate"><span class="pre">var</span></code> makes the body a statement
 list, and a statement ending in HTML cannot close the callback, so this does
 not compile:</p>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// WRONG — multiple statements inside the map callback</span>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// WRONG: multiple statements inside the map callback</span>
 <span class="si">{{</span><span class="w"> </span><span class="n">tasks</span><span class="o">.</span><span class="n">map</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">|</span><span class="n">task</span><span class="o">|</span>
 <span class="w">  </span><span class="k">var</span><span class="w"> </span><span class="n">icon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">task</span><span class="o">.</span><span class="n">finished</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="s2">"✓"</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="s2">"○"</span>
 <span class="w">  </span><span class="x">&lt;li&gt;</span><span class="si">{{</span><span class="w"> </span><span class="n">icon</span><span class="w"> </span><span class="si">}}</span><span class="x"> {{ task.description }}&lt;/li&gt;</span>
@@ -563,12 +563,12 @@ after <code class="docutils literal notranslate"><span class="pre">{</span></cod
 <p>A <strong>code</strong> body on the next line is a statement list whose value is discarded,
 so the callback returns <code class="docutils literal notranslate"><span class="pre">null</span></code>; inside <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code> the compiler warns and the
 output is empty:</p>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// WRONG — the body is code on its own line, so its value is discarded</span>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// WRONG: the body is code on its own line, so its value is discarded</span>
 <span class="k">return</span><span class="w"> </span><span class="x">&lt;div&gt;</span><span class="si">{{</span><span class="w"> </span><span class="n">items</span><span class="o">.</span><span class="n">map</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">|</span><span class="n">item</span><span class="o">|</span>
 <span class="w">  </span><span class="n">item</span><span class="o">.</span><span class="n">description</span>
 <span class="p">}</span><span class="w"> </span><span class="si">}}</span><span class="x">&lt;/div&gt;</span>
 
-<span class="c1">// CORRECT — put the expression on the {{ line</span>
+<span class="c1">// CORRECT: put the expression on the {{ line</span>
 <span class="k">return</span><span class="w"> </span><span class="x">&lt;div&gt;</span><span class="si">{{</span><span class="w"> </span><span class="n">items</span><span class="o">.</span><span class="n">map</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">|</span><span class="n">item</span><span class="o">|</span><span class="w"> </span><span class="n">item</span><span class="o">.</span><span class="n">description</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="si">}}</span><span class="x">&lt;/div&gt;</span>
 </pre></div>
 </div>
@@ -592,20 +592,20 @@ fallback; in Bialet you pair <code class="docutils literal notranslate"><span cl
 <hr class="docutils" />
 <section id="interpolation-rules">
 <h2>3. Interpolation Rules<a class="headerlink" href="#interpolation-rules" title="Link to this heading">#</a></h2>
-<p>JSX interpolates with <code class="docutils literal notranslate"><span class="pre">{expr}</span></code>. Bialet uses <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">expr</span> <span class="pre">}}</span></code> — the extra brace is
+<p>JSX interpolates with <code class="docutils literal notranslate"><span class="pre">{expr}</span></code>. Bialet uses <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">expr</span> <span class="pre">}}</span></code>: the extra brace is
 what makes it valid Wren inside an HTML string. The rules differ more than the
 syntax:</p>
 <section id="is-the-only-interpolation-point">
 <h3><code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code> is the only interpolation point<a class="headerlink" href="#is-the-only-interpolation-point" title="Link to this heading">#</a></h3>
 <p>Interpolation happens only inside <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code>. A bare <code class="docutils literal notranslate"><span class="pre">{expr}</span></code> is not a template
-expression — inside an HTML string it is literal text, and outside one it is
+expression: inside an HTML string it is literal text, and outside one it is
 Wren map syntax.</p>
 </section>
 <section id="values-are-escaped-by-default">
 <h3>Values are escaped by default<a class="headerlink" href="#values-are-escaped-by-default" title="Link to this heading">#</a></h3>
 <p>This is the biggest safety win over JSX (where you must remember
-<code class="docutils literal notranslate"><span class="pre">dangerouslySetInnerHTML</span></code>). Plain values — user input, database rows, URL
-parameters — are HTML-escaped automatically:</p>
+<code class="docutils literal notranslate"><span class="pre">dangerouslySetInnerHTML</span></code>). Plain values (user input, database rows, URL
+parameters) are HTML-escaped automatically:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">var</span><span class="w"> </span><span class="n">userInput</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"&lt;script&gt;alert('xss')&lt;/script&gt;"</span>
 <span class="k">var</span><span class="w"> </span><span class="n">safe</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="x">&lt;p&gt;</span><span class="si">{{</span><span class="w"> </span><span class="n">userInput</span><span class="w"> </span><span class="si">}}</span><span class="x">&lt;/p&gt;</span>
 <span class="c1">// Renders: &lt;p&gt;&amp;lt;script&amp;gt;alert(&amp;#x27;xss&amp;#x27;)&amp;lt;/script&amp;gt;&lt;/p&gt;</span>
@@ -616,7 +616,7 @@ parameters — are HTML-escaped automatically:</p>
 <h3>Line breaks follow Wren, not JSX<a class="headerlink" href="#line-breaks-follow-wren-not-jsx" title="Link to this heading">#</a></h3>
 <p>A <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code> expression can span lines, but an infix operator must end its line.
 A leading operator is a parse error:</p>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// CORRECT — operators end each line</span>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// CORRECT: operators end each line</span>
 <span class="k">return</span><span class="w"> </span><span class="x">&lt;div&gt;</span><span class="si">{{</span>
 <span class="w">  </span><span class="n">showClear</span><span class="w"> </span><span class="o">&amp;&amp;</span>
 <span class="w">  </span><span class="x">&lt;form method="post" action="/clear"&gt;</span>
@@ -624,7 +624,7 @@ A leading operator is a parse error:</p>
 <span class="x">  &lt;/form&gt;</span>
 <span class="si">}}</span><span class="x">&lt;/div&gt;</span>
 
-<span class="c1">// WRONG — the operator starts a line</span>
+<span class="c1">// WRONG: the operator starts a line</span>
 <span class="k">return</span><span class="w"> </span><span class="x">&lt;div&gt;</span><span class="si">{{</span>
 <span class="w">  </span><span class="n">showClear</span>
 <span class="w">  </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="x">&lt;form method="post" action="/clear"&gt;</span>
@@ -641,13 +641,13 @@ must be flattened.</p>
 </section>
 <section id="no-expressions-in-string-values">
 <h3>No expressions in string values<a class="headerlink" href="#no-expressions-in-string-values" title="Link to this heading">#</a></h3>
-<p>JSX lets you write <code class="docutils literal notranslate"><span class="pre">className={</span></code>btn ${active ? ‘on’ : ‘’}<code class="docutils literal notranslate"><span class="pre">}</span></code> — a template
+<p>JSX lets you write <code class="docutils literal notranslate"><span class="pre">className={</span></code>btn ${active ? ‘on’ : ‘’}<code class="docutils literal notranslate"><span class="pre">}</span></code>: a template
 literal inside an attribute. Bialet does not support string interpolation
 into attribute values. Compute the string first, then interpolate the result:</p>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// WRONG — no template literals</span>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// WRONG: no template literals</span>
 <span class="x">&lt;a className="btn {{ active ? 'on' : '' }}"&gt;...&lt;/a&gt;</span>
 
-<span class="c1">// CORRECT — compute the class, then interpolate it</span>
+<span class="c1">// CORRECT: compute the class, then interpolate it</span>
 <span class="k">var</span><span class="w"> </span><span class="n">cls</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"btn "</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="n">active</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="s2">"on"</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="s2">""</span><span class="p">)</span>
 <span class="x">&lt;a class="{{ cls }}"&gt;...&lt;/a&gt;</span>
 </pre></div>
@@ -704,14 +704,14 @@ compiler warns. Keep a code body’s expression on the method’s first line.</p
 <hr class="docutils" />
 <section id="raw-html-security-footguns">
 <h2>5. Raw HTML Security Footguns<a class="headerlink" href="#raw-html-security-footguns" title="Link to this heading">#</a></h2>
-<p>Bialet escapes by default — the safety flip of JSX’s default-raw model. The
+<p>Bialet escapes by default: the safety flip of JSX’s default-raw model. The
 footguns are the ways you can accidentally defeat that default and re-open
 the XSS holes <code class="docutils literal notranslate"><span class="pre">dangerouslySetInnerHTML</span></code> created for you.</p>
 <section id="footgun-1-safe-is-the-opposite-of-what-you-expect">
 <h3>Footgun 1: <code class="docutils literal notranslate"><span class="pre">.safe</span></code> is the opposite of what you expect<a class="headerlink" href="#footgun-1-safe-is-the-opposite-of-what-you-expect" title="Link to this heading">#</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">.safe</span></code> marks a string as trusted markup. Inside <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code>, interpolation
 already escapes, so <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">userInput.safe</span> <span class="pre">}}</span></code> escapes the text <strong>twice</strong>
-(<code class="docutils literal notranslate"><span class="pre">&amp;amp;lt;</span></code> instead of <code class="docutils literal notranslate"><span class="pre">&amp;lt;</span></code>) — the raw HTML you meant is shown as text.
+(<code class="docutils literal notranslate"><span class="pre">&amp;amp;lt;</span></code> instead of <code class="docutils literal notranslate"><span class="pre">&amp;lt;</span></code>): the raw HTML you meant is shown as text.
 Drop <code class="docutils literal notranslate"><span class="pre">.safe</span></code> from templates entirely.</p>
 </section>
 <section id="footgun-2-raw-htmlnode-skip-all-sanitization">
@@ -723,7 +723,7 @@ assertion, not a sanitizer:</p>
 <span class="x">&lt;p&gt;</span><span class="si">{{</span><span class="w"> </span><span class="s2">"&lt;b&gt;bold&lt;/b&gt;"</span><span class="w"> </span><span class="si">}}</span><span class="x">&lt;/p&gt;</span><span class="w">   </span><span class="c1">// escaped: &amp;lt;b&amp;gt;bold&amp;lt;/b&amp;gt;</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">.raw</span></code>, <code class="docutils literal notranslate"><span class="pre">HtmlNode.new(...)</span></code>, and <code class="docutils literal notranslate"><span class="pre">HtmlNode</span></code> values are inserted verbatim —
+<p><code class="docutils literal notranslate"><span class="pre">.raw</span></code>, <code class="docutils literal notranslate"><span class="pre">HtmlNode.new(...)</span></code>, and <code class="docutils literal notranslate"><span class="pre">HtmlNode</span></code> values are inserted verbatim:
 no escaping, no scrubbing of <code class="docutils literal notranslate"><span class="pre">&lt;script&gt;</span></code>, no filtering of <code class="docutils literal notranslate"><span class="pre">javascript:</span></code> URLs.
 Never use them on untrusted input. The JSX instinct “I need raw HTML here”
 should map to “this value is markup I fully control”, and nothing else.</p>
@@ -733,10 +733,10 @@ should map to “this value is markup I fully control”, and nothing else.</p>
 <p>The built-in Markdown parser escapes HTML only inside code blocks. Raw HTML
 in paragraphs, headings, and lists passes through unescaped, and link URLs
 are not validated. Rendering untrusted Markdown is XSS:</p>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// WRONG — raw HTML passes through to the output</span>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// WRONG: raw HTML passes through to the output</span>
 <span class="k">var</span><span class="w"> </span><span class="n">content</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Markdown</span><span class="o">.</span><span class="n">html</span><span class="p">(</span><span class="s2">"&lt;script&gt;alert('xss')&lt;/script&gt;"</span><span class="p">)</span>
 
-<span class="c1">// WRONG — javascript: links are not filtered</span>
+<span class="c1">// WRONG: javascript: links are not filtered</span>
 <span class="k">var</span><span class="w"> </span><span class="n">link</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Markdown</span><span class="o">.</span><span class="n">html</span><span class="p">(</span><span class="s2">"[x](javascript:alert('xss'))"</span><span class="p">)</span>
 </pre></div>
 </div>
@@ -746,7 +746,7 @@ are not validated. Rendering untrusted Markdown is XSS:</p>
 <h3>Footgun 4: interpolation inside <code class="docutils literal notranslate"><span class="pre">&lt;script&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">href</span></code> is not “safe”<a class="headerlink" href="#footgun-4-interpolation-inside-script-and-href-is-not-safe" title="Link to this heading">#</a></h3>
 <p>Escaping makes <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">value</span> <span class="pre">}}</span></code> safe for text and attribute values, but it does
 not neutralize JavaScript or URLs. Never interpolate untrusted input into a
-<code class="docutils literal notranslate"><span class="pre">&lt;script&gt;</span></code> block or a <code class="docutils literal notranslate"><span class="pre">javascript:</span></code> href — restructure the page so it cannot
+<code class="docutils literal notranslate"><span class="pre">&lt;script&gt;</span></code> block or a <code class="docutils literal notranslate"><span class="pre">javascript:</span></code> href, restructure the page so it cannot
 happen.</p>
 </section>
 <section id="footgun-5-request-post-returns-null">
@@ -762,7 +762,7 @@ it crash the request. Guard every read:</p>
 <section id="migration-checklist">
 <h2>Migration checklist<a class="headerlink" href="#migration-checklist" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p>[ ] Replace <code class="docutils literal notranslate"><span class="pre">{expr}</span></code> with <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">expr</span> <span class="pre">}}</span></code> — and expect values to be escaped.</p></li>
+<li><p>[ ] Replace <code class="docutils literal notranslate"><span class="pre">{expr}</span></code> with <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">expr</span> <span class="pre">}}</span></code>, and expect values to be escaped.</p></li>
 <li><p>[ ] Balance the tags inside every literal: same-tag nesting is fine, an
 unclosed level is a compile error.</p></li>
 <li><p>[ ] Move statements out of <code class="docutils literal notranslate"><span class="pre">map</span></code> callbacks; keep the callback body a single

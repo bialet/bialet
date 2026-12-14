@@ -3,7 +3,7 @@
 You are moving a React/JSX codebase to Bialet. The good news: inline HTML
 strings look a lot like JSX. The bad news: the surface similarity hides hard
 limits that will bite you on the first nested list. This page is the
-cheatsheet — the five differences that turn JSX code into Bialet code.
+cheatsheet: the five differences that turn JSX code into Bialet code.
 
 The short version: inline HTML strings are **plain strings**, not a component
 tree. No props, no children, no expressions-in-markup outside `{{ }}`, and no
@@ -13,13 +13,13 @@ tree. No props, no children, no expressions-in-markup outside `{{ }}`, and no
 
 ## 1. Tag Nesting
 
-JSX lets you nest any element inside any element, and Bialet does too — a tag
+JSX lets you nest any element inside any element, and Bialet does too: a tag
 may contain its own name at any depth. The difference is balance: the parser
 tracks how many copies of the outermost tag are open and ends the string at the
 close tag that matches it, so every level must be closed.
 
 ```wren
-// Fine — the same tag nests, at any depth
+// Fine: the same tag nests, at any depth
 var fine = <div><div>Hello</div></div>
 var deep = <section>
   <div>
@@ -27,7 +27,7 @@ var deep = <section>
   </div>
 </section>
 
-// Compilation error — the outer <div> is never closed
+// Compilation error: the outer <div> is never closed
 var bad = <div><div>Hello</div>
 ```
 
@@ -35,19 +35,19 @@ var bad = <div><div>Hello</div>
 left unclosed is served as-is and repaired by the browser, not by the compiler:
 
 ```wren
-// Compiles — <span> is never closed, the markup is served verbatim
+// Compiles: <span> is never closed, the markup is served verbatim
 var loose = <div><span>Hello</div>
 ```
 
 Two parser quirks to unlearn from JSX:
 
 - **Mismatched closing tags are not validated.** `<div><span>Hello</div>`
-  compiles and is served verbatim — the browser auto-closes the `<span>` at
+  compiles and is served verbatim: the browser auto-closes the `<span>` at
   render time. Write well-formed HTML yourself; there is no compiler checking
   your balance.
 - **Tag names are restricted.** Lowercase, start with a letter, only letters,
   numbers, and hyphens. `<MyComponent>` and `<my_component>` are compiler
-  errors. PascalCase component names are a JSX thing — see section 4.
+  errors. PascalCase component names are a JSX thing: see section 4.
 
 ---
 
@@ -55,7 +55,7 @@ Two parser quirks to unlearn from JSX:
 
 In JSX you write `{items.map(item => <li>{item}</li>)}` and the arrow function
 can hold any logic. In Bialet the `map` callback is a **single Wren
-expression** — the inline HTML string itself:
+expression**: the inline HTML string itself:
 
 ```wren
 var items = ["Apple", "Banana", "Cherry"]
@@ -72,7 +72,7 @@ list, and a statement ending in HTML cannot close the callback, so this does
 not compile:
 
 ```wren
-// WRONG — multiple statements inside the map callback
+// WRONG: multiple statements inside the map callback
 {{ tasks.map { |task|
   var icon = task.finished ? "✓" : "○"
   <li>{{ icon }} {{ task.description }}</li>
@@ -103,12 +103,12 @@ so the callback returns `null`; inside `{{ }}` the compiler warns and the
 output is empty:
 
 ```wren
-// WRONG — the body is code on its own line, so its value is discarded
+// WRONG: the body is code on its own line, so its value is discarded
 return <div>{{ items.map { |item|
   item.description
 } }}</div>
 
-// CORRECT — put the expression on the {{ line
+// CORRECT: put the expression on the {{ line
 return <div>{{ items.map { |item| item.description } }}</div>
 ```
 
@@ -132,21 +132,21 @@ return <main>
 
 ## 3. Interpolation Rules
 
-JSX interpolates with `{expr}`. Bialet uses `{{ expr }}` — the extra brace is
+JSX interpolates with `{expr}`. Bialet uses `{{ expr }}`: the extra brace is
 what makes it valid Wren inside an HTML string. The rules differ more than the
 syntax:
 
 ### `{{ }}` is the only interpolation point
 
 Interpolation happens only inside `{{ }}`. A bare `{expr}` is not a template
-expression — inside an HTML string it is literal text, and outside one it is
+expression: inside an HTML string it is literal text, and outside one it is
 Wren map syntax.
 
 ### Values are escaped by default
 
 This is the biggest safety win over JSX (where you must remember
-`dangerouslySetInnerHTML`). Plain values — user input, database rows, URL
-parameters — are HTML-escaped automatically:
+`dangerouslySetInnerHTML`). Plain values (user input, database rows, URL
+parameters) are HTML-escaped automatically:
 
 ```wren
 var userInput = "<script>alert('xss')</script>"
@@ -160,7 +160,7 @@ A `{{ }}` expression can span lines, but an infix operator must end its line.
 A leading operator is a parse error:
 
 ```wren
-// CORRECT — operators end each line
+// CORRECT: operators end each line
 return <div>{{
   showClear &&
   <form method="post" action="/clear">
@@ -168,7 +168,7 @@ return <div>{{
   </form>
 }}</div>
 
-// WRONG — the operator starts a line
+// WRONG: the operator starts a line
 return <div>{{
   showClear
   && <form method="post" action="/clear">
@@ -184,15 +184,15 @@ must be flattened.
 
 ### No expressions in string values
 
-JSX lets you write `className={`btn ${active ? 'on' : ''}`}` — a template
+JSX lets you write `className={`btn ${active ? 'on' : ''}`}`: a template
 literal inside an attribute. Bialet does not support string interpolation
 into attribute values. Compute the string first, then interpolate the result:
 
 ```wren
-// WRONG — no template literals
+// WRONG: no template literals
 <a className="btn {{ active ? 'on' : '' }}">...</a>
 
-// CORRECT — compute the class, then interpolate it
+// CORRECT: compute the class, then interpolate it
 var cls = "btn " + (active ? "on" : "")
 <a class="{{ cls }}">...</a>
 ```
@@ -258,7 +258,7 @@ compiler warns. Keep a code body's expression on the method's first line.
 
 ## 5. Raw HTML Security Footguns
 
-Bialet escapes by default — the safety flip of JSX's default-raw model. The
+Bialet escapes by default: the safety flip of JSX's default-raw model. The
 footguns are the ways you can accidentally defeat that default and re-open
 the XSS holes `dangerouslySetInnerHTML` created for you.
 
@@ -266,7 +266,7 @@ the XSS holes `dangerouslySetInnerHTML` created for you.
 
 `.safe` marks a string as trusted markup. Inside `{{ }}`, interpolation
 already escapes, so `{{ userInput.safe }}` escapes the text **twice**
-(`&amp;lt;` instead of `&lt;`) — the raw HTML you meant is shown as text.
+(`&amp;lt;` instead of `&lt;`): the raw HTML you meant is shown as text.
 Drop `.safe` from templates entirely.
 
 ### Footgun 2: `.raw` / `HtmlNode` skip all sanitization
@@ -280,7 +280,7 @@ var html = "<b>bold</b>".raw
 <p>{{ "<b>bold</b>" }}</p>   // escaped: &lt;b&gt;bold&lt;/b&gt;
 ```
 
-`.raw`, `HtmlNode.new(...)`, and `HtmlNode` values are inserted verbatim —
+`.raw`, `HtmlNode.new(...)`, and `HtmlNode` values are inserted verbatim:
 no escaping, no scrubbing of `<script>`, no filtering of `javascript:` URLs.
 Never use them on untrusted input. The JSX instinct "I need raw HTML here"
 should map to "this value is markup I fully control", and nothing else.
@@ -292,10 +292,10 @@ in paragraphs, headings, and lists passes through unescaped, and link URLs
 are not validated. Rendering untrusted Markdown is XSS:
 
 ```wren
-// WRONG — raw HTML passes through to the output
+// WRONG: raw HTML passes through to the output
 var content = Markdown.html("<script>alert('xss')</script>")
 
-// WRONG — javascript: links are not filtered
+// WRONG: javascript: links are not filtered
 var link = Markdown.html("[x](javascript:alert('xss'))")
 ```
 
@@ -305,7 +305,7 @@ Render only Markdown you trust.
 
 Escaping makes `{{ value }}` safe for text and attribute values, but it does
 not neutralize JavaScript or URLs. Never interpolate untrusted input into a
-`<script>` block or a `javascript:` href — restructure the page so it cannot
+`<script>` block or a `javascript:` href, restructure the page so it cannot
 happen.
 
 ### Footgun 5: `Request.post()` returns `null`
@@ -321,7 +321,7 @@ var msg = Request.post("msg") || ""
 
 ## Migration checklist
 
-- [ ] Replace `{expr}` with `{{ expr }}` — and expect values to be escaped.
+- [ ] Replace `{expr}` with `{{ expr }}`, and expect values to be escaped.
 - [ ] Balance the tags inside every literal: same-tag nesting is fine, an
       unclosed level is a compile error.
 - [ ] Move statements out of `map` callbacks; keep the callback body a single

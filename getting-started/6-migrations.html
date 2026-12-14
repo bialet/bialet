@@ -11,10 +11,10 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://bialet.dev/getting-started/6-migrations.html" />
 <meta property="og:site_name" content="Bialet" />
-<meta property="og:description" content="Manually creating tables with an external tool works, but Bialet provides migrations — versioned SQL that runs automatically on startup. Create_migration.wren in your project root: Each Db.migrate(..." />
+<meta property="og:description" content="Manually creating tables with an external tool works, but Bialet provides migrations: versioned SQL that runs automatically on startup. Create_migration.wren in your project root: Each Db.migrate()..." />
 <meta property="og:image" content="https://bialet.dev/_static/og-image.png" />
 <meta property="og:image:alt" content="Bialet" />
-<meta name="description" content="Manually creating tables with an external tool works, but Bialet provides migrations — versioned SQL that runs automatically on startup. Create_migration.wren in your project root: Each Db.migrate(..." />
+<meta name="description" content="Manually creating tables with an external tool works, but Bialet provides migrations: versioned SQL that runs automatically on startup. Create_migration.wren in your project root: Each Db.migrate()..." />
 
     <title>6. Migrations &#8212; Bialet</title>
   
@@ -58,7 +58,7 @@
     <script src="../_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="../_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'getting-started/6-migrations';</script>
-    <script defer="defer" src="../_static/ai-prompt.js?v=818dd914"></script>
+    <script defer="defer" src="../_static/ai-prompt.js?v=49067433"></script>
     <script defer="defer" src="../_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="../_static/favicon.ico"/>
     <link rel="index" title="Index" href="../genindex.html" />
@@ -67,7 +67,7 @@
     <link rel="prev" title="5. Logic &amp; Database" href="5-logic-database.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.4" />
+  <meta name="docsearch:version" content="1.4.6" />
   </head>
   
   
@@ -444,7 +444,7 @@
   <section id="migrations">
 <h1>6. Migrations<a class="headerlink" href="#migrations" title="Link to this heading">#</a></h1>
 <p>Manually creating tables with an external tool works, but Bialet provides
-<strong>migrations</strong> — versioned SQL that runs automatically on startup.</p>
+<strong>migrations</strong>: versioned SQL that runs automatically on startup.</p>
 <p>Create <code class="docutils literal notranslate"><span class="pre">_migration.wren</span></code> in your project root:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="nc">Db</span><span class="o">.</span><span class="n">migrate</span><span class="p">(</span><span class="s2">"Create Poll table"</span><span class="p">,</span><span class="w"> </span><span class="sb">`</span>
 <span class="sb">  CREATE TABLE poll (</span>
@@ -465,7 +465,7 @@
 <ul class="simple">
 <li><p>Each <code class="docutils literal notranslate"><span class="pre">Db.migrate()</span></code> call has a <strong>name</strong> and a <strong>SQL query</strong></p></li>
 <li><p>Bialet tracks which migrations have run (stored in the database itself)</p></li>
-<li><p>Migrations run once — the name prevents re-execution</p></li>
+<li><p>Migrations run once: the name prevents re-execution</p></li>
 <li><p>They run on every server start, so adding new ones is safe</p></li>
 </ul>
 <blockquote>
@@ -474,7 +474,7 @@ Wren string is single-line, so a newline in it fails with <code class="docutils 
 Use <code class="docutils literal notranslate"><span class="pre">`</span></code> around the SQL, never <code class="docutils literal notranslate"><span class="pre">&quot;</span></code>.</p>
 </div></blockquote>
 <p>Migrations are the recommended way to manage your schema. They keep your
-database in sync with your code and make it easy to share your project —
+database in sync with your code and make it easy to share your project:
 anyone who runs it gets the same schema automatically.</p>
 <p>In the next chapter, we’ll connect the migration-defined table to our form
 and voting logic.</p>

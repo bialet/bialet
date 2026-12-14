@@ -11,10 +11,10 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://bialet.dev/template.html" />
 <meta property="og:site_name" content="Bialet" />
-<meta property="og:description" content="Bialet renders pages using Inline HTML Strings — HTML written directly inside your Wren.wren files. No template engine, no separate files, no build step. Write a.wren file, return an HTML string, a..." />
+<meta property="og:description" content="Bialet renders pages using Inline HTML Strings: HTML written directly inside your Wren.wren files. No template engine, no separate files, no build step. Write a.wren file, return an HTML string, an..." />
 <meta property="og:image" content="https://bialet.dev/_static/og-image.png" />
 <meta property="og:image:alt" content="Bialet" />
-<meta name="description" content="Bialet renders pages using Inline HTML Strings — HTML written directly inside your Wren.wren files. No template engine, no separate files, no build step. Write a.wren file, return an HTML string, a..." />
+<meta name="description" content="Bialet renders pages using Inline HTML Strings: HTML written directly inside your Wren.wren files. No template engine, no separate files, no build step. Write a.wren file, return an HTML string, an..." />
 
     <title>Template &#8212; Bialet</title>
   
@@ -58,7 +58,7 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'template';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=818dd914"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=49067433"></script>
     <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
@@ -67,7 +67,7 @@
     <link rel="prev" title="Date and Time Functions" href="datetime.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.4" />
+  <meta name="docsearch:version" content="1.4.6" />
   </head>
   
   
@@ -508,6 +508,7 @@
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#tailwind-css">Tailwind CSS</a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#self-hosting-with-the-tailwind-cli">Self-hosting with the Tailwind CLI</a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#development-watch-mode">Development: watch mode</a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#alternative-one-command-no-second-terminal">Alternative: one command, no second terminal</a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#production-one-shot-build">Production: one-shot build</a></li>
 </ul>
 </li>
@@ -529,7 +530,7 @@
                   
   <section id="template">
 <h1>Template<a class="headerlink" href="#template" title="Link to this heading">#</a></h1>
-<p>Bialet renders pages using Inline HTML Strings — HTML written directly inside
+<p>Bialet renders pages using Inline HTML Strings: HTML written directly inside
 your Wren <code class="docutils literal notranslate"><span class="pre">.wren</span></code> files. No template engine, no separate files, no build step.
 Write a <code class="docutils literal notranslate"><span class="pre">.wren</span></code> file, return an HTML string, and that’s your page.</p>
 <hr class="docutils" />
@@ -555,7 +556,7 @@ evaluated and its result is inserted into the string.</p>
 <span class="c1">// Output: &lt;p&gt;8&lt;/p&gt;</span>
 </pre></div>
 </div>
-<p>Interpolation <strong>escapes plain values automatically</strong> — strings, numbers, and
+<p>Interpolation <strong>escapes plain values automatically</strong>: strings, numbers, and
 other non-HTML values have <code class="docutils literal notranslate"><span class="pre">&amp;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;</span></code>, and <code class="docutils literal notranslate"><span class="pre">'</span></code> replaced with their
 HTML entities. HTML string literals, nested <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code> results, <code class="docutils literal notranslate"><span class="pre">.raw</span></code> strings,
 and <code class="docutils literal notranslate"><span class="pre">HtmlNode</span></code> values are already marked safe and are inserted verbatim. See
@@ -565,7 +566,7 @@ and <code class="docutils literal notranslate"><span class="pre">HtmlNode</span>
 <h3><code class="docutils literal notranslate"><span class="pre">return</span></code> sends the response<a class="headerlink" href="#return-sends-the-response" title="Link to this heading">#</a></h3>
 <p>Inside a <code class="docutils literal notranslate"><span class="pre">.wren</span></code> file, <code class="docutils literal notranslate"><span class="pre">return</span></code> sends the value as the HTTP response body
 and <strong>stops execution immediately</strong>. Nothing after <code class="docutils literal notranslate"><span class="pre">return</span></code> runs. This is how
-every page in Bialet works — the last statement is a <code class="docutils literal notranslate"><span class="pre">return</span></code> with the HTML.</p>
+every page in Bialet works: the last statement is a <code class="docutils literal notranslate"><span class="pre">return</span></code> with the HTML.</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// index.wren</span>
 <span class="k">return</span><span class="w"> </span><span class="x">&lt;html&gt;</span>
 <span class="x">  &lt;head&gt;&lt;title&gt;My Page&lt;/title&gt;&lt;/head&gt;</span>
@@ -578,7 +579,7 @@ every page in Bialet works — the last statement is a <code class="docutils lit
 </section>
 <section id="attributes">
 <h3>Attributes<a class="headerlink" href="#attributes" title="Link to this heading">#</a></h3>
-<p>Attributes follow the same rules as regular HTML — lowercase names, quoted
+<p>Attributes follow the same rules as regular HTML: lowercase names, quoted
 values. You can interpolate values with <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code>.</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">var</span><span class="w"> </span><span class="n">url</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"/about"</span>
 <span class="k">var</span><span class="w"> </span><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Learn more"</span>
@@ -596,7 +597,7 @@ accepted with or without a trailing slash, and the markup is served verbatim:</p
 </pre></div>
 </div>
 <p>When a void element is the <em>outermost</em> tag of the string it must end with a
-space and slash — <code class="docutils literal notranslate"><span class="pre">&lt;input</span> <span class="pre">value=&quot;{{</span> <span class="pre">val</span> <span class="pre">}}&quot;</span> <span class="pre">/&gt;</span></code> — so the parser knows the
+space and slash (<code class="docutils literal notranslate"><span class="pre">&lt;input</span> <span class="pre">value=&quot;{{</span> <span class="pre">val</span> <span class="pre">}}&quot;</span> <span class="pre">/&gt;</span></code>) so the parser knows the
 string has ended. The output omits the space and slash:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">var</span><span class="w"> </span><span class="n">inputField</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="x">&lt;input value="{{ userInput }}" /&gt;</span>
 <span class="x">// Renders: &lt;input value='Hello'&gt;</span>
@@ -640,14 +641,14 @@ leaves the outermost tag one close short.</p>
 <span class="c1">// Unclosed &lt;div&gt;: 2 open, 1 closed (string opened on line 1).</span>
 <span class="k">var</span><span class="w"> </span><span class="n">bad</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="x">&lt;div&gt;&lt;div&gt;</span><span class="nc">Hello</span><span class="x">&lt;/div&gt;</span>
 
-<span class="x">// Compilation error — the outer &lt;div&gt;</span><span class="w"> </span><span class="ow">is</span><span class="w"> </span><span class="n">one</span><span class="w"> </span><span class="n">close</span><span class="w"> </span><span class="n">short</span><span class="err">;</span><span class="w"> </span><span class="n">the</span><span class="w"> </span><span class="n">message</span><span class="w"> </span><span class="n">names</span>
+<span class="x">// Compilation error: the outer &lt;div&gt;</span><span class="w"> </span><span class="ow">is</span><span class="w"> </span><span class="n">one</span><span class="w"> </span><span class="n">close</span><span class="w"> </span><span class="n">short</span><span class="err">;</span><span class="w"> </span><span class="n">the</span><span class="w"> </span><span class="n">message</span><span class="w"> </span><span class="n">names</span>
 <span class="c1">// the &lt;/section&gt; that was mistaken for it</span>
 <span class="c1">// Unclosed &lt;div&gt;: 2 open, 1 closed. &lt;/section&gt; does not close &lt;div&gt;</span>
 <span class="c1">// (string opened on line 1).</span>
 <span class="k">var</span><span class="w"> </span><span class="n">alsoBad</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="x">&lt;div&gt;&lt;div&gt;</span><span class="nc">Hello</span><span class="x">&lt;/section&gt;&lt;/div&gt;</span>
 
 <span class="c1">// Compiles: &lt;/section&gt; is not validated, and the outer &lt;div&gt; is closed twice.</span>
-<span class="c1">// The served markup is unbalanced — the browser repairs it.</span>
+<span class="c1">// The served markup is unbalanced: the browser repairs it.</span>
 <span class="k">var</span><span class="w"> </span><span class="n">accepted</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="x">&lt;div&gt;&lt;div&gt;</span><span class="nc">Hello</span><span class="x">&lt;/section&gt;&lt;/div&gt;&lt;/div&gt;</span>
 
 <span class="x">// Compilation error</span>
@@ -656,27 +657,27 @@ leaves the outermost tag one close short.</p>
 </pre></div>
 </div>
 <p>The <code class="docutils literal notranslate"><span class="pre">Unclosed</span></code> message counts how many copies of the outermost tag were opened
-and closed, then names the line the literal started on — the error itself is
+and closed, then names the line the literal started on: the error itself is
 reported where the file ended. When the literal was split by <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code>, the line
 is still the one the literal opened on, not the line it resumed on.</p>
 <p>An opening tag cut short by a newline or the end of the file is a different
 error, because there is no content to read. It covers both a cut inside the tag
 name and one after it, in the attributes:</p>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Compilation error — Expected '&gt;' to close the opening &lt;div&gt; tag.</span>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Compilation error: Expected '&gt;' to close the opening &lt;div&gt; tag.</span>
 <span class="k">var</span><span class="w"> </span><span class="n">cut</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&lt;</span><span class="n">div</span>
 
-<span class="c1">// Compilation error — same message: the name is complete, the tag is not.</span>
+<span class="c1">// Compilation error, same message: the name is complete, the tag is not.</span>
 <span class="k">var</span><span class="w"> </span><span class="n">cutAttributes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&lt;</span><span class="n">div</span><span class="w"> </span><span class="k">class</span><span class="o">=</span><span class="s2">"a"</span>
 </pre></div>
 </div>
 <p><strong>Mismatched closing tags are not validated.</strong> The parser only tracks the tag
 name it is matching against. Inner tags with a different name are never checked
-for balance — everything before the outermost close tag is served verbatim,
+for balance: everything before the outermost close tag is served verbatim,
 unclosed inner tags included:</p>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Compiles fine — &lt;span&gt; is never closed, the markup is served as-is</span>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Compiles fine: &lt;span&gt; is never closed, the markup is served as-is</span>
 <span class="k">var</span><span class="w"> </span><span class="n">bad</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="x">&lt;div&gt;&lt;span&gt;</span><span class="nc">Hello</span><span class="x">&lt;/div&gt;</span>
 
-<span class="x">// Correct — close every tag yourself</span>
+<span class="x">// Correct: close every tag yourself</span>
 <span class="x">var good = &lt;div&gt;&lt;span&gt;Hello&lt;/span&gt;&lt;/div&gt;</span>
 </pre></div>
 </div>
@@ -686,10 +687,10 @@ validated, so write matching tags yourself. Anything after the first matching
 close tag is outside the string and fails to compile. A second close tag for
 the outermost name gets a clear message; one for any other name is only seen as
 stray tokens:</p>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Compilation error — Unexpected &lt;/div&gt;: &lt;div&gt; is already closed.</span>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Compilation error: Unexpected &lt;/div&gt;: &lt;div&gt; is already closed.</span>
 <span class="k">var</span><span class="w"> </span><span class="n">alsoBad</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="x">&lt;div&gt;&lt;span&gt;</span><span class="nc">Hello</span><span class="x">&lt;/div&gt;&lt;/div&gt;</span>
 
-<span class="c1">// Compilation error — Error at '/': Expected expression.</span>
+<span class="c1">// Compilation error: Error at '/': Expected expression.</span>
 <span class="k">var</span><span class="w"> </span><span class="n">alsoBad2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="x">&lt;div&gt;&lt;span&gt;</span><span class="nc">Hello</span><span class="x">&lt;/div&gt;&lt;/span&gt;</span>
 </pre></div>
 </div>
@@ -721,7 +722,7 @@ renders as blank.</p>
 <p>Wren ends an expression at a newline, Python-style. A bare <code class="docutils literal notranslate"><span class="pre">return</span></code> followed by
 a newline returns immediately, and the tag on the next line is a separate
 expression that never reaches the response:</p>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Wrong — returns null, then evaluates the tag as a statement</span>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Wrong: returns null, then evaluates the tag as a statement</span>
 <span class="k">return</span>
 <span class="w">  </span><span class="x">&lt;p&gt;Hola&lt;/p&gt;</span>
 </pre></div>
@@ -732,26 +733,26 @@ block or a method body it can also fail with a confusing <code class="docutils l
 expression, and <code class="docutils literal notranslate"><span class="pre">return</span></code> is a statement, so <code class="docutils literal notranslate"><span class="pre">list.map</span> <span class="pre">{</span> <span class="pre">|x|</span> <span class="pre">return</span> <span class="pre">&lt;div&gt;...&lt;/div&gt;</span> <span class="pre">}</span></code>
 fails to compile with <code class="docutils literal notranslate"><span class="pre">Error</span> <span class="pre">at</span> <span class="pre">'return':</span> <span class="pre">Expected</span> <span class="pre">expression.</span></code> Use the
 expression itself, without <code class="docutils literal notranslate"><span class="pre">return</span></code>:</p>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Wrong — return is a statement, not an expression</span>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Wrong: return is a statement, not an expression</span>
 <span class="n">list</span><span class="o">.</span><span class="n">map</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">|</span><span class="n">x</span><span class="o">|</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="x">&lt;div&gt;</span><span class="si">{{</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="si">}}</span><span class="x">&lt;/div&gt;</span><span class="w"> </span><span class="p">}</span>
 
-<span class="c1">// Correct — the block returns its expression implicitly</span>
+<span class="c1">// Correct: the block returns its expression implicitly</span>
 <span class="n">list</span><span class="o">.</span><span class="n">map</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">|</span><span class="n">x</span><span class="o">|</span><span class="w"> </span><span class="x">&lt;div&gt;</span><span class="si">{{</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="si">}}</span><span class="x">&lt;/div&gt;</span><span class="w"> </span><span class="p">}</span>
 </pre></div>
 </div>
 <p>A method body written entirely on one line (<code class="docutils literal notranslate"><span class="pre">{</span> <span class="pre">return</span> <span class="pre">1</span> <span class="pre">}</span></code>) is a
 single-expression body, so <code class="docutils literal notranslate"><span class="pre">return</span></code> fails there too. Put the statement on its
 own line inside a multi-line body:</p>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Wrong — the braces are a single-expression body</span>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Wrong: the braces are a single-expression body</span>
 <span class="n">greeting</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="s2">"Hola"</span><span class="w"> </span><span class="p">}</span>
 
-<span class="c1">// Correct — a multi-line statement body</span>
+<span class="c1">// Correct: a multi-line statement body</span>
 <span class="n">greeting</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="s2">"Hola"</span>
 <span class="p">}</span>
 </pre></div>
 </div>
-<p><strong>Files starting with <code class="docutils literal notranslate"><span class="pre">_</span></code> or <code class="docutils literal notranslate"><span class="pre">.</span></code> are private</strong> — they return 403 if accessed
+<p><strong>Files starting with <code class="docutils literal notranslate"><span class="pre">_</span></code> or <code class="docutils literal notranslate"><span class="pre">.</span></code> are private</strong>: they return 403 if accessed
 directly. Use them for imports and internal logic only.</p>
 </section>
 </section>
@@ -809,7 +810,7 @@ span lines, and HTML strings inside it can span lines too. Wren keeps one
 newline rule: an infix operator ends its line, so put <code class="docutils literal notranslate"><span class="pre">&amp;&amp;</span></code>, <code class="docutils literal notranslate"><span class="pre">?</span></code>, <code class="docutils literal notranslate"><span class="pre">:</span></code>, and
 similar at the end of a line. An operator at the start of a line is a parse
 error (<code class="docutils literal notranslate"><span class="pre">Expected</span> <span class="pre">expression.</span></code>), exactly as in plain Wren.</p>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Valid — the expression spans lines, operators end each line</span>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Valid: the expression spans lines, operators end each line</span>
 <span class="k">return</span><span class="w"> </span><span class="x">&lt;div&gt;</span><span class="si">{{</span>
 <span class="w">  </span><span class="n">showClear</span><span class="w"> </span><span class="o">&amp;&amp;</span>
 <span class="w">  </span><span class="x">&lt;form method="post" action="/clear"&gt;</span>
@@ -817,7 +818,7 @@ error (<code class="docutils literal notranslate"><span class="pre">Expected</sp
 <span class="x">  &lt;/form&gt;</span>
 <span class="si">}}</span><span class="x">&lt;/div&gt;</span>
 
-<span class="c1">// Invalid — the operator starts a line</span>
+<span class="c1">// Invalid: the operator starts a line</span>
 <span class="k">return</span><span class="w"> </span><span class="x">&lt;div&gt;</span><span class="si">{{</span>
 <span class="w">  </span><span class="n">showClear</span>
 <span class="w">  </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="x">&lt;form method="post" action="/clear"&gt;</span>
@@ -891,15 +892,15 @@ value above the template and use a simple variable instead:</p>
 <span class="x">&lt;span class="{{ taskClass }}"&gt;</span><span class="si">{{</span><span class="w"> </span><span class="n">task</span><span class="o">.</span><span class="n">description</span><span class="w"> </span><span class="si">}}</span><span class="x">&lt;/span&gt;</span>
 </pre></div>
 </div>
-<p><strong>Newlines outside HTML tags</strong> — same rule as <code class="docutils literal notranslate"><span class="pre">&amp;&amp;</span></code>:</p>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Wrong — Wren code broken across lines outside the HTML string</span>
+<p><strong>Newlines outside HTML tags</strong>: same rule as <code class="docutils literal notranslate"><span class="pre">&amp;&amp;</span></code>:</p>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Wrong: Wren code broken across lines outside the HTML string</span>
 <span class="k">return</span><span class="w"> </span><span class="x">&lt;div&gt;</span><span class="si">{{</span>
 <span class="w">  </span><span class="n">task</span><span class="o">.</span><span class="n">finished</span><span class="w"> </span><span class="o">?</span>
 <span class="w">  </span><span class="x">&lt;span class="completed"&gt;Done&lt;/span&gt;</span><span class="w"> </span><span class="o">:</span>
 <span class="w">  </span><span class="x">&lt;span class="pending"&gt;Pending&lt;/span&gt;</span>
 <span class="si">}}</span><span class="x">&lt;/div&gt;</span>
 
-<span class="c1">// Correct — one expression, newlines inside the HTML strings</span>
+<span class="c1">// Correct: one expression, newlines inside the HTML strings</span>
 <span class="k">return</span><span class="w"> </span><span class="x">&lt;div&gt;</span><span class="si">{{</span><span class="w"> </span><span class="n">task</span><span class="o">.</span><span class="n">finished</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="x">&lt;span class="completed"&gt;</span>
 <span class="x">  Done</span>
 <span class="x">&lt;/span&gt;</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="x">&lt;span class="pending"&gt;</span>
@@ -913,7 +914,7 @@ value above the template and use a simple variable instead:</p>
 <section id="iteration-with-map">
 <h2>Iteration with <code class="docutils literal notranslate"><span class="pre">map</span></code><a class="headerlink" href="#iteration-with-map" title="Link to this heading">#</a></h2>
 <p>Wren’s <code class="docutils literal notranslate"><span class="pre">map</span></code> function transforms each element of a list into an HTML string.
-The callback body is a single Wren expression — either on the <code class="docutils literal notranslate"><span class="pre">{</span></code> line, or an
+The callback body is a single Wren expression: either on the <code class="docutils literal notranslate"><span class="pre">{</span></code> line, or an
 HTML literal starting on the next line. The literal itself can span many visual
 lines.</p>
 <section id="simple-list">
@@ -962,7 +963,7 @@ the tags has newlines either way.</p>
 <p><strong>The callback must yield a single expression.</strong> A <code class="docutils literal notranslate"><span class="pre">var</span></code> turns the body into a
 statement list, and a statement that ends in an HTML literal cannot close the
 block, so this form does not compile (<code class="docutils literal notranslate"><span class="pre">Expect</span> <span class="pre">newline</span> <span class="pre">after</span> <span class="pre">statement</span></code>):</p>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Wrong — does not compile</span>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Wrong: does not compile</span>
 <span class="si">{{</span><span class="w"> </span><span class="n">tasks</span><span class="o">.</span><span class="n">map</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">|</span><span class="n">task</span><span class="o">|</span>
 <span class="w">  </span><span class="k">var</span><span class="w"> </span><span class="n">icon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">task</span><span class="o">.</span><span class="n">finished</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="s2">"✓"</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="s2">"○"</span>
 <span class="w">  </span><span class="x">&lt;li&gt;</span><span class="si">{{</span><span class="w"> </span><span class="n">icon</span><span class="w"> </span><span class="si">}}</span><span class="x"> {{ task.description }}&lt;/li&gt;</span>
@@ -997,16 +998,16 @@ state:</p>
 <span class="x">&lt;/main&gt;</span>
 </pre></div>
 </div>
-<p><strong>Large lists hurt performance.</strong> Paginate or limit results in the controller —
+<p><strong>Large lists hurt performance.</strong> Paginate or limit results in the controller:
 <code class="docutils literal notranslate"><span class="pre">map</span></code> iterates everything you give it.</p>
-<p><strong>Newlines outside HTML tags</strong> — an expression can start on the next line
+<p><strong>Newlines outside HTML tags</strong>: an expression can start on the next line
 inside <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code>, but <code class="docutils literal notranslate"><span class="pre">return</span></code> still ends at its newline:</p>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Valid — the interpolation expression starts on the next line</span>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Valid: the interpolation expression starts on the next line</span>
 <span class="k">return</span><span class="w"> </span><span class="x">&lt;div&gt;</span><span class="si">{{</span>
 <span class="w">  </span><span class="n">tasks</span><span class="o">.</span><span class="n">map</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">|</span><span class="n">task</span><span class="o">|</span><span class="w"> </span><span class="x">&lt;li&gt;</span><span class="si">{{</span><span class="w"> </span><span class="n">task</span><span class="o">.</span><span class="n">description</span><span class="w"> </span><span class="si">}}</span><span class="x">&lt;/li&gt;</span><span class="w"> </span><span class="p">}</span>
 <span class="si">}}</span><span class="x">&lt;/div&gt;</span>
 
-<span class="c1">// Wrong — `return` on its own line returns immediately</span>
+<span class="c1">// Wrong: `return` on its own line returns immediately</span>
 <span class="k">return</span>
 <span class="w">  </span><span class="x">&lt;div&gt;Nothing here is returned&lt;/div&gt;</span>
 </pre></div>
@@ -1019,11 +1020,11 @@ inside <code class="docutils literal notranslate"><span class="pre">{{</span> <s
 <p>Now that you know how to write HTML, here’s how a complete <code class="docutils literal notranslate"><span class="pre">.wren</span></code> file is
 organized. Bialet follows an MVC-like pattern within a single file:</p>
 <ul class="simple">
-<li><p><strong>Model</strong> — Wren classes in separate files (e.g. <code class="docutils literal notranslate"><span class="pre">_domain.wren</span></code>), imported at
+<li><p><strong>Model</strong>: Wren classes in separate files (e.g. <code class="docutils literal notranslate"><span class="pre">_domain.wren</span></code>), imported at
 the top</p></li>
-<li><p><strong>Controller</strong> — the logic at the top of the <code class="docutils literal notranslate"><span class="pre">.wren</span></code> file: routing decisions,
+<li><p><strong>Controller</strong>: the logic at the top of the <code class="docutils literal notranslate"><span class="pre">.wren</span></code> file: routing decisions,
 POST handling, data fetching, redirects</p></li>
-<li><p><strong>View</strong> — the inline HTML at the bottom, passed to <code class="docutils literal notranslate"><span class="pre">return</span></code> to send the
+<li><p><strong>View</strong>: the inline HTML at the bottom, passed to <code class="docutils literal notranslate"><span class="pre">return</span></code> to send the
 response and end the script</p></li>
 </ul>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// === Controller ===</span>
@@ -1059,7 +1060,7 @@ logic before the view.</p>
 <section id="model-wren-classes">
 <h2>Model: Wren Classes<a class="headerlink" href="#model-wren-classes" title="Link to this heading">#</a></h2>
 <p>Wren classes serve as the Model layer. They encapsulate data, database queries,
-and domain logic — keeping it out of your template code.</p>
+and domain logic, keeping it out of your template code.</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// _domain.wren</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Post</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="k">construct</span><span class="w"> </span><span class="n">new</span><span class="p">(</span><span class="n">row</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
@@ -1091,13 +1092,13 @@ and domain logic — keeping it out of your template code.</p>
 </pre></div>
 </div>
 <p>Now the controller imports this class and the view iterates over <code class="docutils literal notranslate"><span class="pre">Post</span></code>
-instances — clean, testable, and separated from presentation.</p>
+instances, clean, testable, and separated from presentation.</p>
 <section id="id4">
 <h3>Pitfall<a class="headerlink" href="#id4" title="Link to this heading">#</a></h3>
 <p><strong>Database values come back as strings.</strong> Always convert before numeric
 operations:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">var</span><span class="w"> </span><span class="n">count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Num</span><span class="o">.</span><span class="n">fromString</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"cnt"</span><span class="p">])</span>
-<span class="c1">// Wrong: row["cnt"] + 1  —  this concatenates strings</span>
+<span class="c1">// Wrong: row["cnt"] + 1, this concatenates strings</span>
 </pre></div>
 </div>
 </section>
@@ -1108,8 +1109,8 @@ operations:</p>
 <p>The top of each <code class="docutils literal notranslate"><span class="pre">.wren</span></code> file handles the request. This is where you:</p>
 <ol class="arabic simple">
 <li><p>Check the HTTP method (<code class="docutils literal notranslate"><span class="pre">Request.isPost</span></code>)</p></li>
-<li><p>Read form data (<code class="docutils literal notranslate"><span class="pre">Request.post(&quot;field&quot;)</span></code> — returns <code class="docutils literal notranslate"><span class="pre">null</span></code> when missing, use <code class="docutils literal notranslate"><span class="pre">||</span> <span class="pre">&quot;&quot;</span></code>)</p></li>
-<li><p>Read query parameters (<code class="docutils literal notranslate"><span class="pre">Request.get(&quot;key&quot;)</span></code> — also returns <code class="docutils literal notranslate"><span class="pre">null</span></code>, handle accordingly)</p></li>
+<li><p>Read form data (<code class="docutils literal notranslate"><span class="pre">Request.post(&quot;field&quot;)</span></code>: returns <code class="docutils literal notranslate"><span class="pre">null</span></code> when missing, use <code class="docutils literal notranslate"><span class="pre">||</span> <span class="pre">&quot;&quot;</span></code>)</p></li>
+<li><p>Read query parameters (<code class="docutils literal notranslate"><span class="pre">Request.get(&quot;key&quot;)</span></code>: also returns <code class="docutils literal notranslate"><span class="pre">null</span></code>, handle accordingly)</p></li>
 <li><p>Call model methods</p></li>
 <li><p>Redirect or prepare data for the view</p></li>
 </ol>
@@ -1128,23 +1129,23 @@ operations:</p>
 <span class="k">var</span><span class="w"> </span><span class="n">post</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Post</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="n">postId</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>Use <code class="docutils literal notranslate"><span class="pre">return</span> <span class="pre">Response.redirect(path)</span></code> to redirect after POST — this follows
+<p>Use <code class="docutils literal notranslate"><span class="pre">return</span> <span class="pre">Response.redirect(path)</span></code> to redirect after POST: this follows
 the Post/Redirect/Get pattern and prevents duplicate form submissions.</p>
 <section id="id5">
 <h3>Pitfall<a class="headerlink" href="#id5" title="Link to this heading">#</a></h3>
 <p><strong>Forgetting <code class="docutils literal notranslate"><span class="pre">return</span></code> before <code class="docutils literal notranslate"><span class="pre">Response.redirect()</span></code>.</strong> Code after a bare
-<code class="docutils literal notranslate"><span class="pre">Response.redirect(...)</span></code> still runs. There is no error — the server sends the
+<code class="docutils literal notranslate"><span class="pre">Response.redirect(...)</span></code> still runs. There is no error: the server sends the
 302 with its <code class="docutils literal notranslate"><span class="pre">Location</span></code> header and attaches whatever body the rest of the
 script returns. Always <code class="docutils literal notranslate"><span class="pre">return</span> <span class="pre">Response.redirect(...)</span></code> so the script stops at
 the redirect and no body is sent:</p>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Wrong — the code below still runs and attaches a body to the 302</span>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Wrong: the code below still runs and attaches a body to the 302</span>
 <span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nc">Request</span><span class="o">.</span><span class="n">isPost</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="n">task</span><span class="o">.</span><span class="n">save</span><span class="p">()</span>
 <span class="w">  </span><span class="nc">Response</span><span class="o">.</span><span class="n">redirect</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span>
 <span class="p">}</span>
 <span class="k">return</span><span class="w"> </span><span class="nc">Template</span><span class="o">.</span><span class="n">new</span><span class="p">()</span><span class="o">.</span><span class="n">layout</span><span class="p">(</span><span class="o">...</span><span class="p">)</span>
 
-<span class="c1">// Correct — return stops the script at the redirect</span>
+<span class="c1">// Correct: return stops the script at the redirect</span>
 <span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nc">Request</span><span class="o">.</span><span class="n">isPost</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="n">task</span><span class="o">.</span><span class="n">save</span><span class="p">()</span>
 <span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="nc">Response</span><span class="o">.</span><span class="n">redirect</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span>
@@ -1220,12 +1221,12 @@ the same shape.</p>
 </pre></div>
 </div>
 <p>A Wren block that contains a single expression implicitly returns that
-expression — no <code class="docutils literal notranslate"><span class="pre">return</span></code> keyword needed in the method body.</p>
+expression: no <code class="docutils literal notranslate"><span class="pre">return</span></code> keyword needed in the method body.</p>
 </section>
 <section id="a-component-set">
 <h3>A component set<a class="headerlink" href="#a-component-set" title="Link to this heading">#</a></h3>
 <p>Split the page by region: one class per region, one file per class. The
-<code class="docutils literal notranslate"><span class="pre">_app/components/</span></code> folder is a convention, not a framework requirement —
+<code class="docutils literal notranslate"><span class="pre">_app/components/</span></code> folder is a convention, not a framework requirement:
 anything behind a <code class="docutils literal notranslate"><span class="pre">_</span></code> path segment is importable and is never served.</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>my-app/
 ├── _app/
@@ -1310,7 +1311,7 @@ own markup, and that is how nesting works: a method call inside <code class="doc
 <h3>The route that renders them<a class="headerlink" href="#the-route-that-renders-them" title="Link to this heading">#</a></h3>
 <p>The route reads input, fetches the rows, and passes them in. It holds no markup
 beyond the sections the page itself is made of.</p>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// dashboard.wren — GET /</span>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// dashboard.wren: GET /</span>
 <span class="k">import</span><span class="w"> </span><span class="s2">"_app/components/layout"</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nc">Layout</span>
 <span class="k">import</span><span class="w"> </span><span class="s2">"_app/components/hud"</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nc">Hud</span>
 <span class="k">import</span><span class="w"> </span><span class="s2">"_app/components/cards"</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nc">Cards</span>
@@ -1341,7 +1342,7 @@ beyond the sections the page itself is made of.</p>
 <h3>The same markup in a second page<a class="headerlink" href="#the-same-markup-in-a-second-page" title="Link to this heading">#</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">missions.wren</span></code> renders the same mission rows. It calls the same method instead
 of repeating the <code class="docutils literal notranslate"><span class="pre">&lt;li&gt;</span></code>:</p>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// missions.wren — GET /missions</span>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// missions.wren: GET /missions</span>
 <span class="k">import</span><span class="w"> </span><span class="s2">"_app/components/layout"</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nc">Layout</span>
 <span class="k">import</span><span class="w"> </span><span class="s2">"_app/components/cards"</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nc">Cards</span>
 
@@ -1360,12 +1361,12 @@ of repeating the <code class="docutils literal notranslate"><span class="pre">&l
 </section>
 <section id="pass-data-in-do-not-fetch-it-inside">
 <h3>Pass data in, do not fetch it inside<a class="headerlink" href="#pass-data-in-do-not-fetch-it-inside" title="Link to this heading">#</a></h3>
-<p>Components take what they render as parameters — a row, a Map, a string, a
+<p>Components take what they render as parameters: a row, a Map, a string, a
 number. The route decides which row that is.</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="x">&lt;main&gt;</span><span class="si">{{</span><span class="w"> </span><span class="nc">Cards</span><span class="o">.</span><span class="n">tool</span><span class="p">(</span><span class="n">item</span><span class="p">)</span><span class="w"> </span><span class="si">}}</span><span class="x">&lt;/main&gt;</span><span class="w">   </span><span class="c1">// the row arrives as a parameter</span>
 </pre></div>
 </div>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Wrong — the component owns a session lookup, a query and an id</span>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Wrong: the component owns a session lookup, a query and an id</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Cards</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">tool</span><span class="p">(</span><span class="n">id</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="k">var</span><span class="w"> </span><span class="n">userId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Session</span><span class="o">.</span><span class="n">new</span><span class="p">()</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"user_id"</span><span class="p">)</span>
@@ -1378,7 +1379,7 @@ number. The route decides which row that is.</p>
 </pre></div>
 </div>
 <p>The second version cannot be reused on a page that already has the row, runs a
-query in the middle of rendering, and fails when there is no request behind it —
+query in the middle of rendering, and fails when there is no request behind it,
 in a unit test or a cron job, for example. See <a class="reference internal" href="tests.html"><span class="std std-doc">Testing</span></a> for the
 white-box pattern.</p>
 </section>
@@ -1399,7 +1400,7 @@ and reused by any route that has the same data.</p>
 <p>Use <code class="docutils literal notranslate"><span class="pre">static</span></code> when the component carries no state: <code class="docutils literal notranslate"><span class="pre">Cards.tool(item)</span></code>,
 <code class="docutils literal notranslate"><span class="pre">Hud.state(game)</span></code>, <code class="docutils literal notranslate"><span class="pre">Nav.bar(user)</span></code>.</p>
 <p>Use instance methods when the class is configured once and read by several
-methods — the <code class="docutils literal notranslate"><span class="pre">Template</span></code> example above stores <code class="docutils literal notranslate"><span class="pre">_title</span></code> and <code class="docutils literal notranslate"><span class="pre">_subtitle</span></code> in the
+methods: the <code class="docutils literal notranslate"><span class="pre">Template</span></code> example above stores <code class="docutils literal notranslate"><span class="pre">_title</span></code> and <code class="docutils literal notranslate"><span class="pre">_subtitle</span></code> in the
 constructor. Then instantiate it in the route and call the methods on the
 instance.</p>
 <p>Both styles are fine. Do not mix them in one class for no reason.</p>
@@ -1415,7 +1416,7 @@ the list into markup:</p>
 literal, so it must stay on the <code class="docutils literal notranslate"><span class="pre">{</span></code> line. A body that starts on the next line is
 a statement list: it returns <code class="docutils literal notranslate"><span class="pre">null</span></code>, the interpolation renders nothing, and the
 compiler warns.</p>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Wrong — the call starts on the next line</span>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Wrong: the call starts on the next line</span>
 <span class="x">&lt;div class="grid"&gt;</span><span class="si">{{</span><span class="w"> </span><span class="n">tools</span><span class="o">.</span><span class="n">map</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">|</span><span class="n">t</span><span class="o">|</span>
 <span class="w">  </span><span class="nc">Cards</span><span class="o">.</span><span class="n">tool</span><span class="p">(</span><span class="n">t</span><span class="p">)</span>
 <span class="p">}</span><span class="w"> </span><span class="si">}}</span><span class="x">&lt;/div&gt;</span>
@@ -1435,8 +1436,8 @@ class or before the template.</p>
 </section>
 <section id="escaping">
 <h3>Escaping<a class="headerlink" href="#escaping" title="Link to this heading">#</a></h3>
-<p>Interpolation escapes plain values. A component returns <code class="docutils literal notranslate"><span class="pre">HtmlNode</span></code> — the type
-of every inline HTML literal — so interpolation inserts it as markup:</p>
+<p>Interpolation escapes plain values. A component returns <code class="docutils literal notranslate"><span class="pre">HtmlNode</span></code> (the type
+of every inline HTML literal), so interpolation inserts it as markup:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="x">&lt;main&gt;</span><span class="si">{{</span><span class="w"> </span><span class="nc">Cards</span><span class="o">.</span><span class="n">tool</span><span class="p">(</span><span class="n">item</span><span class="p">)</span><span class="w"> </span><span class="si">}}</span><span class="x">&lt;/main&gt;</span><span class="w">   </span><span class="c1">// the component's markup, rendered</span>
 <span class="x">&lt;p&gt;</span><span class="si">{{</span><span class="w"> </span><span class="n">item</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span><span class="w"> </span><span class="si">}}</span><span class="x">&lt;/p&gt;</span><span class="w">             </span><span class="c1">// a value, escaped</span>
 </pre></div>
@@ -1448,7 +1449,7 @@ escaped once. The only raw part is the tags you wrote yourself.</p>
 concatenation loses the compile-time tag checks, and <code class="docutils literal notranslate"><span class="pre">.raw</span></code> turns the user
 data embedded in it into markup:</p>
 </div></blockquote>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Wrong — XSS in one line</span>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Wrong: XSS in one line</span>
 <span class="k">static</span><span class="w"> </span><span class="n">tool</span><span class="p">(</span><span class="n">item</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">(</span><span class="s2">"&lt;article&gt;"</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">item</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s2">"&lt;/article&gt;"</span><span class="p">)</span><span class="o">.</span><span class="n">raw</span><span class="w"> </span><span class="p">}</span>
 </pre></div>
 </div>
@@ -1461,11 +1462,11 @@ it. See <a class="reference internal" href="security.html"><span class="std std-
 requesting it over HTTP returns 403. <code class="docutils literal notranslate"><span class="pre">_app/components/cards.wren</span></code> and
 <code class="docutils literal notranslate"><span class="pre">_cards.wren</span></code> both qualify; that is all a component file needs.</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">_app/components/cards.wren</span></code> — one class per file, one file per region of the
+<li><p><code class="docutils literal notranslate"><span class="pre">_app/components/cards.wren</span></code>: one class per file, one file per region of the
 page. The folder name is yours; this is a convention.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">_components/cards.wren</span></code> or <code class="docutils literal notranslate"><span class="pre">_cards.wren</span></code> at the app root — the same thing,
+<li><p><code class="docutils literal notranslate"><span class="pre">_components/cards.wren</span></code> or <code class="docutils literal notranslate"><span class="pre">_cards.wren</span></code> at the app root: the same thing,
 flatter.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">_template.wren</span></code> or <code class="docutils literal notranslate"><span class="pre">_app/template.wren</span></code> — one file with the layout and a few
+<li><p><code class="docutils literal notranslate"><span class="pre">_template.wren</span></code> or <code class="docutils literal notranslate"><span class="pre">_app/template.wren</span></code>: one file with the layout and a few
 helpers, for a small app.</p></li>
 </ul>
 <p>Import paths are relative to the importing file:</p>
@@ -1504,7 +1505,7 @@ the importing file’s directory and works only from the root.</p>
 domain classes, migration, cron. Route files stay at the root, or in the
 folder that matches their URL.</p></li>
 <li><p><strong>One class per UI concern.</strong> <code class="docutils literal notranslate"><span class="pre">Cards</span></code>, <code class="docutils literal notranslate"><span class="pre">Hud</span></code>, <code class="docutils literal notranslate"><span class="pre">Nav</span></code>, <code class="docutils literal notranslate"><span class="pre">Layout</span></code>. When a template
-class grows a second region’s markup, split it by concern — do not keep adding
+class grows a second region’s markup, split it by concern; do not keep adding
 methods to one god <code class="docutils literal notranslate"><span class="pre">Template</span></code>.</p></li>
 <li><p><strong>A route file is a controller.</strong> Read input, call the domain, render a
 component. If a route contains a <code class="docutils literal notranslate"><span class="pre">&lt;li&gt;</span></code> that another route also needs, the
@@ -1554,10 +1555,10 @@ a method and call it from both.</p>
 <h3>Pitfalls<a class="headerlink" href="#id6" title="Link to this heading">#</a></h3>
 <p><strong>Instance methods need <code class="docutils literal notranslate"><span class="pre">new()</span></code>.</strong> If your methods are not <code class="docutils literal notranslate"><span class="pre">static</span></code>, you
 must instantiate the class:</p>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Wrong — calls static layout, doesn't exist</span>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Wrong: calls static layout, doesn't exist</span>
 <span class="k">return</span><span class="w"> </span><span class="nc">Template</span><span class="o">.</span><span class="n">layout</span><span class="p">(</span><span class="o">...</span><span class="p">)</span>
 
-<span class="c1">// Correct — creates an instance first</span>
+<span class="c1">// Correct: creates an instance first</span>
 <span class="k">return</span><span class="w"> </span><span class="nc">Template</span><span class="o">.</span><span class="n">new</span><span class="p">()</span><span class="o">.</span><span class="n">layout</span><span class="p">(</span><span class="o">...</span><span class="p">)</span>
 </pre></div>
 </div>
@@ -1566,24 +1567,24 @@ must instantiate the class:</p>
 Nested class hierarchies and deep abstraction layers work against Bialet’s
 simplicity.</p>
 <p>Extract on the second or third repetition, and only when the markup carries a
-decision — a loop, a condition, a class toggled by data. A method per <code class="docutils literal notranslate"><span class="pre">&lt;span&gt;</span></code>
+decision: a loop, a condition, a class toggled by data. A method per <code class="docutils literal notranslate"><span class="pre">&lt;span&gt;</span></code>
 is worse than the markup it replaces.</p>
 <p><strong>String-concatenated markup.</strong> HTML is a literal, not a string to assemble:</p>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Wrong — no tag checks, and the value is now markup</span>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Wrong: no tag checks, and the value is now markup</span>
 <span class="k">static</span><span class="w"> </span><span class="n">mission</span><span class="p">(</span><span class="n">row</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">(</span><span class="s2">"&lt;li&gt;"</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">row</span><span class="p">[</span><span class="s2">"title"</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s2">"&lt;/li&gt;"</span><span class="p">)</span><span class="o">.</span><span class="n">raw</span><span class="w"> </span><span class="p">}</span>
 
-<span class="c1">// Correct — the literal is checked at compile time, the value is escaped</span>
+<span class="c1">// Correct: the literal is checked at compile time, the value is escaped</span>
 <span class="k">static</span><span class="w"> </span><span class="n">mission</span><span class="p">(</span><span class="n">row</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="x">&lt;li&gt;</span><span class="si">{{</span><span class="w"> </span><span class="n">row</span><span class="p">[</span><span class="s2">"title"</span><span class="p">]</span><span class="w"> </span><span class="si">}}</span><span class="x">&lt;/li&gt;</span><span class="w"> </span><span class="p">}</span>
 </pre></div>
 </div>
 <p><strong>An HTML argument starts on a new line.</strong> The lexer opens an inline HTML
-string after <code class="docutils literal notranslate"><span class="pre">=</span></code>, <code class="docutils literal notranslate"><span class="pre">return</span></code>, <code class="docutils literal notranslate"><span class="pre">(</span></code>, <code class="docutils literal notranslate"><span class="pre">[</span></code>, <code class="docutils literal notranslate"><span class="pre">{</span></code>, <code class="docutils literal notranslate"><span class="pre">|</span></code>, <code class="docutils literal notranslate"><span class="pre">:</span></code>, <code class="docutils literal notranslate"><span class="pre">&amp;&amp;</span></code>, <code class="docutils literal notranslate"><span class="pre">?</span></code> or a newline —
+string after <code class="docutils literal notranslate"><span class="pre">=</span></code>, <code class="docutils literal notranslate"><span class="pre">return</span></code>, <code class="docutils literal notranslate"><span class="pre">(</span></code>, <code class="docutils literal notranslate"><span class="pre">[</span></code>, <code class="docutils literal notranslate"><span class="pre">{</span></code>, <code class="docutils literal notranslate"><span class="pre">|</span></code>, <code class="docutils literal notranslate"><span class="pre">:</span></code>, <code class="docutils literal notranslate"><span class="pre">&amp;&amp;</span></code>, <code class="docutils literal notranslate"><span class="pre">?</span></code> or a newline,
 not after a comma. A literal written straight after a comma is read as a
 less-than comparison:</p>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Wrong — "&lt;section&gt;" is parsed as a comparison</span>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Wrong: "&lt;section&gt;" is parsed as a comparison</span>
 <span class="k">return</span><span class="w"> </span><span class="nc">Layout</span><span class="o">.</span><span class="n">page</span><span class="p">(</span><span class="s2">"Dashboard"</span><span class="p">,</span><span class="w"> </span><span class="n">user</span><span class="p">,</span><span class="w"> </span><span class="x">&lt;section class="dashboard"&gt;&lt;/section&gt;</span><span class="p">)</span>
 
-<span class="c1">// Correct — the newline opens the literal</span>
+<span class="c1">// Correct: the newline opens the literal</span>
 <span class="k">return</span><span class="w"> </span><span class="nc">Layout</span><span class="o">.</span><span class="n">page</span><span class="p">(</span><span class="s2">"Dashboard"</span><span class="p">,</span><span class="w"> </span><span class="n">user</span><span class="p">,</span>
 <span class="w">  </span><span class="x">&lt;section class="dashboard"&gt;&lt;/section&gt;</span><span class="p">)</span>
 </pre></div>
@@ -1606,7 +1607,7 @@ each method fit on a screen.</p>
 <section id="semantic-html">
 <h2>Semantic HTML<a class="headerlink" href="#semantic-html" title="Link to this heading">#</a></h2>
 <p>Prefer semantic elements that describe their purpose. Bialet’s inline HTML is
-plain HTML — the browser treats it exactly as if you’d written an <code class="docutils literal notranslate"><span class="pre">.html</span></code> file.
+plain HTML: the browser treats it exactly as if you’d written an <code class="docutils literal notranslate"><span class="pre">.html</span></code> file.
 Use the right element for the job.</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
@@ -1671,13 +1672,13 @@ thank you).</p>
 <section id="id7">
 <h3>Pitfall<a class="headerlink" href="#id7" title="Link to this heading">#</a></h3>
 <p><strong>Same-tag nesting still needs matching close tags.</strong> The outermost tag of an
-inline HTML string may repeat at any depth, but every copy has to be closed —
+inline HTML string may repeat at any depth, but every copy has to be closed:
 the string ends only at the close tag that brings the outermost one back to
 zero:</p>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Wrong — the second &lt;section&gt; is never closed</span>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Wrong: the second &lt;section&gt; is never closed</span>
 <span class="k">var</span><span class="w"> </span><span class="n">bad</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="x">&lt;section&gt;&lt;section&gt;</span><span class="nc">Nested</span><span class="w"> </span><span class="n">section</span><span class="x">&lt;/section&gt;</span>
 
-<span class="x">// Correct — close the nested copy too</span>
+<span class="x">// Correct: close the nested copy too</span>
 <span class="x">var good = &lt;section&gt;&lt;section&gt;Nested section&lt;/section&gt;&lt;/section&gt;</span>
 </pre></div>
 </div>
@@ -1764,7 +1765,7 @@ variants. This keeps both your HTML and CSS lean:</p>
 <p>Bialet outputs plain HTML and ships no stylesheet. Keep it that way unless the
 page needs presentation: semantic elements are readable on their own, and a
 small hand-written <code class="docutils literal notranslate"><span class="pre">style.css</span></code> is easier to keep than a framework.</p>
-<p>When you do want one, classless CSS frameworks fit the semantic markup best —
+<p>When you do want one, classless CSS frameworks fit the semantic markup best,
 <strong>µCSS</strong> (<a class="reference external" href="https://mucss.org/">https://mucss.org/</a>) styles the elements with no classes:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="n">head</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="x">&lt;head&gt;</span>
 <span class="x">  &lt;title&gt;</span><span class="si">{{</span><span class="w"> </span><span class="vi">_title</span><span class="w"> </span><span class="si">}}</span><span class="x">&lt;/title&gt;</span>
@@ -1780,7 +1781,7 @@ components; Tailwind and plain CSS work too.</p>
 </section>
 <section id="tailwind-css">
 <h3>Tailwind CSS<a class="headerlink" href="#tailwind-css" title="Link to this heading">#</a></h3>
-<p>Tailwind works in Bialet — it’s just classes on HTML elements. For prototyping,
+<p>Tailwind works in Bialet: it’s classes on HTML elements. For prototyping,
 use the CDN script:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="n">head</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="x">&lt;head&gt;</span>
 <span class="x">  &lt;title&gt;</span><span class="si">{{</span><span class="w"> </span><span class="vi">_title</span><span class="w"> </span><span class="si">}}</span><span class="x">&lt;/title&gt;</span>
@@ -1832,16 +1833,41 @@ Adjust the glob to match your app’s layout if you keep pages in subdirectories
 <section id="development-watch-mode">
 <h4>Development: watch mode<a class="headerlink" href="#development-watch-mode" title="Link to this heading">#</a></h4>
 <p>Run Tailwind and Bialet side by side, in two terminals:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># Terminal 1 — start Bialet</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># Terminal 1: start Bialet</span>
 bialet<span class="w"> </span>.
 
-<span class="c1"># Terminal 2 — compile CSS on every change</span>
+<span class="c1"># Terminal 2: compile CSS on every change</span>
 npx<span class="w"> </span>@tailwindcss/cli<span class="w"> </span>-i<span class="w"> </span>_src/input.css<span class="w"> </span>-o<span class="w"> </span>style.css<span class="w"> </span>--watch
 </pre></div>
 </div>
 <p>With <a class="reference internal" href="live-reload.html"><span class="std std-doc">live reload</span></a> enabled, Bialet watches the whole app
 directory. Every time Tailwind writes a new <code class="docutils literal notranslate"><span class="pre">style.css</span></code>, the browser reloads
-automatically — a full Tailwind + Bialet dev loop with no extra tooling.</p>
+automatically: a full Tailwind + Bialet dev loop with no extra tooling.</p>
+</section>
+<section id="alternative-one-command-no-second-terminal">
+<h4>Alternative: one command, no second terminal<a class="headerlink" href="#alternative-one-command-no-second-terminal" title="Link to this heading">#</a></h4>
+<p>Tailwind has its own <code class="docutils literal notranslate"><span class="pre">--watch</span></code>, so the two-terminal setup above is the simplest
+thing that works. For a generator without one (a <code class="docutils literal notranslate"><span class="pre">cat</span></code> of two files, a small
+script that strips whitespace), <code class="docutils literal notranslate"><span class="pre">-R</span></code>/<code class="docutils literal notranslate"><span class="pre">--watch-run</span></code> runs it for you and <code class="docutils literal notranslate"><span class="pre">-S</span></code>/
+<code class="docutils literal notranslate"><span class="pre">--watch-skip</span></code> keeps its output from reloading the page in a loop:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>bialet<span class="w"> </span>dev<span class="w"> </span>-R<span class="w"> </span>_scripts/minificar-css<span class="w"> </span>-S<span class="w"> </span><span class="s1">'css/site.min.css'</span><span class="w"> </span>.
+</pre></div>
+</div>
+<p>Or, wrapped so the app has one word to remember:</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span><span class="ch">#!/bin/sh</span>
+<span class="c1"># _scripts/dev</span>
+<span class="nb">exec</span><span class="w"> </span>bialet<span class="w"> </span>dev<span class="w"> </span>-R<span class="w"> </span>_scripts/minificar-css<span class="w"> </span>-S<span class="w"> </span><span class="s1">'css/site.min.css'</span><span class="w"> </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span>
+</pre></div>
+</div>
+<p>The command runs once at startup and again on every change, from the app
+directory, with its output in the terminal. A failure is reported and the
+server keeps serving the previous file. See
+<a class="reference internal" href="live-reload.html#regenerating-a-file-on-change"><span class="std std-ref">Live Reload</span></a> for the details,
+including why the <code class="docutils literal notranslate"><span class="pre">-S</span></code> list is not optional.</p>
+<p>This is the exception, not the default. A single hand-written stylesheet needs
+none of it, and a generated one is worth it only when it removes more work than
+it adds: keep the bundle small, keep the JavaScript close to none, and let a
+reverse proxy compress on the way out.</p>
 </section>
 <section id="production-one-shot-build">
 <h4>Production: one-shot build<a class="headerlink" href="#production-one-shot-build" title="Link to this heading">#</a></h4>
@@ -1850,7 +1876,7 @@ automatically — a full Tailwind + Bialet dev loop with no extra tooling.</p>
 </pre></div>
 </div>
 <p>Commit <code class="docutils literal notranslate"><span class="pre">style.css</span></code> and deploy it alongside your <code class="docutils literal notranslate"><span class="pre">.wren</span></code> files. The server needs
-no Node.js — the compiled file is just a static asset. For caching and gzip on
+no Node.js: the compiled file is a static asset. For caching and gzip on
 the compiled CSS, see <a class="reference internal" href="deployment.html"><span class="std std-doc">Deployment</span></a>.</p>
 </section>
 </section>
@@ -1869,7 +1895,7 @@ return 403. Name your stylesheets without a leading underscore:</p>
 <span class="x">&lt;link rel="stylesheet" href="/_style.css" /&gt;</span>
 </pre></div>
 </div>
-<p>This is why the input file lives in <code class="docutils literal notranslate"><span class="pre">_src/</span></code> — Bialet blocks HTTP access to it
+<p>This is why the input file lives in <code class="docutils literal notranslate"><span class="pre">_src/</span></code>: Bialet blocks HTTP access to it
 while the CLI still reads it from disk. The output file (<code class="docutils literal notranslate"><span class="pre">style.css</span></code>) must not
 start with <code class="docutils literal notranslate"><span class="pre">_</span></code> or <code class="docutils literal notranslate"><span class="pre">.</span></code>.</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">node_modules</span></code> is publicly served.</strong> Everything inside the app root is served
@@ -1882,7 +1908,7 @@ text, so it cannot see classes assembled at runtime. This compiles fine:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="o">=</span><span class="s2">"text-red-600"</span><span class="w">   </span><span class="c1">// ✓</span>
 </pre></div>
 </div>
-<p>This does not — Tailwind never sees the full class name:</p>
+<p>This does not: Tailwind never sees the full class name:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="o">=</span><span class="s2">"text-{{ error ? "</span><span class="n">red</span><span class="s2">" : "</span><span class="n">green</span><span class="s2">" }}-600"</span><span class="w">   </span><span class="c1">// ✗</span>
 </pre></div>
 </div>
@@ -1894,12 +1920,12 @@ the CSS from your app directory instead of loading it from a CDN.</p>
 <hr class="docutils" />
 <section id="escaping-security">
 <h2>Escaping &amp; Security<a class="headerlink" href="#escaping-security" title="Link to this heading">#</a></h2>
-<p>The <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code> interpolation <strong>escapes HTML by default</strong>. Plain values — strings
-from user input, database queries, or URL parameters — have <code class="docutils literal notranslate"><span class="pre">&amp;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;</span></code>,
+<p>The <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code> interpolation <strong>escapes HTML by default</strong>. Plain values (strings
+from user input, database queries, or URL parameters) have <code class="docutils literal notranslate"><span class="pre">&amp;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;</span></code>,
 and <code class="docutils literal notranslate"><span class="pre">'</span></code> replaced with their HTML entities before they reach the page.</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">var</span><span class="w"> </span><span class="n">userInput</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"&lt;script&gt;alert('xss')&lt;/script&gt;"</span>
 
-<span class="c1">// Safe — HTML characters are escaped automatically</span>
+<span class="c1">// Safe: HTML characters are escaped automatically</span>
 <span class="k">var</span><span class="w"> </span><span class="n">safe</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="x">&lt;p&gt;</span><span class="si">{{</span><span class="w"> </span><span class="n">userInput</span><span class="w"> </span><span class="si">}}</span><span class="x">&lt;/p&gt;</span>
 <span class="c1">// Renders: &lt;p&gt;&amp;lt;script&amp;gt;alert(&amp;#x27;xss&amp;#x27;)&amp;lt;/script&amp;gt;&lt;/p&gt;</span>
 </pre></div>
@@ -1922,7 +1948,7 @@ Use <code class="docutils literal notranslate"><span class="pre">HtmlNode</span>
 <section id="common-pitfalls">
 <h2>Common Pitfalls<a class="headerlink" href="#common-pitfalls" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><strong>Tag nesting:</strong> Any tag may contain any other tag, including its own name —
+<li><p><strong>Tag nesting:</strong> Any tag may contain any other tag, including its own name,
 <code class="docutils literal notranslate"><span class="pre">&lt;div&gt;&lt;div&gt;...&lt;/div&gt;&lt;/div&gt;</span></code> compiles. Every copy of the outermost tag must
 still be closed: a missing close tag or an extra one is a compile error. A
 close tag with a different name is not validated, so it only fails when it
@@ -1931,23 +1957,23 @@ leaves the outermost tag one close short.</p></li>
 matched; <code class="docutils literal notranslate"><span class="pre">&lt;div&gt;&lt;span&gt;Hello&lt;/div&gt;</span></code> compiles and is served verbatim (the
 browser auto-closes the <code class="docutils literal notranslate"><span class="pre">&lt;span&gt;</span></code>). Write well-formed HTML yourself.</p></li>
 <li><p><strong>Invalid tag names:</strong> Tag names must be lowercase, start with a letter, and
-contain only letters, numbers, and hyphens — no underscores or uppercase.
+contain only letters, numbers, and hyphens: no underscores or uppercase.
 Hyphens enable custom elements like <code class="docutils literal notranslate"><span class="pre">&lt;my-element&gt;</span></code>. Use classes and semantic
 tags otherwise.</p></li>
 <li><p><strong>Interpolation depth:</strong> Maximum 9 nested <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code> levels.</p></li>
 <li><p><strong>Forgetting <code class="docutils literal notranslate"><span class="pre">return</span></code>:</strong> Without <code class="docutils literal notranslate"><span class="pre">return</span></code>, the response body is empty.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">_</span></code>/<code class="docutils literal notranslate"><span class="pre">.</span></code>-prefixed files:</strong> Private, return 403 if accessed directly.</p></li>
 <li><p><strong>Newlines inside <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code>:</strong> The Wren expression can span lines, but an
-infix operator must end its line — a leading operator is a parse error.</p></li>
+infix operator must end its line: a leading operator is a parse error.</p></li>
 <li><p><strong>Map callback is a single expression:</strong> An HTML body may start on the next
 line; a code body must start on the <code class="docutils literal notranslate"><span class="pre">{</span></code> line, or it becomes a statement body
 whose value is discarded (warned inside <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code>, silent elsewhere).</p></li>
-<li><p><strong>Empty lists in <code class="docutils literal notranslate"><span class="pre">map</span></code>:</strong> Produce empty output — pair with <code class="docutils literal notranslate"><span class="pre">&amp;&amp;</span></code> for empty
+<li><p><strong>Empty lists in <code class="docutils literal notranslate"><span class="pre">map</span></code>:</strong> Produce empty output: pair with <code class="docutils literal notranslate"><span class="pre">&amp;&amp;</span></code> for empty
 states.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">return</span></code> terminates immediately:</strong> Code after <code class="docutils literal notranslate"><span class="pre">return</span></code> never executes.</p></li>
 <li><p><strong>DB values are strings:</strong> Convert with <code class="docutils literal notranslate"><span class="pre">Num.fromString()</span></code> before math.</p></li>
 <li><p><strong>Forgetting <code class="docutils literal notranslate"><span class="pre">return</span></code> before <code class="docutils literal notranslate"><span class="pre">Response.redirect()</span></code>:</strong> The code after it
-still runs and attaches a body to the 302 — no error, just a redirect with
+still runs and attaches a body to the 302: no error, a redirect with
 an unexpected body. Always <code class="docutils literal notranslate"><span class="pre">return</span> <span class="pre">Response.redirect(...)</span></code>.</p></li>
 <li><p><strong>Instance vs static methods:</strong> Instance methods need <code class="docutils literal notranslate"><span class="pre">new()</span></code>; static methods
 don’t.</p></li>
@@ -2085,6 +2111,7 @@ intentionally-raw markup.</p></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#tailwind-css">Tailwind CSS</a><ul class="nav section-nav flex-column">
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#self-hosting-with-the-tailwind-cli">Self-hosting with the Tailwind CLI</a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#development-watch-mode">Development: watch mode</a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#alternative-one-command-no-second-terminal">Alternative: one command, no second terminal</a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#production-one-shot-build">Production: one-shot build</a></li>
 </ul>
 </li>

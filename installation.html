@@ -11,10 +11,10 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://bialet.dev/installation.html" />
 <meta property="og:site_name" content="Bialet" />
-<meta property="og:description" content="For how to run and configure the bialet binary, see Command Line Usage. Install Script: The easiest way to install Bialet on supported platforms (macOS ARM, Ubuntu x86_64, Ubuntu ARM, Alpine x86_64..." />
+<meta property="og:description" content="For how to run and configure the bialet binary, see Command Line Usage. Install Script: The install script covers macOS ARM, Ubuntu x86_64, Ubuntu ARM, and Alpine x86_64: On a musl system the scrip..." />
 <meta property="og:image" content="https://bialet.dev/_static/og-image.png" />
 <meta property="og:image:alt" content="Bialet" />
-<meta name="description" content="For how to run and configure the bialet binary, see Command Line Usage. Install Script: The easiest way to install Bialet on supported platforms (macOS ARM, Ubuntu x86_64, Ubuntu ARM, Alpine x86_64..." />
+<meta name="description" content="For how to run and configure the bialet binary, see Command Line Usage. Install Script: The install script covers macOS ARM, Ubuntu x86_64, Ubuntu ARM, and Alpine x86_64: On a musl system the scrip..." />
 
     <title>Installation &#8212; Bialet</title>
   
@@ -58,7 +58,7 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'installation';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=818dd914"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=49067433"></script>
     <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
@@ -67,7 +67,7 @@
     <link rel="prev" title="HTML-First" href="html-first.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.4" />
+  <meta name="docsearch:version" content="1.4.6" />
   </head>
   
   
@@ -472,25 +472,25 @@
 <a class="reference internal" href="usage.html"><span class="std std-doc">Command Line Usage</span></a>.</p>
 <section id="install-script">
 <h2>Install Script<a class="headerlink" href="#install-script" title="Link to this heading">#</a></h2>
-<p>The easiest way to install Bialet on supported platforms (macOS ARM, Ubuntu
-x86_64, Ubuntu ARM, Alpine x86_64) is with the install script:</p>
+<p>The install script covers macOS ARM, Ubuntu x86_64, Ubuntu ARM, and Alpine
+x86_64:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://get.bialet.dev<span class="w"> </span><span class="p">|</span><span class="w"> </span>sh
 </pre></div>
 </div>
 <p>On a musl system the script downloads the static <code class="docutils literal notranslate"><span class="pre">-musl</span></code> archive instead of the
-glibc one, which cannot start there (see <a class="reference internal" href="#releases">Releases</a>).</p>
+glibc one. The glibc build cannot start there. See <a class="reference internal" href="#releases">Releases</a>.</p>
 </section>
 <section id="docker">
 <h2>Docker<a class="headerlink" href="#docker" title="Link to this heading">#</a></h2>
-<p>Run the published <a class="reference external" href="https://hub.docker.com/r/bialet/bialet"><code class="docutils literal notranslate"><span class="pre">bialet/bialet</span></code></a>
-image directly with <a class="reference external" href="https://docs.docker.com/">Docker</a>:</p>
+<p>Run the published <a class="reference external" href="https://hub.docker.com/r/bialet/bialet"><code class="docutils literal notranslate"><span class="pre">bialet/bialet</span></code></a> image
+with <a class="reference external" href="https://docs.docker.com/">Docker</a>:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>docker<span class="w"> </span>run<span class="w"> </span>-t<span class="w"> </span>-p<span class="w"> </span><span class="m">127</span>.0.0.1:7001:7001<span class="w"> </span>--user<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-u<span class="k">)</span><span class="s2">:</span><span class="k">$(</span>id<span class="w"> </span>-g<span class="k">)</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-v<span class="w"> </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">"</span>:/var/www<span class="w"> </span>bialet/bialet
 </pre></div>
 </div>
-<p>The <code class="docutils literal notranslate"><span class="pre">-t</span></code> flag allocates a pseudo-TTY so the server’s logs are colored. Drop it
-if you want plain, uncolored output.</p>
-<p>The image serves the current directory, which is mounted at <code class="docutils literal notranslate"><span class="pre">/var/www</span></code>.</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">-t</span></code> flag allocates a pseudo-TTY so the server logs are colored. Drop it for
+plain, uncolored output.</p>
+<p>The image serves the directory mounted at <code class="docutils literal notranslate"><span class="pre">/var/www</span></code>.</p>
 <section id="customizing-the-application-directory">
 <h3>Customizing the Application Directory<a class="headerlink" href="#customizing-the-application-directory" title="Link to this heading">#</a></h3>
 <p>To serve a different directory, mount it at <code class="docutils literal notranslate"><span class="pre">/var/www</span></code>:</p>
@@ -501,8 +501,8 @@ if you want plain, uncolored output.</p>
 </section>
 <section id="changing-the-default-port">
 <h3>Changing the Default Port<a class="headerlink" href="#changing-the-default-port" title="Link to this heading">#</a></h3>
-<p>The application listens on port <code class="docutils literal notranslate"><span class="pre">7001</span></code> inside the container. To expose a
-different host port, use <code class="docutils literal notranslate"><span class="pre">-p</span></code>:</p>
+<p>The application listens on port <code class="docutils literal notranslate"><span class="pre">7001</span></code> inside the container. Use <code class="docutils literal notranslate"><span class="pre">-p</span></code> to expose
+a different host port:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>docker<span class="w"> </span>run<span class="w"> </span>-t<span class="w"> </span>-p<span class="w"> </span><span class="m">127</span>.0.0.1:8080:7001<span class="w"> </span>--user<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-u<span class="k">)</span><span class="s2">:</span><span class="k">$(</span>id<span class="w"> </span>-g<span class="k">)</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-v<span class="w"> </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">"</span>:/var/www<span class="w"> </span>bialet/bialet
 </pre></div>
@@ -513,8 +513,8 @@ different host port, use <code class="docutils literal notranslate"><span class=
 <h2>Debian and Ubuntu<a class="headerlink" href="#debian-and-ubuntu" title="Link to this heading">#</a></h2>
 <p>Bialet is available as a Debian package from the
 <a class="reference external" href="https://launchpad.net/~bialet/+archive/ubuntu/bialet"><code class="docutils literal notranslate"><span class="pre">ppa:bialet/bialet</span></code></a>
-Personal Package Archive. It is built for every Ubuntu release still in standard
-support, on <code class="docutils literal notranslate"><span class="pre">amd64</span></code> and <code class="docutils literal notranslate"><span class="pre">arm64</span></code>:</p>
+Personal Package Archive. The archive builds for every Ubuntu release still in
+standard support, on <code class="docutils literal notranslate"><span class="pre">amd64</span></code> and <code class="docutils literal notranslate"><span class="pre">arm64</span></code>:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sudo<span class="w"> </span>add-apt-repository<span class="w"> </span>ppa:bialet/bialet
 sudo<span class="w"> </span>apt<span class="w"> </span>update
 sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>bialet
@@ -524,14 +524,14 @@ sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> <
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sudo<span class="w"> </span>apt<span class="w"> </span>update<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>sudo<span class="w"> </span>apt<span class="w"> </span>upgrade
 </pre></div>
 </div>
-<p>The package installs the binary as <code class="docutils literal notranslate"><span class="pre">/usr/bin/bialet</span></code> and links against the
-distribution’s SQLite, libcurl, and OpenSSL. It is not installed as a service:
-run <code class="docutils literal notranslate"><span class="pre">bialet</span></code> from your app directory, or point a reverse proxy at it as
+<p>The package installs the binary as <code class="docutils literal notranslate"><span class="pre">/usr/bin/bialet</span></code>. It links against the
+distribution’s SQLite, libcurl, and OpenSSL. The package does not install a
+service. Run <code class="docutils literal notranslate"><span class="pre">bialet</span></code> from your app directory, or point a reverse proxy at it as
 described in <a class="reference internal" href="deployment.html"><span class="std std-doc">Deployment</span></a>.</p>
 <blockquote>
-<div><p>If you previously installed Bialet with the install script, remove
+<div><p>If you installed Bialet earlier with the install script, remove
 <code class="docutils literal notranslate"><span class="pre">~/.local/bin/bialet</span></code> first. That path usually comes before <code class="docutils literal notranslate"><span class="pre">/usr/bin</span></code> in
-<code class="docutils literal notranslate"><span class="pre">PATH</span></code>, so the old binary would keep running after the package is installed.</p>
+<code class="docutils literal notranslate"><span class="pre">PATH</span></code>, so the old binary would keep running after you install the package.</p>
 </div></blockquote>
 </section>
 <section id="brew">
@@ -558,37 +558,32 @@ described in <a class="reference internal" href="deployment.html"><span class="s
 <p>WinGet and Scoop install per user, need no Administrator, and put <code class="docutils literal notranslate"><span class="pre">bialet</span></code> on
 <code class="docutils literal notranslate"><span class="pre">PATH</span></code>. Each upgrades with its manager’s own command (<code class="docutils literal notranslate"><span class="pre">winget</span> <span class="pre">upgrade</span></code>,
 <code class="docutils literal notranslate"><span class="pre">scoop</span> <span class="pre">update</span></code>). Both install the same executable as the zip below.</p>
-<blockquote>
-<div><p>ℹ️ A package appears on a registry only after review. WinGet’s first
-submission opens a pull request in <code class="docutils literal notranslate"><span class="pre">microsoft/winget-pkgs</span></code> (a few days,
-typically), and later versions go through the same validation. Scoop updates
-as soon as the release is published. Until the package is available, install
-the zip below.</p>
-</div></blockquote>
-<blockquote>
-<div><p>WinGet reviews a new version before it goes live, so a release can take a day
-or two to appear there, and the version it offers may lag behind the latest
-release. The zip is current as soon as the release is published.</p>
-</div></blockquote>
+<p>A package appears on a registry only after review. WinGet’s first submission
+opens a pull request in <code class="docutils literal notranslate"><span class="pre">microsoft/winget-pkgs</span></code>, which takes a few days
+typically, and later versions go through the same validation. Each review can
+hold a release back by a day or two, and the version WinGet offers may lag
+behind the latest release. Scoop updates as soon as the release is published, so
+the zip below is current immediately.</p>
 </section>
 <section id="the-zip">
 <h3>The zip<a class="headerlink" href="#the-zip" title="Link to this heading">#</a></h3>
 <p>Download the latest <code class="docutils literal notranslate"><span class="pre">bialet.exe</span></code> (inside the zip) directly:</p>
 <ul class="simple">
-<li><p><strong><a class="reference external" href="https://github.com/bialet/bialet/releases/download/v1.4.4/bialet-v1.4.4-windows-x86_64.zip">bialet-v1.4.4-windows-x86_64.zip</a></strong></p></li>
+<li><p><strong><a class="reference external" href="https://github.com/bialet/bialet/releases/download/v1.4.6/bialet-v1.4.6-windows-x86_64.zip">bialet-v1.4.6-windows-x86_64.zip</a></strong></p></li>
 </ul>
 <p>Extract it, open PowerShell or Windows Terminal in that folder, and run:</p>
 <div class="highlight-powershell notranslate"><div class="highlight"><pre><span></span><span class="p">.\</span><span class="n">bialet</span><span class="p">.</span><span class="n">exe</span>
 </pre></div>
 </div>
-<p>Double-clicking <code class="docutils literal notranslate"><span class="pre">bialet.exe</span></code> in File Explorer also works: it starts in dev mode
-(live reload, in-browser error display, and the browser opens automatically).
-The terminal is the better default — it shows the logs and leaves dev mode off.</p>
+<p>Double-clicking <code class="docutils literal notranslate"><span class="pre">bialet.exe</span></code> in File Explorer also works. It starts in dev mode:
+live reload, in-browser error display, and the browser opens automatically. The
+terminal is the better default, because it shows the logs and leaves dev mode
+off.</p>
 </section>
 </section>
 <section id="releases">
 <h2>Releases<a class="headerlink" href="#releases" title="Link to this heading">#</a></h2>
-<p>Pre-built binaries for all supported platforms are available on the
+<p>Pre-built binaries for all supported platforms are on the
 <a class="reference external" href="https://github.com/bialet/bialet/releases">releases page</a>:</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
@@ -598,53 +593,52 @@ The terminal is the better default — it shows the logs and leaves dev mode off
 </thead>
 <tbody>
 <tr class="row-even"><td><p>macOS ARM64</p></td>
-<td><p><a class="reference external" href="https://github.com/bialet/bialet/releases/download/v1.4.4/bialet-v1.4.4-macos-arm64.tar.gz">bialet-v1.4.4-macos-arm64.tar.gz</a></p></td>
+<td><p><a class="reference external" href="https://github.com/bialet/bialet/releases/download/v1.4.6/bialet-v1.4.6-macos-arm64.tar.gz">bialet-v1.4.6-macos-arm64.tar.gz</a></p></td>
 </tr>
 <tr class="row-odd"><td><p>Linux x86_64</p></td>
-<td><p><a class="reference external" href="https://github.com/bialet/bialet/releases/download/v1.4.4/bialet-v1.4.4-linux-x86_64.tar.gz">bialet-v1.4.4-linux-x86_64.tar.gz</a></p></td>
+<td><p><a class="reference external" href="https://github.com/bialet/bialet/releases/download/v1.4.6/bialet-v1.4.6-linux-x86_64.tar.gz">bialet-v1.4.6-linux-x86_64.tar.gz</a></p></td>
 </tr>
 <tr class="row-even"><td><p>Linux x86_64, musl</p></td>
-<td><p><a class="reference external" href="https://github.com/bialet/bialet/releases/download/v1.4.4/bialet-v1.4.4-linux-x86_64-musl.tar.gz">bialet-v1.4.4-linux-x86_64-musl.tar.gz</a></p></td>
+<td><p><a class="reference external" href="https://github.com/bialet/bialet/releases/download/v1.4.6/bialet-v1.4.6-linux-x86_64-musl.tar.gz">bialet-v1.4.6-linux-x86_64-musl.tar.gz</a></p></td>
 </tr>
 <tr class="row-odd"><td><p>Linux ARM64</p></td>
-<td><p><a class="reference external" href="https://github.com/bialet/bialet/releases/download/v1.4.4/bialet-v1.4.4-linux-arm64.tar.gz">bialet-v1.4.4-linux-arm64.tar.gz</a></p></td>
+<td><p><a class="reference external" href="https://github.com/bialet/bialet/releases/download/v1.4.6/bialet-v1.4.6-linux-arm64.tar.gz">bialet-v1.4.6-linux-arm64.tar.gz</a></p></td>
 </tr>
 <tr class="row-even"><td><p>Windows x86_64</p></td>
-<td><p><a class="reference external" href="https://github.com/bialet/bialet/releases/download/v1.4.4/bialet-v1.4.4-windows-x86_64.zip">bialet-v1.4.4-windows-x86_64.zip</a></p></td>
+<td><p><a class="reference external" href="https://github.com/bialet/bialet/releases/download/v1.4.6/bialet-v1.4.6-windows-x86_64.zip">bialet-v1.4.6-windows-x86_64.zip</a></p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>The <code class="docutils literal notranslate"><span class="pre">-musl</span></code> archive is built for Alpine and other musl distributions, and it is
-the only one that runs there: the regular Linux archives are linked against
-glibc and against fifteen shared libraries, so on a musl system the loader path
-in them (<code class="docutils literal notranslate"><span class="pre">/lib64/ld-linux-x86-64.so.2</span></code>) does not exist and the binary never
-starts. The musl archive is fully static — no SQLite, libcurl or OpenSSL
-package needed on the target. It is published for <code class="docutils literal notranslate"><span class="pre">x86_64</span></code> only; 32-bit x86 and
-musl ARM64 have to build from source.</p>
-<p>Download the archive for your platform, extract it, and place the binary
+<p>The <code class="docutils literal notranslate"><span class="pre">-musl</span></code> archive targets Alpine and other musl distributions, and it is the
+only one that runs there. Regular Linux archives link against glibc and fifteen
+shared libraries, so the loader path in them (<code class="docutils literal notranslate"><span class="pre">/lib64/ld-linux-x86-64.so.2</span></code>)
+does not exist on a musl system. The binary never starts. The musl archive is
+fully static, so the target needs no SQLite, libcurl, or OpenSSL package. It is
+published for <code class="docutils literal notranslate"><span class="pre">x86_64</span></code> only. 32-bit x86 and musl ARM64 build from source.</p>
+<p>Download the archive for your platform, extract it, and put the binary
 (<code class="docutils literal notranslate"><span class="pre">bialet</span></code> on macOS/Linux, <code class="docutils literal notranslate"><span class="pre">bialet.exe</span></code> on Windows) in your <code class="docutils literal notranslate"><span class="pre">PATH</span></code>:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># macOS / Linux</span>
-tar<span class="w"> </span>xzf<span class="w"> </span>bialet-v1.4.4-linux-x86_64.tar.gz
+tar<span class="w"> </span>xzf<span class="w"> </span>bialet-v1.4.6-linux-x86_64.tar.gz
 sudo<span class="w"> </span>mv<span class="w"> </span>bialet<span class="w"> </span>/usr/local/bin/
 </pre></div>
 </div>
 <p>Each release publishes a <code class="docutils literal notranslate"><span class="pre">SHA256SUMS</span></code> file next to the archives. To check a
 download by hand:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nv">archive</span><span class="o">=</span>bialet-v1.4.4-linux-x86_64.tar.gz
-curl<span class="w"> </span>-fsSLO<span class="w"> </span>https://github.com/bialet/bialet/releases/download/v1.4.4/SHA256SUMS
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nv">archive</span><span class="o">=</span>bialet-v1.4.6-linux-x86_64.tar.gz
+curl<span class="w"> </span>-fsSLO<span class="w"> </span>https://github.com/bialet/bialet/releases/download/v1.4.6/SHA256SUMS
 grep<span class="w"> </span>-E<span class="w"> </span><span class="s2">"[[:space:]]</span><span class="nv">$archive</span>$<span class="s2">"</span><span class="w"> </span>SHA256SUMS<span class="w"> </span>&gt;<span class="w"> </span><span class="s2">"</span><span class="nv">$archive</span><span class="s2">.sha256"</span>
 <span class="o">[</span><span class="w"> </span>-s<span class="w"> </span><span class="s2">"</span><span class="nv">$archive</span><span class="s2">.sha256"</span><span class="w"> </span><span class="o">]</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="o">{</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"no checksum for </span><span class="nv">$archive</span><span class="s2">"</span><span class="w"> </span>&gt;<span class="p">&amp;</span><span class="m">2</span><span class="p">;</span><span class="w"> </span><span class="nb">exit</span><span class="w"> </span><span class="m">1</span><span class="p">;</span><span class="w"> </span><span class="o">}</span>
 sha256sum<span class="w"> </span>-c<span class="w"> </span><span class="s2">"</span><span class="nv">$archive</span><span class="s2">.sha256"</span><span class="w">   </span><span class="c1"># shasum -a 256 -c on macOS</span>
 </pre></div>
 </div>
-<p>Do not use <code class="docutils literal notranslate"><span class="pre">--ignore-missing</span></code>: an archive that is absent from <code class="docutils literal notranslate"><span class="pre">SHA256SUMS</span></code>
+<p>Do not use <code class="docutils literal notranslate"><span class="pre">--ignore-missing</span></code>. An archive that is absent from <code class="docutils literal notranslate"><span class="pre">SHA256SUMS</span></code>
 would then pass the check.</p>
-<p>The install script does this automatically: it refuses an archive whose checksum
-does not match and also refuses a release that publishes no <code class="docutils literal notranslate"><span class="pre">SHA256SUMS</span></code> at all.
-Newer releases also carry a GitHub build-provenance attestation; when <code class="docutils literal notranslate"><span class="pre">gh</span></code> is
-installed the script verifies it against the repository, and
-<code class="docutils literal notranslate"><span class="pre">BIALET_REQUIRE_ATTESTATION=1</span></code> makes an unverifiable archive fatal.</p>
+<p>The install script does this automatically. It refuses an archive whose
+checksum does not match. It also refuses a release that publishes no
+<code class="docutils literal notranslate"><span class="pre">SHA256SUMS</span></code> at all. Newer releases carry a GitHub build-provenance
+attestation. When <code class="docutils literal notranslate"><span class="pre">gh</span></code> is installed, the script verifies it against the
+repository. <code class="docutils literal notranslate"><span class="pre">BIALET_REQUIRE_ATTESTATION=1</span></code> makes an unverifiable archive fatal.</p>
 </section>
 <section id="building-from-source">
 <h2>Building from Source<a class="headerlink" href="#building-from-source" title="Link to this heading">#</a></h2>
@@ -654,8 +648,8 @@ make
 make<span class="w"> </span>install
 </pre></div>
 </div>
-<p>On a musl system, build the static binary instead: <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">static-musl</span></code> links
-SQLite, libcurl and OpenSSL in, so the result needs nothing from the target.
+<p>On a musl system, build the static binary instead. <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">static-musl</span></code> links
+SQLite, libcurl, and OpenSSL in, so the result needs nothing from the target.
 Alpine packages the static archives it needs (<code class="docutils literal notranslate"><span class="pre">sqlite-static</span></code>, <code class="docutils literal notranslate"><span class="pre">curl-static</span></code>,
 <code class="docutils literal notranslate"><span class="pre">openssl-libs-static</span></code> and the rest, listed in the Makefile).</p>
 <p>For per-OS dependencies, cross-compiling (including Windows), the full list of

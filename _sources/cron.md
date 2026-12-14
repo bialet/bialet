@@ -39,9 +39,9 @@ Cron.every(10) { |d| System.log("Runs every 10 minutes") }
 
 > **Important:** `Cron.every(n)` uses divisibility, not elapsed time.
 > `Cron.every(7)` fires at minutes 0, 7, 14, 21, 28, 35, 42, 49, 56,
-> then skips 4 minutes to 0 again. `Cron.every(90)` **never** fires because
-> 90 does not divide 60. Use these safe values: 1, 2, 3, 4, 5, 6, 10, 12,
-> 15, 20, 30.
+> then skips 4 minutes to 0 again. A value above 59 cannot divide the minute,
+> so `Cron.every(90)` fires only at minute 0, once an hour, rather than every
+> 90 minutes. Use these safe values: 1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30.
 
 #### `Cron.at(hour, minute, dayOfWeek)`
 

@@ -11,10 +11,10 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://bialet.dev/quickstart.html" />
 <meta property="og:site_name" content="Bialet" />
-<meta property="og:description" content="Build and run a guestbook in about five minutes. Messages are stored in SQLite, rendered on the server, and returned as HTML — with no build step, no package manager, and no configuration file. The..." />
+<meta property="og:description" content="Build and run a guestbook in about five minutes. Messages live in SQLite, render on the server, and come back as HTML. No build step, no package manager, no configuration file. The app lives in doc..." />
 <meta property="og:image" content="https://bialet.dev/_static/og-image.png" />
 <meta property="og:image:alt" content="Bialet" />
-<meta name="description" content="Build and run a guestbook in about five minutes. Messages are stored in SQLite, rendered on the server, and returned as HTML — with no build step, no package manager, and no configuration file. The..." />
+<meta name="description" content="Build and run a guestbook in about five minutes. Messages live in SQLite, render on the server, and come back as HTML. No build step, no package manager, no configuration file. The app lives in doc..." />
 
     <title>Quick start: a guestbook &#8212; Bialet</title>
   
@@ -58,7 +58,7 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'quickstart';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=818dd914"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=49067433"></script>
     <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
@@ -67,7 +67,7 @@
     <link rel="prev" title="Built with Bialet" href="showcase.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.4" />
+  <meta name="docsearch:version" content="1.4.6" />
   </head>
   
   
@@ -462,10 +462,11 @@
                   
   <section id="quick-start-a-guestbook">
 <h1>Quick start: a guestbook<a class="headerlink" href="#quick-start-a-guestbook" title="Link to this heading">#</a></h1>
-<p>Build and run a guestbook in about five minutes. Messages are stored in SQLite,
-rendered on the server, and returned as HTML — with no build step, no package
-manager, and no configuration file.</p>
-<p>The app lives in <a class="reference external" href="https://github.com/bialet/bialet/tree/main/docs/examples/guestbook">docs/examples/guestbook</a>
+<p>Build and run a guestbook in about five minutes. Messages live in SQLite,
+render on the server, and come back as HTML. No build step, no package manager,
+no configuration file.</p>
+<p>The app lives in
+<a class="reference external" href="https://github.com/bialet/bialet/tree/main/docs/examples/guestbook">docs/examples/guestbook</a>
 if you would rather read it than type it.</p>
 <div class="tip admonition">
 <p class="admonition-title">Building with an AI assistant instead?</p>
@@ -476,8 +477,8 @@ you want.</p>
 </div>
 <section id="before-you-start">
 <h2>Before you start<a class="headerlink" href="#before-you-start" title="Link to this heading">#</a></h2>
-<p>You need <code class="docutils literal notranslate"><span class="pre">bialet</span></code> on your <code class="docutils literal notranslate"><span class="pre">PATH</span></code>. See <a class="reference internal" href="installation.html"><span class="std std-doc">Installation</span></a> for
-other platforms.</p>
+<p>You need <code class="docutils literal notranslate"><span class="pre">bialet</span></code> on your <code class="docutils literal notranslate"><span class="pre">PATH</span></code>. See <a class="reference internal" href="installation.html"><span class="std std-doc">Installation</span></a> for other
+platforms.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://get.bialet.dev<span class="w"> </span><span class="p">|</span><span class="w"> </span>sh
 </pre></div>
 </div>
@@ -487,9 +488,9 @@ other platforms.</p>
 </section>
 <section id="the-table">
 <h2>1. The table<a class="headerlink" href="#the-table" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">_migration.wren</span></code> runs every time the app starts and applies only what it has
-not applied before. The name you give a migration is its key, so <code class="docutils literal notranslate"><span class="pre">init</span></code> runs
-once, on the first start.</p>
+<p><code class="docutils literal notranslate"><span class="pre">_migration.wren</span></code> runs on every start and applies only what it has not applied
+before. The name you give a migration is its key, so <code class="docutils literal notranslate"><span class="pre">init</span></code> runs once, on the
+first start.</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="nc">Db</span><span class="o">.</span><span class="n">migrate</span><span class="p">(</span><span class="s2">"init"</span><span class="p">,</span><span class="w"> </span><span class="sb">`</span>
 <span class="sb">  CREATE TABLE messages (</span>
 <span class="sb">    text TEXT,</span>
@@ -521,24 +522,25 @@ There is no service to start and no connection string.</p>
 <span class="x">&lt;/main&gt;</span>
 </pre></div>
 </div>
-<p>Three things worth noticing:</p>
+<p>Three things to notice:</p>
 <ul class="simple">
 <li><p>Backticks build a <strong>prepared statement</strong>, not a string. <code class="docutils literal notranslate"><span class="pre">.fetch</span></code> runs it and
 returns the rows as a list of maps.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">&lt;main&gt;…&lt;/main&gt;</span></code> is an <strong>inline HTML string</strong>. Its value is the response body.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">messages.map</span> <span class="pre">{|m|</span> <span class="pre">…</span> <span class="pre">}</span> <span class="pre">}}</span></code> is a Wren expression. Plain values are escaped
+<li><p><code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">messages.map</span> <span class="pre">{|m|</span> <span class="pre">…</span> <span class="pre">}</span> <span class="pre">}}</span></code> is a Wren expression. Values are escaped
 automatically, so text from the database cannot inject markup.</p></li>
 </ul>
 <blockquote>
 <div><p><strong>Pitfall:</strong> column values always come back as <strong>strings</strong>, including numbers.
-Convert before doing math — <code class="docutils literal notranslate"><span class="pre">Num.fromString(row[&quot;count&quot;])</span></code>, or <code class="docutils literal notranslate"><span class="pre">.toNum</span></code> when a
-query returns a single number.</p>
+Convert before doing math with <code class="docutils literal notranslate"><span class="pre">Num.fromString(row[&quot;count&quot;])</span></code>. Use <code class="docutils literal notranslate"><span class="pre">.toNum</span></code>
+when a query returns a single number.</p>
 </div></blockquote>
 </section>
 <section id="the-form-handler">
 <h2>3. The form handler<a class="headerlink" href="#the-form-handler" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">message.wren</span></code> is the URL <code class="docutils literal notranslate"><span class="pre">/message</span></code>. It is a separate file because it does a
-different job, not because it needs wiring: no router, no table of routes.</p>
+different job, not because it needs wiring. There is no router and no table of
+routes.</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nc">Request</span><span class="o">.</span><span class="n">isPost</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="k">var</span><span class="w"> </span><span class="n">msg</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Request</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="s2">"msg"</span><span class="p">)</span>
 <span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">msg</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
@@ -554,10 +556,10 @@ different job, not because it needs wiring: no router, no table of routes.</p>
 </div>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">Request.post(&quot;msg&quot;)</span></code> returns <strong><code class="docutils literal notranslate"><span class="pre">null</span></code></strong> when the field is missing. Check it
-before using it, or the next string operation crashes at runtime.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">?</span></code> is a placeholder. Values are passed to <code class="docutils literal notranslate"><span class="pre">.query()</span></code>, never concatenated into
-the SQL, so injection is not a thing you can do by accident.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">Response.redirect</span></code> sends a 302. <code class="docutils literal notranslate"><span class="pre">return</span></code> stops the script so no body is
+before use, or the next string operation crashes at runtime.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">?</span></code> is a placeholder. Values go to <code class="docutils literal notranslate"><span class="pre">.query()</span></code>, never into the SQL string, so
+injection is not something you can do by accident.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">Response.redirect</span></code> sends a 302. <code class="docutils literal notranslate"><span class="pre">return</span></code> stops the script, so no body is
 attached to the redirect.</p></li>
 </ul>
 </section>
@@ -566,20 +568,20 @@ attached to the redirect.</p></li>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>bialet<span class="w"> </span>dev
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">bialet</span> <span class="pre">dev</span></code> serves the directory on 127.0.0.1:7001, opens it in your browser,
-applies the migration, and reloads the page when a file changes. Errors show up
-in the browser instead of only in the terminal. Drop <code class="docutils literal notranslate"><span class="pre">dev</span></code> for the same server
-without live reload, error display, or auto-open.</p>
-<p>Post a message and watch it appear. The message is in SQLite: delete
-<code class="docutils literal notranslate"><span class="pre">_db.sqlite3</span></code> to start over, and the next start recreates it and reruns the
+<p><code class="docutils literal notranslate"><span class="pre">bialet</span> <span class="pre">dev</span></code> serves the directory on 127.0.0.1:7001 and opens it in your
+browser. It applies the migration and reloads the page when a file changes.
+Errors show up in the browser, not only in the terminal. Drop <code class="docutils literal notranslate"><span class="pre">dev</span></code> for the same
+server without live reload, error display, or auto-open.</p>
+<p>Post a message and watch it appear. The message is in SQLite. Delete
+<code class="docutils literal notranslate"><span class="pre">_db.sqlite3</span></code> to start over; the next start recreates it and reruns the
 migrations.</p>
 <p>That is a working app. It also looks like 1995, which is the next problem.</p>
 </section>
 <section id="a-stylesheet">
 <h2>4. A stylesheet<a class="headerlink" href="#a-stylesheet" title="Link to this heading">#</a></h2>
 <p>Add a plain stylesheet. Bialet does not care where static files live, as long as
-the path does not start with <code class="docutils literal notranslate"><span class="pre">_</span></code> or <code class="docutils literal notranslate"><span class="pre">.</span></code>; this app uses <code class="docutils literal notranslate"><span class="pre">css/style.css</span></code>. The file
-is ordinary CSS — custom properties, a gradient, one card:</p>
+the path does not start with <code class="docutils literal notranslate"><span class="pre">_</span></code> or <code class="docutils literal notranslate"><span class="pre">.</span></code>. This app uses <code class="docutils literal notranslate"><span class="pre">css/style.css</span></code>: ordinary
+CSS with custom properties, a gradient, and one card.</p>
 <div class="highlight-css notranslate"><div class="highlight"><pre><span></span><span class="p">:</span><span class="nd">root</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="k">color-scheme</span><span class="p">:</span><span class="w"> </span><span class="n">dark</span><span class="p">;</span>
 <span class="w">  </span><span class="nv">--bg</span><span class="p">:</span><span class="w"> </span><span class="mh">#0b0f14</span><span class="p">;</span>
@@ -612,13 +614,14 @@ is ordinary CSS — custom properties, a gradient, one card:</p>
 </pre></div>
 </div>
 <p>The rest of the file styles the composer, the button, and the message list. The
-whole thing is <a class="reference external" href="https://github.com/bialet/bialet/blob/main/docs/examples/guestbook-styled/css/style.css">112 lines</a>.</p>
+whole thing is <a class="reference external" href="https://github.com/bialet/bialet/blob/main/docs/examples/guestbook-styled/css/style.css">112
+lines</a>.</p>
 </section>
 <section id="one-layout-class">
 <h2>5. One layout class<a class="headerlink" href="#one-layout-class" title="Link to this heading">#</a></h2>
 <p>Two pages now share a <code class="docutils literal notranslate"><span class="pre">&lt;head&gt;</span></code> and a card wrapper. That belongs in one place.
-Protected files start with <code class="docutils literal notranslate"><span class="pre">_</span></code>, so <code class="docutils literal notranslate"><span class="pre">_app.wren</span></code> is importable from any page and
-never served as a URL:</p>
+Protected files start with <code class="docutils literal notranslate"><span class="pre">_</span></code>, so any page can import <code class="docutils literal notranslate"><span class="pre">_app.wren</span></code>, and the
+server never serves it as a URL:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">Template</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">layout</span><span class="p">(</span><span class="n">content</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="x">&lt;!doctype html&gt;</span>
 <span class="w">    </span><span class="x">&lt;html lang="en"&gt;</span>
@@ -638,8 +641,8 @@ never served as a URL:</p>
 <span class="x">}</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">content</span> <span class="pre">}}</span></code> is where each page’s markup lands. Naming the file <code class="docutils literal notranslate"><span class="pre">_app.wren</span></code>
-is a convention, not a requirement — <code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">&quot;_app&quot;</span> <span class="pre">for</span> <span class="pre">Template</span></code> is the whole
+<p><code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">content</span> <span class="pre">}}</span></code> is where each page’s markup lands. The name <code class="docutils literal notranslate"><span class="pre">_app.wren</span></code> is a
+convention, not a requirement. <code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">&quot;_app&quot;</span> <span class="pre">for</span> <span class="pre">Template</span></code> is the whole
 connection.</p>
 </section>
 <section id="use-it">
@@ -684,19 +687,18 @@ connection.</p>
 <span class="k">return</span><span class="w"> </span><span class="nc">Response</span><span class="o">.</span><span class="n">redirect</span><span class="p">(</span><span class="s2">"/?new=1"</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>Reload. Same routes, same database, same SQL — now inside a layout that loads
-the stylesheet. For the record, the URL bar showing <code class="docutils literal notranslate"><span class="pre">?new=1</span></code> is what makes the
-newest message keep its highlight for one render; it is a normal query string,
-read with <code class="docutils literal notranslate"><span class="pre">Request.get(&quot;new&quot;)</span></code>.</p>
+<p>Reload. Same routes, same database, same SQL, now inside a layout that loads the
+stylesheet. The URL bar shows <code class="docutils literal notranslate"><span class="pre">?new=1</span></code> so the newest message keeps its highlight
+for one render. That is a normal query string, read with <code class="docutils literal notranslate"><span class="pre">Request.get(&quot;new&quot;)</span></code>.</p>
 </section>
 <section id="what-just-happened">
 <h2>What just happened<a class="headerlink" href="#what-just-happened" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><strong>The file is the route.</strong> <code class="docutils literal notranslate"><span class="pre">index.wren</span></code> → <code class="docutils literal notranslate"><span class="pre">/</span></code>, <code class="docutils literal notranslate"><span class="pre">message.wren</span></code> → <code class="docutils literal notranslate"><span class="pre">/message</span></code>.
-Nothing declares it.</p></li>
-<li><p><strong>SQL is SQL.</strong> Backticked statements are prepared; <code class="docutils literal notranslate"><span class="pre">?</span></code> binds parameters.</p></li>
-<li><p><strong>HTML is a value.</strong> Pages return inline HTML strings; <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code> inserts
-expressions and escapes them.</p></li>
+<li><p><strong>The file is the route.</strong> <code class="docutils literal notranslate"><span class="pre">index.wren</span></code> serves <code class="docutils literal notranslate"><span class="pre">/</span></code>, <code class="docutils literal notranslate"><span class="pre">message.wren</span></code> serves
+<code class="docutils literal notranslate"><span class="pre">/message</span></code>. Nothing declares it.</p></li>
+<li><p><strong>SQL is SQL.</strong> Backticked statements are prepared, and <code class="docutils literal notranslate"><span class="pre">?</span></code> binds parameters.</p></li>
+<li><p><strong>HTML is a value.</strong> Pages return inline HTML strings, and <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code> inserts and
+escapes expressions.</p></li>
 <li><p><strong>One binary.</strong> <code class="docutils literal notranslate"><span class="pre">bialet</span></code> served the files, opened the database, and applied the
 migration. Nothing was compiled, installed, or bundled.</p></li>
 </ul>
@@ -706,14 +708,14 @@ app.</p>
 <section id="where-to-go-next">
 <h2>Where to go next<a class="headerlink" href="#where-to-go-next" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="getting-started/index.html"><span class="std std-doc">Tutorial: build a poll</span></a> — the longer tour, with
+<li><p><a class="reference internal" href="getting-started/index.html"><span class="std std-doc">Tutorial: build a poll</span></a>: the longer tour, with
 templates, forms, and results pages.</p></li>
-<li><p><a class="reference internal" href="examples.html"><span class="std std-doc">Examples</span></a> — including a complete authenticated inventory app
+<li><p><a class="reference internal" href="examples.html"><span class="std std-doc">Examples</span></a>: including a complete authenticated inventory app
 with search, pagination, and uploads.</p></li>
-<li><p><a class="reference internal" href="database.html"><span class="std std-doc">Database</span></a> — queries, <code class="docutils literal notranslate"><span class="pre">.order()</span></code>, pagination, migrations.</p></li>
-<li><p><a class="reference internal" href="forms.html"><span class="std std-doc">Forms</span></a> — POST handling, files, CSRF.</p></li>
-<li><p><a class="reference internal" href="template.html"><span class="std std-doc">HTML Template</span></a> — inline HTML in depth.</p></li>
-<li><p><a class="reference internal" href="advanced-routing.html"><span class="std std-doc">Advanced Routing</span></a> — when a URL needs path segments.</p></li>
+<li><p><a class="reference internal" href="database.html"><span class="std std-doc">Database</span></a>: queries, <code class="docutils literal notranslate"><span class="pre">.order()</span></code>, pagination, migrations.</p></li>
+<li><p><a class="reference internal" href="forms.html"><span class="std std-doc">Forms</span></a>: POST handling, files, CSRF.</p></li>
+<li><p><a class="reference internal" href="template.html"><span class="std std-doc">HTML Template</span></a>: inline HTML in depth.</p></li>
+<li><p><a class="reference internal" href="advanced-routing.html"><span class="std std-doc">Advanced Routing</span></a>: when a URL needs path segments.</p></li>
 </ul>
 </section>
 </section>

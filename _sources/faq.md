@@ -7,14 +7,14 @@
 Bialet is a full-stack web framework that integrates the
 [Wren language](wren.md) (based on [wren.io](https://wren.io)) with an HTTP server and a built-in SQLite
 database in a single binary. You write HTML with embedded queries and logic
-in `.wren` files — no build steps, no configuration files, no separate
+in `.wren` files: no build steps, no configuration files, no separate
 database server.
 
 ### Why does Bialet use Wren instead of JavaScript or Python?
 
 Because the language has to live inside a 3.7 MB binary. Wren is a small
 class-based, object-oriented language with a dependency-free C VM, so it links
-into the executable alongside the HTTP server and SQLite — there is no runtime
+into the executable alongside the HTTP server and SQLite: there is no runtime
 to install and no second process to supervise. Bialet extends the syntax with
 backtick SQL and `<...>` HTML blocks.
 
@@ -43,7 +43,7 @@ shared database across machines is not.
 Bialet is closer to PHP in philosophy: files map to URLs, no build step, and
 you write server-rendered HTML. Unlike PHP, Bialet bundles SQLite and the
 entire runtime in a single binary. Compared to Flask or Rails, Bialet is
-simpler and more opinionated — there's no ORM, no middleware stack, and no
+simpler and more opinionated: there's no ORM, no middleware stack, and no
 routing DSL. The trade-off is less flexibility for less complexity.
 
 ### When should I use Bialet?
@@ -57,7 +57,7 @@ routing DSL. The trade-off is less flexibility for less complexity.
 
 - Applications requiring multi-server horizontal scaling or load balancing
   across machines
-- Real-time features (WebSockets, SSE) — not currently supported
+- Real-time features (WebSockets, SSE): not currently supported
 - Teams that need a mature ecosystem of plugins and libraries
 - Projects where you must use PostgreSQL, MySQL, or other databases
 
@@ -72,7 +72,7 @@ MIT. You can use, modify, and distribute it freely.
 Yes. JavaScript is welcome but never required. Include `<script>` tags in
 your HTML, link to external JS files, or use libraries like
 [Alpine.js](https://alpinejs.dev) for interactivity. Bialet apps are
-classic multi-page applications — use forms and links for navigation, and
+classic multi-page applications: use forms and links for navigation, and
 sprinkle JS where you need client-side behavior.
 
 ### Can I use other databases besides SQLite?
@@ -107,13 +107,13 @@ Bialet uses file-based routing. A request to `/about` maps to
 `about.wren` (or `about.html`). For dynamic data, read the query string
 with `Request.get("id")` (`/users?id=42`) or use a `users.wren` file named
 after the folder and read path segments with `Request.route(pos)`
-(`/users/42`) — both are equally valid. Keep routes shallow; Bialet
+(`/users/42`), both are equally valid. Keep routes shallow; Bialet
 discourages complex routing. See [Advanced Routing](advanced-routing.md).
 
 ### How do I handle forms?
 
 Use `Request.isPost` to check the method and `Request.post("field")` to read
-submitted values (returns `null` when missing — always provide a fallback with `|| ""`).
+submitted values (returns `null` when missing: always provide a fallback with `|| ""`).
 Redirect after processing with
 `Response.redirect("/path")`. See the [Getting Started](getting-started/index) tutorial for a complete example.
 
@@ -226,9 +226,9 @@ planned features and improvements.
 
 ### Where can I ask questions?
 
-- [GitHub Issues](https://github.com/bialet/bialet/issues) — for bugs and
+- [GitHub Issues](https://github.com/bialet/bialet/issues): for bugs and
   feature requests
-- [GitHub Discussions](https://github.com/bialet/bialet/discussions) —
+- [GitHub Discussions](https://github.com/bialet/bialet/discussions):
   for questions and community chat (check if enabled)
 
 ### Is there a way to try Bialet online?

@@ -58,7 +58,7 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'forms';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=818dd914"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=49067433"></script>
     <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
@@ -67,7 +67,7 @@
     <link rel="prev" title="JSX to Bialet Migration" href="jsx-migration.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.4" />
+  <meta name="docsearch:version" content="1.4.6" />
   </head>
   
   
@@ -475,7 +475,7 @@ sends data, your <code class="docutils literal notranslate"><span class="pre">.w
 <span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="nc">Response</span><span class="o">.</span><span class="n">redirect</span><span class="p">(</span><span class="s2">"/users"</span><span class="p">)</span>
 <span class="p">}</span>
 
-<span class="c1">// GET — show the form</span>
+<span class="c1">// GET: show the form</span>
 <span class="k">return</span><span class="w"> </span><span class="x">&lt;form method="post"&gt;</span>
 <span class="x">  &lt;input name="name" /&gt;</span>
 <span class="w">  </span><span class="x">&lt;button&gt;Save&lt;/button&gt;</span>
@@ -518,7 +518,7 @@ Always guard with <code class="docutils literal notranslate"><span class="pre">|
 <p>Key points:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">Request.post(&quot;email&quot;)</span> <span class="pre">||</span> <span class="pre">&quot;&quot;</span></code> reads the field safely</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">!email.contains(&quot;&#64;&quot;)</span></code> is a quick sanity check — real email validation is
+<li><p><code class="docutils literal notranslate"><span class="pre">!email.contains(&quot;&#64;&quot;)</span></code> is a quick sanity check: real email validation is
 complex; this catches most typos and empty submissions in one line</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">var</span> <span class="pre">error</span> <span class="pre">=</span> <span class="pre">null</span></code> and <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">error</span> <span class="pre">&amp;&amp;</span> <span class="pre">...</span> <span class="pre">}}</span></code> renders the message inline
 instead of short-circuiting with <code class="docutils literal notranslate"><span class="pre">return</span></code></p></li>
@@ -564,10 +564,10 @@ convenience for the user, not a security boundary.</p>
 <p>Key points:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">method=&quot;get&quot;</span></code> puts the query in the URL (<code class="docutils literal notranslate"><span class="pre">/search?q=term</span></code>)</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">Request.get(&quot;q&quot;)</span> <span class="pre">||</span> <span class="pre">&quot;&quot;</span></code> avoids null — use <code class="docutils literal notranslate"><span class="pre">||</span> <span class="pre">&quot;&quot;</span></code> before string ops</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">Request.get(&quot;q&quot;)</span> <span class="pre">||</span> <span class="pre">&quot;&quot;</span></code> avoids null: use <code class="docutils literal notranslate"><span class="pre">||</span> <span class="pre">&quot;&quot;</span></code> before string ops</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">(q</span> <span class="pre">!=</span> <span class="pre">&quot;&quot;)</span></code> checks if there’s a search term (empty string is truthy in
 Wren, so <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">(q)</span></code> doesn’t work as a presence check)</p></li>
-<li><p>No redirect needed — GET forms are safe to refresh</p></li>
+<li><p>No redirect needed: GET forms are safe to refresh</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">value=&quot;{{</span> <span class="pre">q</span> <span class="pre">}}&quot;</span></code> preserves the search term</p></li>
 <li><p>Interpolation auto-escapes, so user input is safe to output directly</p></li>
 </ul>
@@ -576,6 +576,10 @@ Wren, so <code class="docutils literal notranslate"><span class="pre">if</span> 
 <h2>Login Form (POST + CSRF + Password)<a class="headerlink" href="#login-form-post-csrf-password" title="Link to this heading">#</a></h2>
 <p>A login form with CSRF protection and password verification:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// login.wren</span>
+
+<span class="c1">// A real PBKDF2 hash of an unguessable value, checked when the user is missing</span>
+<span class="c1">// so a failed lookup costs the same as a wrong password.</span>
+<span class="k">var</span><span class="w"> </span><span class="nc">DUMMY</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"pbkdf2$600000$43c091ff44934c13a9e95332a26d058c$b980f3135aaabe051d8e26c914ba98df7349403113c425c6bee9eb22f126ae9a"</span>
 
 <span class="k">var</span><span class="w"> </span><span class="n">session</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Session</span><span class="o">.</span><span class="n">new</span><span class="p">()</span>
 <span class="k">var</span><span class="w"> </span><span class="n">email</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Request</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="s2">"email"</span><span class="p">)</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="s2">""</span>
@@ -588,7 +592,9 @@ Wren, so <code class="docutils literal notranslate"><span class="pre">if</span> 
 <span class="w">    </span><span class="k">var</span><span class="w"> </span><span class="n">password</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Request</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="s2">"password"</span><span class="p">)</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="s2">""</span>
 <span class="w">    </span><span class="k">var</span><span class="w"> </span><span class="n">user</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`SELECT * FROM users WHERE email = ?`</span><span class="o">.</span><span class="n">first</span><span class="p">(</span><span class="n">email</span><span class="p">)</span>
 
-<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">user</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nc">Util</span><span class="o">.</span><span class="n">verify</span><span class="p">(</span><span class="n">password</span><span class="p">,</span><span class="w"> </span><span class="n">user</span><span class="p">[</span><span class="s2">"password"</span><span class="p">]))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">// Always verify: a missing row falls back to a fixed dummy hash, so the</span>
+<span class="w">    </span><span class="c1">// timing does not reveal which emails are registered.</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">user</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nc">Util</span><span class="o">.</span><span class="n">verify</span><span class="p">(</span><span class="n">password</span><span class="p">,</span><span class="w"> </span><span class="n">user</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">user</span><span class="p">[</span><span class="s2">"password"</span><span class="p">]</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nc">DUMMY</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
 <span class="w">      </span><span class="nc">Session</span><span class="o">.</span><span class="n">rotate</span><span class="p">()</span>
 <span class="w">      </span><span class="n">session</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="s2">"user_id"</span><span class="p">,</span><span class="w"> </span><span class="n">user</span><span class="p">[</span><span class="s2">"id"</span><span class="p">])</span>
 <span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="nc">Response</span><span class="o">.</span><span class="n">redirect</span><span class="p">(</span><span class="s2">"/dashboard"</span><span class="p">)</span>
@@ -611,17 +617,18 @@ Wren, so <code class="docutils literal notranslate"><span class="pre">if</span> 
 </div>
 <p>Key points:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">Session.csrf</span></code> renders a hidden token field — put it in every
+<li><p><code class="docutils literal notranslate"><span class="pre">Session.csrf</span></code> renders a hidden token field: put it in every
 state-changing form</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">Session.csrfOk</span></code> verifies the token on submit — check it before processing</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">Session.csrfOk</span></code> verifies the token on submit: check it before processing</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">Util.verify(password,</span> <span class="pre">hash)</span></code> checks the password against the stored hash
 (see <a class="reference internal" href="security.html"><span class="std std-doc">Security</span></a> for how to hash passwords with <code class="docutils literal notranslate"><span class="pre">Util.hash</span></code>)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">var</span> <span class="pre">error</span></code> with <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">error</span> <span class="pre">&amp;&amp;</span> <span class="pre">&lt;p</span> <span class="pre">class=&quot;error&quot;&gt;{{</span> <span class="pre">error</span> <span class="pre">}}&lt;/p&gt;</span> <span class="pre">}}</span></code> shows
 the message inline on a single form, no duplication</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">value=&quot;{{</span> <span class="pre">email</span> <span class="pre">}}&quot;</span></code> preserves the email on failed login</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">Session.rotate()</span></code> mints a new session id on login, so an identifier planted
-before authentication is worthless afterwards. Call it <strong>before</strong> the first
-authenticated write; then <code class="docutils literal notranslate"><span class="pre">session.set(&quot;user_id&quot;,</span> <span class="pre">...)</span></code> stores the user</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">Session.rotate()</span></code> mints a new session id on login, so an anonymous pre-login
+session and its CSRF token are not carried into the authenticated one. Call
+it <strong>before</strong> the first authenticated write; then
+<code class="docutils literal notranslate"><span class="pre">session.set(&quot;user_id&quot;,</span> <span class="pre">...)</span></code> stores the user</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">return</span> <span class="pre">Response.redirect(...)</span></code> on success, no redirect on failure</p></li>
 </ul>
 <blockquote>
@@ -670,32 +677,32 @@ guide for the full API.</p>
 <section id="pitfalls">
 <h2>Pitfalls<a class="headerlink" href="#pitfalls" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">Request.post()</span></code> returns <code class="docutils literal notranslate"><span class="pre">null</span></code></strong> — always <code class="docutils literal notranslate"><span class="pre">||</span> <span class="pre">&quot;&quot;</span></code> before string ops.</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">Request.get()</span></code> never reads the POST body</strong> — if a form field needs to
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">Request.post()</span></code> returns <code class="docutils literal notranslate"><span class="pre">null</span></code></strong>: always <code class="docutils literal notranslate"><span class="pre">||</span> <span class="pre">&quot;&quot;</span></code> before string ops.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">Request.get()</span></code> never reads the POST body</strong>: if a form field needs to
 survive both a GET re-render and a POST submit, either read both explicitly
 (<code class="docutils literal notranslate"><span class="pre">Request.get(&quot;slug&quot;)</span> <span class="pre">||</span> <span class="pre">Request.post(&quot;slug&quot;)</span></code>) or put the value in the
 <code class="docutils literal notranslate"><span class="pre">action</span></code> URL’s query string instead of a hidden field, so it’s present on
 both the GET that shows the form and the POST that submits it.</p></li>
-<li><p><strong>Missing <code class="docutils literal notranslate"><span class="pre">return</span></code> before <code class="docutils literal notranslate"><span class="pre">Response.redirect()</span></code></strong> — the code after it still
+<li><p><strong>Missing <code class="docutils literal notranslate"><span class="pre">return</span></code> before <code class="docutils literal notranslate"><span class="pre">Response.redirect()</span></code></strong>: the code after it still
 runs and attaches a body to the 302. Always <code class="docutils literal notranslate"><span class="pre">return</span> <span class="pre">Response.redirect(...)</span></code>.</p></li>
-<li><p><strong>Double-escaping with <code class="docutils literal notranslate"><span class="pre">.safe</span></code></strong> — <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code> already escapes. Writing
+<li><p><strong>Double-escaping with <code class="docutils literal notranslate"><span class="pre">.safe</span></code></strong>: <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code> already escapes. Writing
 <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">userInput.safe</span> <span class="pre">}}</span></code> escapes the text twice (<code class="docutils literal notranslate"><span class="pre">&amp;amp;lt;</span></code>). Interpolate the
 raw value; use <code class="docutils literal notranslate"><span class="pre">HtmlNode</span></code> or <code class="docutils literal notranslate"><span class="pre">.raw</span></code> only for markup you intentionally trust.</p></li>
-<li><p><strong>Forgetting CSRF on state-changing forms</strong> — <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">session.csrf</span> <span class="pre">}}</span></code> in the
+<li><p><strong>Forgetting CSRF on state-changing forms</strong>: <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">session.csrf</span> <span class="pre">}}</span></code> in the
 form, <code class="docutils literal notranslate"><span class="pre">session.csrfOk</span></code> in the handler.</p></li>
-<li><p><strong>Plaintext passwords</strong> — use <code class="docutils literal notranslate"><span class="pre">Util.hash</span></code> / <code class="docutils literal notranslate"><span class="pre">Util.verify</span></code>, never store raw
+<li><p><strong>Plaintext passwords</strong>: use <code class="docutils literal notranslate"><span class="pre">Util.hash</span></code> / <code class="docutils literal notranslate"><span class="pre">Util.verify</span></code>, never store raw
 passwords in the database.</p></li>
 </ul>
 </section>
 <section id="next-steps">
 <h2>Next Steps<a class="headerlink" href="#next-steps" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="security.html"><span class="std std-doc">Security</span></a> — CSRF, password hashing, session defaults, XSS</p></li>
-<li><p><a class="reference internal" href="recipes.html"><span class="std std-doc">Recipes</span></a> — one action route for shared POST buttons, and a
+<li><p><a class="reference internal" href="security.html"><span class="std std-doc">Security</span></a>: CSRF, password hashing, session defaults, XSS</p></li>
+<li><p><a class="reference internal" href="recipes.html"><span class="std std-doc">Recipes</span></a>: one action route for shared POST buttons, and a
 multi-step form that carries its answers in the query string</p></li>
-<li><p><a class="reference internal" href="file.html"><span class="std std-doc">File Handling</span></a> — uploading, serving, and managing files</p></li>
-<li><p><a class="reference internal" href="database.html"><span class="std std-doc">Database</span></a> — saving form data with parameterized queries</p></li>
-<li><p><a class="reference internal" href="advanced-routing.html"><span class="std std-doc">Advanced Routing</span></a> — where to place form handlers with query params vs
+<li><p><a class="reference internal" href="file.html"><span class="std std-doc">File Handling</span></a>: uploading, serving, and managing files</p></li>
+<li><p><a class="reference internal" href="database.html"><span class="std std-doc">Database</span></a>: saving form data with parameterized queries</p></li>
+<li><p><a class="reference internal" href="advanced-routing.html"><span class="std std-doc">Advanced Routing</span></a>: where to place form handlers with query params vs
 path-based routes (<code class="docutils literal notranslate"><span class="pre">&lt;folder&gt;.wren</span></code>)</p></li>
 </ul>
 </section>

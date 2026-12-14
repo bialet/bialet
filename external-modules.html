@@ -58,7 +58,7 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'external-modules';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=818dd914"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=49067433"></script>
     <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
@@ -67,7 +67,7 @@
     <link rel="prev" title="Advanced Routing" href="advanced-routing.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.4" />
+  <meta name="docsearch:version" content="1.4.6" />
   </head>
   
   
@@ -503,7 +503,7 @@ with <code class="docutils literal notranslate"><span class="pre">&#64;</span></
 </pre></div>
 </div>
 <ul class="simple">
-<li><p>The <code class="docutils literal notranslate"><span class="pre">.wren</span></code> extension is <strong>automatically appended</strong> — don’t include it
+<li><p>The <code class="docutils literal notranslate"><span class="pre">.wren</span></code> extension is <strong>automatically appended</strong>: don’t include it
 in the import path.</p></li>
 <li><p>Default branch is <code class="docutils literal notranslate"><span class="pre">main</span></code> if you don’t specify one.</p></li>
 <li><p>Use <code class="docutils literal notranslate"><span class="pre">&#64;branch</span></code> or <code class="docutils literal notranslate"><span class="pre">&#64;tag</span></code> to pin a specific version.</p></li>
@@ -527,21 +527,21 @@ in the import path.</p></li>
 <section id="how-it-works">
 <h2>How It Works<a class="headerlink" href="#how-it-works" title="Link to this heading">#</a></h2>
 <ol class="arabic simple">
-<li><p><strong>Cache check</strong> — Bialet checks whether the module is already cached in
+<li><p><strong>Cache check</strong>: Bialet checks whether the module is already cached in
 the <code class="docutils literal notranslate"><span class="pre">BIALET_REMOTE_MODULES</span></code> database table.</p></li>
-<li><p><strong>Download</strong> — if not cached, it downloads the module via HTTP GET.</p></li>
-<li><p><strong>Validation</strong> — checks for a 2xx status code.</p></li>
-<li><p><strong>Store</strong> — the content is stored in the database, keyed by import
+<li><p><strong>Download</strong>: if not cached, it downloads the module via HTTP GET.</p></li>
+<li><p><strong>Validation</strong>: checks for a 2xx status code.</p></li>
+<li><p><strong>Store</strong>: the content is stored in the database, keyed by import
 path.</p></li>
-<li><p><strong>Load</strong> — the module is loaded and made available to your code.</p></li>
+<li><p><strong>Load</strong>: the module is loaded and made available to your code.</p></li>
 </ol>
 <p>The first load needs an internet connection; every load after that reads
-from the local database — fast, and works offline. Cached modules persist
+from the local database: fast, and works offline. Cached modules persist
 until you explicitly clear them.</p>
 <blockquote>
 <div><p>⚠️ Pitfall: cached modules don’t auto-update. If you push a fix to the
 <code class="docutils literal notranslate"><span class="pre">main</span></code> branch of an imported module, running instances keep using the
-old cached copy until you clear the cache. This is deliberate — treat it
+old cached copy until you clear the cache. This is deliberate: treat it
 as a stability feature, not a bug.</p>
 </div></blockquote>
 </section>
@@ -556,7 +556,7 @@ visible network fetch the first time it runs, a row cached forever in
 your app.</p>
 <p>A one-line helper doesn’t clear that bar. If a function fits in a few
 lines and has no dependencies of its own, write it directly in your domain
-class or a local <code class="docutils literal notranslate"><span class="pre">_app/*.wren</span></code> file — it costs nothing to maintain, has no
+class or a local <code class="docutils literal notranslate"><span class="pre">_app/*.wren</span></code> file: it costs nothing to maintain, has no
 network dependency, and can’t change or disappear out from under you.</p>
 <p>Reach for an external import when the library does something genuinely
 substantial: nontrivial parsing, a sizable data set, an algorithm you
@@ -567,12 +567,12 @@ dependencies, not for saving five lines of typing.</p>
 <h2>Authoring an External Module<a class="headerlink" href="#authoring-an-external-module" title="Link to this heading">#</a></h2>
 <p>There is no package format, manifest, or build step. An external module
 is just a plain <code class="docutils literal notranslate"><span class="pre">.wren</span></code> file, reachable over HTTP, that defines one or
-more classes (or top-level vars) with a <code class="docutils literal notranslate"><span class="pre">construct</span></code>/static API — exactly
+more classes (or top-level vars) with a <code class="docutils literal notranslate"><span class="pre">construct</span></code>/static API: exactly
 like any local <code class="docutils literal notranslate"><span class="pre">_app/*.wren</span></code> file you’d <code class="docutils literal notranslate"><span class="pre">import</span></code> in your own project.</p>
 <section id="minimal-example">
 <h3>Minimal Example<a class="headerlink" href="#minimal-example" title="Link to this heading">#</a></h3>
 <p>A single-file library published on GitHub, e.g. <code class="docutils literal notranslate"><span class="pre">4lb0/emoji/emoji.wren</span></code>:</p>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// emoji.wren — the entire module</span>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// emoji.wren: the entire module</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Emoji</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">shrug</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="s2">"¯</span><span class="se">\\</span><span class="s2">_(ツ)_/¯"</span><span class="w"> </span><span class="p">}</span>
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">wave</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="s2">"👋 </span><span class="si">%(</span><span class="n">name</span><span class="si">)</span><span class="s2">"</span><span class="w"> </span><span class="p">}</span>
@@ -595,15 +595,15 @@ the cache/download cost for files they actually import.</p></li>
 <li><p><strong>PascalCase class names</strong>, matching the rest of the Wren style used
 throughout Bialet apps.</p></li>
 <li><p><strong>Avoid side effects at the top level.</strong> Code outside a class body runs
-the moment the module loads. Stick to class and method definitions —
+the moment the module loads. Stick to class and method definitions:
 don’t run queries, print logs, or mutate state just by being imported.</p></li>
 <li><p><strong>Tag releases with git tags</strong> (<code class="docutils literal notranslate"><span class="pre">v1.0</span></code>, <code class="docutils literal notranslate"><span class="pre">v1.1</span></code>, …) instead of only
 publishing to <code class="docutils literal notranslate"><span class="pre">main</span></code>. Consumers pin <code class="docutils literal notranslate"><span class="pre">&#64;v1.0</span></code> for stability; you keep
-<code class="docutils literal notranslate"><span class="pre">main</span></code> for in-progress work. This is for <em>your</em> consumers’ benefit —
+<code class="docutils literal notranslate"><span class="pre">main</span></code> for in-progress work. This is for <em>your</em> consumers’ benefit:
 :ref:<code class="docutils literal notranslate"><span class="pre">Cache</span> <span class="pre">Management</span></code> for why pinning matters on
 the consuming side.</p></li>
 <li><p><strong>Document the exported API</strong> with a <code class="docutils literal notranslate"><span class="pre">README.md</span></code> in the repo (a Wren
-doc-comment format doesn’t exist) — show the exact <code class="docutils literal notranslate"><span class="pre">import</span></code> line, since
+doc-comment format doesn’t exist): show the exact <code class="docutils literal notranslate"><span class="pre">import</span></code> line, since
 that’s the one thing every consumer needs verbatim.</p></li>
 <li><p><strong>Test it like any Bialet app</strong> before publishing: point <code class="docutils literal notranslate"><span class="pre">bialet</span> <span class="pre">-t</span></code> at
 the file with a throwaway app root and exercise the exported classes.
@@ -614,7 +614,7 @@ See <a class="reference internal" href="tests.html"><span class="std std-doc">Te
 <h3>Multi-File Modules and Self-Imports<a class="headerlink" href="#multi-file-modules-and-self-imports" title="Link to this heading">#</a></h3>
 <p>A relative import inside a remote module (e.g. <code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">&quot;helper&quot;</span></code> inside
 <code class="docutils literal notranslate"><span class="pre">gh:someuser/mylib/main.wren</span></code>) resolves relative to that module’s own
-<code class="docutils literal notranslate"><span class="pre">owner/repo/path</span></code> — not your app’s local files — so it correctly fetches
+<code class="docutils literal notranslate"><span class="pre">owner/repo/path</span></code> (not your app’s local files), so it correctly fetches
 <code class="docutils literal notranslate"><span class="pre">gh:someuser/mylib/helper</span></code> from the same repo instead of looking for a
 local <code class="docutils literal notranslate"><span class="pre">helper.wren</span></code> in your app.</p>
 <p><strong>The one thing this doesn’t preserve is a version tag.</strong> A relative import
@@ -629,7 +629,7 @@ importing file itself was loaded with <code class="docutils literal notranslate"
 </div>
 <p>For anything you publish with tagged releases, always reference your own
 repo explicitly with the matching tag instead of a plain relative import:</p>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// ✅ Correct — the tag travels with the reference, the same way any</span>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// ✅ Correct: the tag travels with the reference, the same way any</span>
 <span class="c1">// consumer would pin it.</span>
 <span class="c1">// File: gh:someuser/mylib/main.wren, tagged v1.0</span>
 <span class="k">import</span><span class="w"> </span><span class="s2">"gh:someuser/mylib/helper@v1.0"</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nc">Helper</span>
@@ -670,7 +670,7 @@ reload) to re-download the modules.</p>
 <section id="refreshing-a-module-programmatically">
 <h3>Refreshing a Module Programmatically<a class="headerlink" href="#refreshing-a-module-programmatically" title="Link to this heading">#</a></h3>
 <p>Since the cache is just a table, you can clear a specific row from Wren
-code with a normal <code class="docutils literal notranslate"><span class="pre">Query</span></code> object — no shell access needed:</p>
+code with a normal <code class="docutils literal notranslate"><span class="pre">Query</span></code> object, no shell access needed:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="sb">`DELETE FROM BIALET_REMOTE_MODULES WHERE module = ?`</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="s2">"gh:yourorg/internal-lib/utils@main"</span><span class="p">)</span>
 </pre></div>
 </div>
@@ -700,7 +700,7 @@ from a periodic cron job:</p>
 </div>
 <blockquote>
 <div><p>⚠️ Pitfall: this deliberately undoes the stability/security guarantee
-described above — a module can now change between requests without a
+described above: a module can now change between requests without a
 deploy. Only wire this up for modules you own or fully trust, and never
 for third-party libraries pinned to <code class="docutils literal notranslate"><span class="pre">main</span></code> for convenience.</p>
 </div></blockquote>
@@ -743,12 +743,12 @@ with your app’s database, file and network authority. Use <code class="docutil
 </section>
 <section id="error-handling">
 <h2>Error Handling<a class="headerlink" href="#error-handling" title="Link to this heading">#</a></h2>
-<p><strong>“Invalid GitHub URL”</strong> — the import path doesn’t follow
+<p><strong>“Invalid GitHub URL”</strong>: the import path doesn’t follow
 <code class="docutils literal notranslate"><span class="pre">gh:owner/repo/path</span></code>; owner, repo, or file path is missing.</p>
-<p><strong>“Module not found in GitHub”</strong> — file doesn’t exist at that path, the
+<p><strong>“Module not found in GitHub”</strong>: file doesn’t exist at that path, the
 branch/tag doesn’t exist, the HTTP request returned a non-2xx status, or
 there’s a network problem.</p>
-<p><strong>“Import type not supported”</strong> — the import uses a protocol other than
+<p><strong>“Import type not supported”</strong>: the import uses a protocol other than
 <code class="docutils literal notranslate"><span class="pre">gh:</span></code>, <code class="docutils literal notranslate"><span class="pre">http://</span></code>, or <code class="docutils literal notranslate"><span class="pre">https://</span></code>.</p>
 <p>Check the Bialet logs for details:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="nc">System</span><span class="o">.</span><span class="n">print</span><span class="p">(</span><span class="s2">"Debug: attempting import..."</span><span class="p">)</span>
@@ -766,7 +766,7 @@ statement like adding a dependency, not like a link.</p>
 <li><p><strong>Verify the source</strong> before importing.</p></li>
 <li><p><strong>Review the code</strong> on GitHub when possible.</p></li>
 <li><p><strong>Use version tags</strong>, not <code class="docutils literal notranslate"><span class="pre">main</span></code>, for stability and predictability.</p></li>
-<li><p><strong>Cache behavior is a security feature</strong> — once downloaded, a module
+<li><p><strong>Cache behavior is a security feature</strong>: once downloaded, a module
 won’t silently change under you.</p></li>
 </ul>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// ✅ Good: well-known, maintained library, pinned version</span>
@@ -793,7 +793,7 @@ won’t silently change under you.</p></li>
 <ul class="simple">
 <li><p>Visit the GitHub URL in a browser to confirm the path exists.</p></li>
 <li><p>Check your internet connection (required for first-time downloads).</p></li>
-<li><p>Confirm the branch name — defaults to <code class="docutils literal notranslate"><span class="pre">main</span></code>, not <code class="docutils literal notranslate"><span class="pre">master</span></code>.</p></li>
+<li><p>Confirm the branch name: defaults to <code class="docutils literal notranslate"><span class="pre">main</span></code>, not <code class="docutils literal notranslate"><span class="pre">master</span></code>.</p></li>
 </ul>
 <p><strong>Import fails silently:</strong></p>
 <ul class="simple">
@@ -809,7 +809,7 @@ won’t silently change under you.</p></li>
 going forward.</p>
 <p><strong>“Import type not supported”:</strong></p>
 <ul class="simple">
-<li><p>Use <code class="docutils literal notranslate"><span class="pre">gh:</span></code>, <code class="docutils literal notranslate"><span class="pre">http://</span></code>, or <code class="docutils literal notranslate"><span class="pre">https://</span></code> only — no <code class="docutils literal notranslate"><span class="pre">ftp://</span></code>, no <code class="docutils literal notranslate"><span class="pre">file://</span></code>.</p></li>
+<li><p>Use <code class="docutils literal notranslate"><span class="pre">gh:</span></code>, <code class="docutils literal notranslate"><span class="pre">http://</span></code>, or <code class="docutils literal notranslate"><span class="pre">https://</span></code> only: no <code class="docutils literal notranslate"><span class="pre">ftp://</span></code>, no <code class="docutils literal notranslate"><span class="pre">file://</span></code>.</p></li>
 <li><p>Check for typos in the import statement.</p></li>
 </ul>
 </section>
@@ -817,7 +817,7 @@ going forward.</p>
 <h2>Performance Tips<a class="headerlink" href="#performance-tips" title="Link to this heading">#</a></h2>
 <ol class="arabic simple">
 <li><p>Use version tags to avoid unnecessary cache invalidation.</p></li>
-<li><p>Import only what you need — every import adds to first-load time.</p></li>
+<li><p>Import only what you need: every import adds to first-load time.</p></li>
 <li><p>Pre-cache modules in development before deploying.</p></li>
 <li><p>Monitor cache size if you import many large modules.</p></li>
 </ol>
@@ -825,15 +825,15 @@ going forward.</p>
 <section id="key-takeaways">
 <h2>Key Takeaways<a class="headerlink" href="#key-takeaways" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">gh:</span></code> shorthand or full URLs</strong> — both cached in <code class="docutils literal notranslate"><span class="pre">BIALET_REMOTE_MODULES</span></code>,
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">gh:</span></code> shorthand or full URLs</strong>: both cached in <code class="docutils literal notranslate"><span class="pre">BIALET_REMOTE_MODULES</span></code>,
 never auto-updating once cached.</p></li>
-<li><p><strong>Write small helpers locally</strong> — a one-line function doesn’t justify a
+<li><p><strong>Write small helpers locally</strong>: a one-line function doesn’t justify a
 remote dependency; reserve external imports for substantial libraries.</p></li>
-<li><p><strong>Relative imports inside a remote module don’t work</strong> — a module’s own
+<li><p><strong>Relative imports inside a remote module don’t work</strong>: a module’s own
 internal imports must use full <code class="docutils literal notranslate"><span class="pre">gh:</span></code>/URL syntax pointing at itself.</p></li>
 <li><p><strong>You can force a refresh</strong> by deleting the module’s row from
 <code class="docutils literal notranslate"><span class="pre">BIALET_REMOTE_MODULES</span></code> via a normal <code class="docutils literal notranslate"><span class="pre">Query</span></code>, but that trades away the
-stability guarantee — only do it for libraries you own.</p></li>
+stability guarantee: only do it for libraries you own.</p></li>
 </ul>
 </section>
 </section>

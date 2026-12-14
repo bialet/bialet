@@ -58,7 +58,7 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'live-reload';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=818dd914"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=49067433"></script>
     <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
@@ -67,7 +67,7 @@
     <link rel="prev" title="Command Line Usage" href="usage.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.4" />
+  <meta name="docsearch:version" content="1.4.6" />
   </head>
   
   
@@ -447,6 +447,7 @@
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#sites-with-no-database">Sites with no database</a></li>
 </ul>
 </li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#regenerating-a-file-on-change">Regenerating a file on change</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#limitations">Limitations</a></li>
 </ul>
             </nav>
@@ -471,7 +472,7 @@ only: nothing is written to the database, so a later plain <code class="docutils
 not inherit them.</p>
 <p>When enabled, Bialet injects a small polling script into every HTML response.
 The script checks for file changes once per second and reloads the page
-automatically — no browser extensions, no WebSocket server, no extra process.</p>
+automatically: no browser extensions, no WebSocket server, no extra process.</p>
 <section id="enabling">
 <h2>Enabling<a class="headerlink" href="#enabling" title="Link to this heading">#</a></h2>
 <p>Live reload is controlled by the <code class="docutils literal notranslate"><span class="pre">BIALET_LIVE_RELOAD</span></code> configuration key.</p>
@@ -528,7 +529,7 @@ app directory changes.</p>
 <p>Bialet uses inotify (on Linux) to watch the app directory for changes. When
 any file is created, modified, or deleted, the version number updates and the
 next poll picks it up.</p>
-<p>The Wren VM also reloads automatically on <code class="docutils literal notranslate"><span class="pre">.wren</span></code> file changes — this is
+<p>The Wren VM also reloads automatically on <code class="docutils literal notranslate"><span class="pre">.wren</span></code> file changes: this is
 independent of live reload and happens regardless of the config setting.</p>
 <p>Start the server with <code class="docutils literal notranslate"><span class="pre">--no-watch</span></code> to turn the watcher off entirely:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>bialet<span class="w"> </span>dev<span class="w"> </span>--no-watch
@@ -551,10 +552,50 @@ app tree and every restart starts clean:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>bialet<span class="w"> </span>dev<span class="w"> </span>--no-db<span class="w"> </span>/path/to/site
 </pre></div>
 </div>
-<p>SQL still works for the duration of the run — migrations, cron, sessions and
-uploads included — so a page can create a throwaway table and read it back
+<p>SQL still works for the duration of the run (migrations, cron, sessions and
+uploads included), so a page can create a throwaway table and read it back
 while the server lives. See <a class="reference internal" href="usage.html#options"><span class="std std-ref">Options</span></a> for the details.</p>
 </section>
+</section>
+<section id="regenerating-a-file-on-change">
+<h2>Regenerating a file on change<a class="headerlink" href="#regenerating-a-file-on-change" title="Link to this heading">#</a></h2>
+<p>Most apps need nothing here: a hand-written <code class="docutils literal notranslate"><span class="pre">style.css</span></code> and a small <code class="docutils literal notranslate"><span class="pre">app.js</span></code> are
+static files, and Bialet serves them. When an asset is <em>generated</em> from sources
+(a concatenated stylesheet, a script bundle, a Sass build), <code class="docutils literal notranslate"><span class="pre">-R</span></code>/<code class="docutils literal notranslate"><span class="pre">--watch-run</span></code>
+runs the generator for you, so <code class="docutils literal notranslate"><span class="pre">bialet</span> <span class="pre">dev</span></code> is still the only command:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>bialet<span class="w"> </span>dev<span class="w"> </span>-R<span class="w"> </span>_scripts/minificar-css<span class="w"> </span>-S<span class="w"> </span><span class="s1">'css/site.min.css'</span><span class="w"> </span>.
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">--watch-run</span></code> runs the command once at startup and again whenever a file in the
+app directory changes. The startup run happens before the browser opens, so a
+generated file is in place for the first request instead of 404ing until the
+next save. It is a watcher option, not a <code class="docutils literal notranslate"><span class="pre">dev</span></code> one: a plain <code class="docutils literal notranslate"><span class="pre">bialet</span></code> start runs
+it too, and with <code class="docutils literal notranslate"><span class="pre">--no-watch</span></code> only the startup run happens.</p>
+<p><code class="docutils literal notranslate"><span class="pre">--watch-skip</span></code> names the paths whose changes are not changes: they do not run
+the command and do not bump <code class="docutils literal notranslate"><span class="pre">/_livereload</span></code>. Without it, a command that writes
+its output inside the app tree would reload the page, the page would ask for
+that output, and the command would write it again: a reload loop once per
+second. Several paths go in one comma-separated list
+(<code class="docutils literal notranslate"><span class="pre">-S</span> <span class="pre">'css/site.min.css,js/app.min.js'</span></code>), and <code class="docutils literal notranslate"><span class="pre">*</span></code> crosses <code class="docutils literal notranslate"><span class="pre">/</span></code>, so <code class="docutils literal notranslate"><span class="pre">-S</span> <span class="pre">'*.min.css'</span></code>
+covers every directory.</p>
+<p>The command runs with the directory Bialet was started from as its working
+directory, not necessarily the app root (<code class="docutils literal notranslate"><span class="pre">bialet</span> <span class="pre">dev</span> <span class="pre">/path/to/app</span></code> from
+elsewhere keeps your shell’s directory), so give the script a path that works
+from there or an absolute one. Its output goes to the terminal (and to <code class="docutils literal notranslate"><span class="pre">-l</span></code>).
+A non-zero exit is reported as <code class="docutils literal notranslate"><span class="pre">Watch</span> <span class="pre">command</span> <span class="pre">failed</span> <span class="pre">...</span></code> and the server keeps
+serving the previous files: a broken generator must not take the server down.</p>
+<p>One save reaches the watcher as a burst of events, so the command is coalesced
+to at most one run per 250 ms. The window is leading-edge: it starts when a run
+starts, so a second save that lands inside it is picked up by the next change
+rather than rebuilt twice. Make the generator cheap and idempotent anyway:
+write the output only when its content changed (<code class="docutils literal notranslate"><span class="pre">cmp</span></code> plus <code class="docutils literal notranslate"><span class="pre">mv</span></code>), so a save
+burst does not rewrite the file at all.</p>
+<blockquote>
+<div><p>⚠️ Pitfall: <code class="docutils literal notranslate"><span class="pre">--watch-run</span></code> runs a shell command whenever a file changes. It is
+a dev-machine option: do not put it in a systemd unit, a container start
+command, or anything else that serves real users. Use <code class="docutils literal notranslate"><span class="pre">--no-watch</span></code> there.</p>
+</div></blockquote>
+<p>See <a class="reference internal" href="template.html"><span class="std std-doc">Templates</span></a> for the generated-stylesheet recipe.</p>
 </section>
 <section id="limitations">
 <h2>Limitations<a class="headerlink" href="#limitations" title="Link to this heading">#</a></h2>
@@ -630,6 +671,7 @@ becomes publicly accessible. Only enable it in development.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#sites-with-no-database">Sites with no database</a></li>
 </ul>
 </li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#regenerating-a-file-on-change">Regenerating a file on change</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#limitations">Limitations</a></li>
 </ul>
   </nav></div>

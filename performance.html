@@ -58,7 +58,7 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'performance';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=818dd914"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=49067433"></script>
     <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
@@ -67,7 +67,7 @@
     <link rel="prev" title="Hosted Deployment" href="hosted-deployment.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.4" />
+  <meta name="docsearch:version" content="1.4.6" />
   </head>
   
   
@@ -473,7 +473,7 @@ tool on a small server, and to say so with measurements instead of adjectives.</
 <h2>What was measured<a class="headerlink" href="#what-was-measured" title="Link to this heading">#</a></h2>
 <p><a class="reference external" href="https://github.com/bialet/bialet/blob/main/scripts/perf_bench.py"><code class="docutils literal notranslate"><span class="pre">scripts/perf_bench.py</span></code></a>
 boots a throwaway app and measures both latency (one request at a time) and
-throughput (four clients in parallel, which is more than one worker can serve —
+throughput (four clients in parallel, which is more than one worker can serve:
 the extra connections queue in the kernel).</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
@@ -751,7 +751,7 @@ process), so the cost is object allocation and teardown, not parsing.</p></li>
 written it frees the spent VM and pre-boots one fresh, request-free VM for the
 next request (<code class="docutils literal notranslate"><span class="pre">bialet_vm_after_response()</span></code>); the request that follows starts
 with the framework already loaded. The CPU per request is unchanged, and
-throughput is unchanged — what changes is what the client waits for. Measured
+throughput is unchanged: what changes is what the client waits for. Measured
 on both platforms, <code class="docutils literal notranslate"><span class="pre">hello</span></code> endpoint, warm client:</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
@@ -784,8 +784,8 @@ on both platforms, <code class="docutils literal notranslate"><span class="pre">
 response runs against memory the previous VM just warmed; a boot that happens
 after a few idle milliseconds has to fault those pages back in. Linux returns
 the freed pages too, so the effect is there and even larger in relative terms;
-macOS simply costs more per page.</p>
-<p>The rest of the endpoint table moves with the same ~0.17–0.2 ms that leaves the
+macOS costs more per page.</p>
+<p>The rest of the endpoint table moves with the same ~0.17-0.2 ms that leaves the
 critical path. <code class="docutils literal notranslate"><span class="pre">perf_bench.py</span></code>, sequential client, Linux 4 vCPU:</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
@@ -842,7 +842,7 @@ macOS).</p>
 model: the framework has to exist in the VM before the handler runs. Reusing a
 VM across requests is not possible as-is (<code class="docutils literal notranslate"><span class="pre">Response.init</span></code> runs once per VM, and
 the handler’s module keeps its globals), and forking a pre-booted VM per request
-measured ~0.35 ms of <code class="docutils literal notranslate"><span class="pre">fork()</span></code> on macOS — more than the boot it would save. Both
+measured ~0.35 ms of <code class="docutils literal notranslate"><span class="pre">fork()</span></code> on macOS, more than the boot it would save. Both
 are roadmap items, not free wins.</p>
 </section>
 <section id="hashing">
@@ -861,7 +861,7 @@ overhead a handler actually pays; <code class="docutils literal notranslate"><sp
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Util.sha256</span></code>, short string</p></td>
 <td><p>1.2 µs</p></td>
-<td><p>—</p></td>
+<td><p>n/a</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Util.sha256</span></code>, 1 MB</p></td>
 <td><p>0.71 ms</p></td>
@@ -873,15 +873,15 @@ overhead a handler actually pays; <code class="docutils literal notranslate"><sp
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Util.hash</span></code> / <code class="docutils literal notranslate"><span class="pre">Util.verify</span></code></p></td>
 <td><p>~100 ms</p></td>
-<td><p>—</p></td>
+<td><p>n/a</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Util.encrypt</span></code>, 64-hex raw key</p></td>
 <td><p>~0.1 ms</p></td>
-<td><p>—</p></td>
+<td><p>n/a</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Util.encrypt</span></code>, passphrase</p></td>
 <td><p>~100 ms</p></td>
-<td><p>—</p></td>
+<td><p>n/a</p></td>
 </tr>
 </tbody>
 </table>
@@ -908,7 +908,7 @@ worker for most of a second.</p>
 <section id="how-to-read-these-numbers">
 <h2>How to read these numbers<a class="headerlink" href="#how-to-read-these-numbers" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><strong>A dynamic page costs 3–7 ms, and almost none of it is your SQL.</strong> The
+<li><p><strong>A dynamic page costs 3-7 ms, and almost none of it is your SQL.</strong> The
 handler is ~0.05 ms; the rest of the engine time is the framework VM being
 built and torn down (see above). The handler’s own bytecode is cached with
 <code class="docutils literal notranslate"><span class="pre">-x</span></code>/<code class="docutils literal notranslate"><span class="pre">--cache</span></code>; the VM boot is pre-booted between requests, so what remains

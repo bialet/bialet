@@ -58,7 +58,7 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'advanced-routing';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=818dd914"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=49067433"></script>
     <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
@@ -67,7 +67,7 @@
     <link rel="prev" title="Error Pages" href="errors.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.4" />
+  <meta name="docsearch:version" content="1.4.6" />
   </head>
   
   
@@ -489,11 +489,11 @@
 <p>Dynamic data comes from two equally simple places: <strong>query strings</strong>
 (<code class="docutils literal notranslate"><span class="pre">article.wren</span></code> reading <code class="docutils literal notranslate"><span class="pre">?id=42</span></code> with <code class="docutils literal notranslate"><span class="pre">Request.get(&quot;id&quot;)</span></code>) or <strong>path
 segments</strong> (<code class="docutils literal notranslate"><span class="pre">blog.wren</span></code> reading <code class="docutils literal notranslate"><span class="pre">/blog/my-post</span></code> with <code class="docutils literal notranslate"><span class="pre">Request.route(0)</span></code>).
-Both are first-class — pick whichever fits the URL you want. What Bialet
+Both are first-class: pick whichever fits the URL you want. What Bialet
 discourages is <em>complex</em> routing: deep nesting and convoluted URL
 hierarchies. Keep it simple.</p>
 <p>There is no router to configure, no <code class="docutils literal notranslate"><span class="pre">app.get(...)</span></code> calls, no <code class="docutils literal notranslate"><span class="pre">urlpatterns</span></code>
-list. <strong>The layout of your project <em>is</em> the routing table</strong> — you put a file
+list. <strong>The layout of your project <em>is</em> the routing table</strong>: you put a file
 where you want a URL, and the URL exists.</p>
 <section id="overview">
 <h2>Overview<a class="headerlink" href="#overview" title="Link to this heading">#</a></h2>
@@ -509,8 +509,8 @@ extension, is its URL.</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">index.wren</span></code> at the root of a folder serves that folder’s URL (<code class="docutils literal notranslate"><span class="pre">/</span></code>,
 <code class="docutils literal notranslate"><span class="pre">/blog</span></code>).</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">about.wren</span></code> serves <code class="docutils literal notranslate"><span class="pre">/about</span></code> or <code class="docutils literal notranslate"><span class="pre">/about.wren</span></code> — both work.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">article.wren</span></code> serves <code class="docutils literal notranslate"><span class="pre">/article</span></code> — and reads whatever follows it in the
+<li><p><code class="docutils literal notranslate"><span class="pre">about.wren</span></code> serves <code class="docutils literal notranslate"><span class="pre">/about</span></code> or <code class="docutils literal notranslate"><span class="pre">/about.wren</span></code>: both work.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">article.wren</span></code> serves <code class="docutils literal notranslate"><span class="pre">/article</span></code>, and reads whatever follows it in the
 path to decide what to render.</p></li>
 </ul>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// File: article.wren</span>
@@ -527,7 +527,7 @@ path to decide what to render.</p></li>
 <span class="x">&lt;/main&gt;</span>
 </pre></div>
 </div>
-<p>No new file, no special name — the same file serves <code class="docutils literal notranslate"><span class="pre">/article</span></code> and every
+<p>No new file, no special name: the same file serves <code class="docutils literal notranslate"><span class="pre">/article</span></code> and every
 <code class="docutils literal notranslate"><span class="pre">/article/&lt;slug&gt;</span></code> URL via <code class="docutils literal notranslate"><span class="pre">Request.route(0)</span></code>.</p>
 <blockquote>
 <div><p>⚠️ Pitfall: <code class="docutils literal notranslate"><span class="pre">/about.wren</span></code> and <code class="docutils literal notranslate"><span class="pre">/about</span></code> both serve <code class="docutils literal notranslate"><span class="pre">about.wren</span></code>, but the
@@ -537,7 +537,7 @@ the extension-less form.</p>
 <blockquote>
 <div><p><strong>Both styles are equal.</strong> A dynamic value can live in the query string
 (<code class="docutils literal notranslate"><span class="pre">/article?id=42</span></code>) or in the path (<code class="docutils literal notranslate"><span class="pre">/article/my-post</span></code> via a
-<code class="docutils literal notranslate"><span class="pre">&lt;folder&gt;.wren</span></code> file) — Bialet treats them the same. Pick whichever
+<code class="docutils literal notranslate"><span class="pre">&lt;folder&gt;.wren</span></code> file): Bialet treats them the same. Pick whichever
 produces the URL you want; the path form is covered in
 <a class="reference internal" href="#path-based-dynamic-routes-advanced">Path-Based Dynamic Routes</a>.</p>
 </div></blockquote>
@@ -579,18 +579,18 @@ route priority to reason about. A file either exists at that path or it
 doesn’t. For dynamic data, see
 <a class="reference internal" href="#dynamic-content-with-query-parameters">Dynamic Content with Query Parameters</a>
 and <a class="reference internal" href="#path-based-dynamic-routes-advanced">Path-Based Dynamic Routes</a>
-below — pick whichever gives you the URL you want, and keep it shallow.</p>
+below, pick whichever gives you the URL you want, and keep it shallow.</p>
 </section>
 </section>
 <section id="how-a-request-is-resolved">
 <h2>How a Request Is Resolved<a class="headerlink" href="#how-a-request-is-resolved" title="Link to this heading">#</a></h2>
 <p>When a request arrives, Bialet resolves the URL in this order:</p>
 <ol class="arabic simple">
-<li><p><strong>Exact file match</strong> – if <code class="docutils literal notranslate"><span class="pre">&lt;full_path&gt;.wren</span></code> exists, execute it.</p></li>
-<li><p><strong>Folder-file walk-up</strong> – walk up the directory tree, checking each
+<li><p><strong>Exact file match</strong>: if <code class="docutils literal notranslate"><span class="pre">&lt;full_path&gt;.wren</span></code> exists, execute it.</p></li>
+<li><p><strong>Folder-file walk-up</strong>: walk up the directory tree, checking each
 parent folder for a <code class="docutils literal notranslate"><span class="pre">&lt;folder&gt;.wren</span></code> file. The <strong>deepest</strong> match (closest
 to the URL) wins.</p></li>
-<li><p><strong>404 Not Found</strong> – if no file is found.</p></li>
+<li><p><strong>404 Not Found</strong>: if no file is found.</p></li>
 </ol>
 <p>Example: <code class="docutils literal notranslate"><span class="pre">/some/lorem/ipsum</span></code></p>
 <ul class="simple">
@@ -602,7 +602,7 @@ to the URL) wins.</p></li>
 <li><p>Else → 404.</p></li>
 </ul>
 <blockquote>
-<div><p>Protected folders (<code class="docutils literal notranslate"><span class="pre">_</span></code> or <code class="docutils literal notranslate"><span class="pre">.</span></code>) are never considered during the walk-up —
+<div><p>Protected folders (<code class="docutils literal notranslate"><span class="pre">_</span></code> or <code class="docutils literal notranslate"><span class="pre">.</span></code>) are never considered during the walk-up:
 they return 403 immediately. The one exception is <code class="docutils literal notranslate"><span class="pre">.well-known</span></code>, which is
 walked into like any other folder (see
 <a class="reference internal" href="#the-well-known-exception">The <code class="docutils literal notranslate"><span class="pre">.well-known</span></code> exception</a>).</p>
@@ -664,7 +664,7 @@ without worrying about them leaking through routing.</p>
 <span id="id1"></span><h3>The <code class="docutils literal notranslate"><span class="pre">.well-known</span></code> exception<a class="headerlink" href="#the-well-known-exception" title="Link to this heading">#</a></h3>
 <p>Every dot-prefixed path is protected <strong>except one</strong>: a URL whose first
 segment is exactly <code class="docutils literal notranslate"><span class="pre">.well-known</span></code>. The whole subtree below it is served
-normally — static files, <code class="docutils literal notranslate"><span class="pre">.wren</span></code> routes, nested folders, and even dotfiles:</p>
+normally: static files, <code class="docutils literal notranslate"><span class="pre">.wren</span></code> routes, nested folders, and even dotfiles:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>.well-known/openid-configuration             # /.well-known/openid-configuration
 .well-known/security.txt                     # /.well-known/security.txt
 .well-known/acme-challenge/&lt;token&gt;           # /.well-known/acme-challenge/&lt;token&gt;
@@ -680,12 +680,12 @@ dotfiles stay protected because they leak secrets and config (<code class="docut
 <p>The rule is deliberately narrow:</p>
 <ul class="simple">
 <li><p><strong>Path-prefix, first segment only.</strong> <code class="docutils literal notranslate"><span class="pre">/.well-known/x</span></code> is allowed, but
-<code class="docutils literal notranslate"><span class="pre">/foo/.well-known/x</span></code> is not — there <code class="docutils literal notranslate"><span class="pre">.well-known</span></code> is just another
+<code class="docutils literal notranslate"><span class="pre">/foo/.well-known/x</span></code> is not: there <code class="docutils literal notranslate"><span class="pre">.well-known</span></code> is another
 dotfolder.</p></li>
 <li><p><strong>Case-sensitive.</strong> <code class="docutils literal notranslate"><span class="pre">.Well-Known</span></code> is not exempt; RFC 8615 matches the
 literal lowercase spelling.</p></li>
 <li><p><strong>No decoding.</strong> Bialet matches the raw path. Percent-encoded forms such
-as <code class="docutils literal notranslate"><span class="pre">/%2ewell-known/x</span></code> are not treated as the exempt prefix; they simply
+as <code class="docutils literal notranslate"><span class="pre">/%2ewell-known/x</span></code> are not treated as the exempt prefix; they
 don’t resolve.</p></li>
 <li><p><strong>Traversal still blocked.</strong> <code class="docutils literal notranslate"><span class="pre">/.well-known/../.env</span></code> is a 403, and a
 symlink inside <code class="docutils literal notranslate"><span class="pre">.well-known</span></code> that points at a protected file is rejected
@@ -694,7 +694,7 @@ after resolution.</p></li>
 <blockquote>
 <div><p>⚠️ Pitfall: <code class="docutils literal notranslate"><span class="pre">.well-known</span></code> only counts as the <strong>first</strong> URL segment. If you
 mount your app under a prefix at the proxy, strip that prefix before
-forwarding — a request that arrives as <code class="docutils literal notranslate"><span class="pre">/prefix/.well-known/...</span></code> gets a
+forwarding: a request that arrives as <code class="docutils literal notranslate"><span class="pre">/prefix/.well-known/...</span></code> gets a
 403.</p>
 </div></blockquote>
 <section id="how-to-add-a-well-known-resource">
@@ -708,7 +708,7 @@ To serve <code class="docutils literal notranslate"><span class="pre">/.well-kno
 Expires: 2027-01-01T00:00:00.000Z
 </pre></div>
 </div>
-<p>No route and no configuration — the file path is the URL, exactly like the
+<p>No route and no configuration: the file path is the URL, exactly like the
 rest of the tree. A <code class="docutils literal notranslate"><span class="pre">.wren</span></code> route works too: <code class="docutils literal notranslate"><span class="pre">.well-known/token.wren</span></code> serves
 <code class="docutils literal notranslate"><span class="pre">/.well-known/token</span></code>.</p>
 <blockquote>
@@ -716,7 +716,7 @@ rest of the tree. A <code class="docutils literal notranslate"><span class="pre"
 <code class="docutils literal notranslate"><span class="pre">*.yaml</span></code>, but <code class="docutils literal notranslate"><span class="pre">.well-known</span></code> resources are served like any other file, so
 JSON metadata (<code class="docutils literal notranslate"><span class="pre">assetlinks.json</span></code>, <code class="docutils literal notranslate"><span class="pre">jwks.json</span></code>, <code class="docutils literal notranslate"><span class="pre">did.json</span></code>,
 <code class="docutils literal notranslate"><span class="pre">apple-app-site-association</span></code>) works. Keep secrets out of <code class="docutils literal notranslate"><span class="pre">.well-known</span></code>
-regardless — the namespace is public.</p>
+regardless: the namespace is public.</p>
 </div></blockquote>
 </section>
 </section>
@@ -727,7 +727,7 @@ regardless — the namespace is public.</p>
 <code class="docutils literal notranslate"><span class="pre">.wren</span></code> file, with no special name and no extra file, can read query
 parameters with <code class="docutils literal notranslate"><span class="pre">Request.get(name)</span></code>. It’s the same model a static HTML
 page would use if it handed off to a server-side script reading <code class="docutils literal notranslate"><span class="pre">$_GET</span></code> in
-PHP, or <code class="docutils literal notranslate"><span class="pre">req.query</span></code> in Express — except here, every <code class="docutils literal notranslate"><span class="pre">.wren</span></code> file already
+PHP, or <code class="docutils literal notranslate"><span class="pre">req.query</span></code> in Express, except here, every <code class="docutils literal notranslate"><span class="pre">.wren</span></code> file already
 has that ability.</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// File: blog.wren</span>
 <span class="c1">// Handles: /blog?id=42</span>
@@ -753,8 +753,8 @@ has that ability.</p>
 <span class="x">&lt;/article&gt;</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>One file (<code class="docutils literal notranslate"><span class="pre">blog.wren</span></code>) now serves every post on the site — <code class="docutils literal notranslate"><span class="pre">/blog?id=1</span></code>,
-<code class="docutils literal notranslate"><span class="pre">/blog?id=2</span></code>, <code class="docutils literal notranslate"><span class="pre">/blog?id=9001</span></code> — with no additional files and no routing
+<p>One file (<code class="docutils literal notranslate"><span class="pre">blog.wren</span></code>) now serves every post on the site (<code class="docutils literal notranslate"><span class="pre">/blog?id=1</span></code>,
+<code class="docutils literal notranslate"><span class="pre">/blog?id=2</span></code>, <code class="docutils literal notranslate"><span class="pre">/blog?id=9001</span></code>) with no additional files and no routing
 configuration to maintain.</p>
 <p>The same pattern composes for anything you’d otherwise be tempted to put
 in the path, including simple API-style endpoints:</p>
@@ -804,7 +804,7 @@ in the path, including simple API-style endpoints:</p>
 </div>
 <blockquote>
 <div><p>⚠️ Pitfall: don’t over-engineer either style. A single dynamic value can
-live in a query string or a path segment — both are equally fine. What
+live in a query string or a path segment: both are equally fine. What
 Bialet discourages is <em>complex</em> routing: deep nesting, many segments, or
 elaborate URL hierarchies. Keep dynamic URLs one or two levels deep.</p>
 </div></blockquote>
@@ -813,24 +813,24 @@ elaborate URL hierarchies. Keep dynamic URLs one or two levels deep.</p>
 <span id="path-based-dynamic-routes-advanced"></span><h2>Path-Based Dynamic Routes<a class="headerlink" href="#path-based-dynamic-routes" title="Link to this heading">#</a></h2>
 <blockquote>
 <div><p>Path-based routing is a first-class option, equal to query parameters.
-Use it when the dynamic value reads naturally as part of the path —
+Use it when the dynamic value reads naturally as part of the path:
 human-readable slugs (<code class="docutils literal notranslate"><span class="pre">/blog/how-to-cook-rice</span></code>), REST-style resources
 (<code class="docutils literal notranslate"><span class="pre">/api/users/123</span></code>), or a URL structure you inherited. Like query
-strings, keep it shallow — see
+strings, keep it shallow: see
 <a class="reference internal" href="#how-deep-should-your-dynamic-routes-go">How Deep Should Your Dynamic Routes Go?</a>.</p>
 </div></blockquote>
 <section id="query-string-or-path-segment">
 <h3>Query string or path segment?<a class="headerlink" href="#query-string-or-path-segment" title="Link to this heading">#</a></h3>
-<p>Both are simple, first-class options — pick by how the URL should read:</p>
+<p>Both are simple, first-class options: pick by how the URL should read:</p>
 <ul class="simple">
-<li><p><strong>Query string (<code class="docutils literal notranslate"><span class="pre">Request.get</span></code>)</strong> – dynamic data that feels like a
+<li><p><strong>Query string (<code class="docutils literal notranslate"><span class="pre">Request.get</span></code>)</strong>: dynamic data that feels like a
 variable: <code class="docutils literal notranslate"><span class="pre">/article?id=42</span></code>, <code class="docutils literal notranslate"><span class="pre">/search?q=hello</span></code>, <code class="docutils literal notranslate"><span class="pre">/api/users?id=7</span></code>.</p></li>
-<li><p><strong>Path segment (<code class="docutils literal notranslate"><span class="pre">&lt;folder&gt;.wren</span></code> + <code class="docutils literal notranslate"><span class="pre">Request.route(n)</span></code>)</strong> – dynamic data
+<li><p><strong>Path segment (<code class="docutils literal notranslate"><span class="pre">&lt;folder&gt;.wren</span></code> + <code class="docutils literal notranslate"><span class="pre">Request.route(n)</span></code>)</strong>: dynamic data
 that reads as part of the URL itself: <code class="docutils literal notranslate"><span class="pre">/blog/my-article</span></code>,
 <code class="docutils literal notranslate"><span class="pre">/api/users/123</span></code>.</p></li>
 </ul>
 <p>What Bialet discourages is <em>complex</em> routing: deeply nested paths, many
-segments, or elaborate URL schemes. Keep either style shallow — see
+segments, or elaborate URL schemes. Keep either style shallow: see
 <a class="reference internal" href="#how-deep-should-your-dynamic-routes-go">How Deep Should Your Dynamic Routes Go?</a>.</p>
 </section>
 <section id="how-it-works">
@@ -920,18 +920,18 @@ file’s own URL.</p></li>
 (<code class="docutils literal notranslate"><span class="pre">Request.route(0)</span></code> is <code class="docutils literal notranslate"><span class="pre">null</span></code>) renders the list, and every deeper path
 renders an item. This is the classic REST-style list + detail pattern in
 one file.</p>
-<p>Each segment is captured as a single path component — this is not a regex
+<p>Each segment is captured as a single path component: this is not a regex
 router. <code class="docutils literal notranslate"><span class="pre">Request.route(n)</span></code> never matches across a <code class="docutils literal notranslate"><span class="pre">/</span></code>. Query parameters
-still work alongside path segments, so the two aren’t mutually exclusive —
+still work alongside path segments, so the two aren’t mutually exclusive:
 you’re just choosing where the primary identifier lives.</p>
 <p>You don’t need one global route file for the whole site. Create a
-separate <code class="docutils literal notranslate"><span class="pre">&lt;folder&gt;.wren</span></code> for each folder that needs path-based handling —
+separate <code class="docutils literal notranslate"><span class="pre">&lt;folder&gt;.wren</span></code> for each folder that needs path-based handling:
 <code class="docutils literal notranslate"><span class="pre">blog.wren</span></code>, <code class="docutils literal notranslate"><span class="pre">admin/posts.wren</span></code>, <code class="docutils literal notranslate"><span class="pre">api.wren</span></code> can all coexist and handle
 their own subtree independently. The deepest match wins, so <code class="docutils literal notranslate"><span class="pre">admin.wren</span></code>
 and <code class="docutils literal notranslate"><span class="pre">admin/posts.wren</span></code> can coexist: <code class="docutils literal notranslate"><span class="pre">/admin/posts/456</span></code> runs
 <code class="docutils literal notranslate"><span class="pre">admin/posts.wren</span></code>, anything else under <code class="docutils literal notranslate"><span class="pre">/admin</span></code> runs <code class="docutils literal notranslate"><span class="pre">admin.wren</span></code>.</p>
 <p>When a folder has both an <code class="docutils literal notranslate"><span class="pre">index.wren</span></code> and a <code class="docutils literal notranslate"><span class="pre">&lt;folder&gt;.wren</span></code>, the
-<code class="docutils literal notranslate"><span class="pre">&lt;folder&gt;.wren</span></code> wins for the folder URL itself — Bialet probes the <code class="docutils literal notranslate"><span class="pre">.wren</span></code>
+<code class="docutils literal notranslate"><span class="pre">&lt;folder&gt;.wren</span></code> wins for the folder URL itself: Bialet probes the <code class="docutils literal notranslate"><span class="pre">.wren</span></code>
 file before the directory index.</p>
 </section>
 </section>
@@ -973,7 +973,7 @@ as well:</p>
 </div>
 <blockquote>
 <div><p><strong>Optional alternative:</strong> both <code class="docutils literal notranslate"><span class="pre">blog</span></code> and <code class="docutils literal notranslate"><span class="pre">api</span></code> could instead be built
-with <code class="docutils literal notranslate"><span class="pre">&lt;folder&gt;.wren</span></code> for path-based URLs — <code class="docutils literal notranslate"><span class="pre">blog.wren</span></code> for
+with <code class="docutils literal notranslate"><span class="pre">&lt;folder&gt;.wren</span></code> for path-based URLs: <code class="docutils literal notranslate"><span class="pre">blog.wren</span></code> for
 <code class="docutils literal notranslate"><span class="pre">/blog/my-first-post</span></code>, <code class="docutils literal notranslate"><span class="pre">api.wren</span></code> for <code class="docutils literal notranslate"><span class="pre">/api/posts/456</span></code>. The choice is
 yours; see
 <a class="reference internal" href="#path-based-dynamic-routes-advanced">Path-Based Dynamic Routes</a>.</p>
@@ -1069,15 +1069,15 @@ import from <code class="docutils literal notranslate"><span class="pre">_app</s
 <div><p>⚠️ Pitfall: <code class="docutils literal notranslate"><span class="pre">post[&quot;content&quot;]</span></code> is trusted content you control (it came
 from your own database), but if you ever interpolate user-submitted
 text into HTML this way, mark it safe with <code class="docutils literal notranslate"><span class="pre">HtmlNode</span></code> or <code class="docutils literal notranslate"><span class="pre">.raw</span></code> only
-if you trust it — <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code> escapes plain strings automatically. Never
-build SQL by string-concatenating request input — use parameterized
+if you trust it: <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code> escapes plain strings automatically. Never
+build SQL by string-concatenating request input: use parameterized
 queries (<code class="docutils literal notranslate"><span class="pre">?</span></code> placeholders) as shown above to avoid SQL injection.</p>
 </div></blockquote>
 </section>
 <section id="optional-the-same-page-as-a-path-based-slug">
 <h3>Optional: The Same Page as a Path-Based Slug<a class="headerlink" href="#optional-the-same-page-as-a-path-based-slug" title="Link to this heading">#</a></h3>
 <p>Use this when <code class="docutils literal notranslate"><span class="pre">/blog/my-first-post</span></code> reads better in the address bar than
-<code class="docutils literal notranslate"><span class="pre">/article?id=42</span></code>. It requires a <code class="docutils literal notranslate"><span class="pre">slug</span></code> column and a <code class="docutils literal notranslate"><span class="pre">&lt;folder&gt;.wren</span></code> file —
+<code class="docutils literal notranslate"><span class="pre">/article?id=42</span></code>. It requires a <code class="docutils literal notranslate"><span class="pre">slug</span></code> column and a <code class="docutils literal notranslate"><span class="pre">&lt;folder&gt;.wren</span></code> file,
 a small cost, and the choice is yours: pick whichever URL you prefer.</p>
 <p><strong>File:</strong> <code class="docutils literal notranslate"><span class="pre">blog.wren</span></code></p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">import</span><span class="w"> </span><span class="s2">"/_app/template"</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nc">Template</span>
@@ -1116,25 +1116,25 @@ a small cost, and the choice is yours: pick whichever URL you prefer.</p>
 <code class="docutils literal notranslate"><span class="pre">null</span></code>) and <code class="docutils literal notranslate"><span class="pre">/blog/my-first-post</span></code> (a single post).</p>
 <blockquote>
 <div><p>⚠️ Pitfall: this version needs a dedicated <code class="docutils literal notranslate"><span class="pre">slug</span></code> column. Trade it for a
-path-based URL only if the URL shape matters to you — see
+path-based URL only if the URL shape matters to you: see
 <a class="reference internal" href="#path-based-dynamic-routes-advanced">Path-Based Dynamic Routes</a>.</p>
 </div></blockquote>
 </section>
 </section>
 <section id="how-deep-should-your-dynamic-routes-go">
 <span id="id3"></span><h2>How Deep Should Your Dynamic Routes Go?<a class="headerlink" href="#how-deep-should-your-dynamic-routes-go" title="Link to this heading">#</a></h2>
-<p>Bialet supports <strong>any depth</strong> – the filesystem is the only limit. However,
+<p>Bialet supports <strong>any depth</strong>: the filesystem is the only limit. However,
 for practical maintainability:</p>
 <ul class="simple">
-<li><p><strong>1–2 levels</strong> – covers 90% of use cases (e.g., <code class="docutils literal notranslate"><span class="pre">/category/&lt;slug&gt;</span></code>,
+<li><p><strong>1-2 levels</strong>: covers 90% of use cases (e.g., <code class="docutils literal notranslate"><span class="pre">/category/&lt;slug&gt;</span></code>,
 <code class="docutils literal notranslate"><span class="pre">/api/&lt;resource&gt;/&lt;id&gt;</span></code>).</p></li>
-<li><p><strong>3 levels</strong> – rare but acceptable (e.g.,
+<li><p><strong>3 levels</strong>: rare but acceptable (e.g.,
 <code class="docutils literal notranslate"><span class="pre">/api/&lt;version&gt;/&lt;resource&gt;/&lt;id&gt;</span></code>).</p></li>
-<li><p><strong>4+ levels</strong> – usually a sign that you’re over-encoding data in the
+<li><p><strong>4+ levels</strong>: usually a sign that you’re over-encoding data in the
 path. Consider using query parameters instead.</p></li>
 </ul>
 <blockquote>
-<div><p>There is <strong>no performance penalty</strong> for deeper routes – the walk-up is a
+<div><p>There is <strong>no performance penalty</strong> for deeper routes: the walk-up is a
 few filesystem checks, negligible compared to rendering or database
 queries. But deep URLs are harder for users and search engines, and
 often indicate a design smell.</p>
@@ -1143,18 +1143,18 @@ often indicate a design smell.</p>
 <section id="common-pitfalls">
 <h2>Common Pitfalls<a class="headerlink" href="#common-pitfalls" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">route(0)</span></code> is not the first segment of the URL</strong> – it’s the first
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">route(0)</span></code> is not the first segment of the URL</strong>: it’s the first
 segment <em>after</em> the <code class="docutils literal notranslate"><span class="pre">&lt;folder&gt;.wren</span></code> file’s own URL. For <code class="docutils literal notranslate"><span class="pre">/api/users/123</span></code>
 handled by <code class="docutils literal notranslate"><span class="pre">api.wren</span></code>, <code class="docutils literal notranslate"><span class="pre">route(0)</span></code> is <code class="docutils literal notranslate"><span class="pre">&quot;users&quot;</span></code>, not <code class="docutils literal notranslate"><span class="pre">&quot;api&quot;</span></code>.</p></li>
-<li><p><strong>If both <code class="docutils literal notranslate"><span class="pre">some/index.wren</span></code> and <code class="docutils literal notranslate"><span class="pre">some.wren</span></code> exist</strong> – the <code class="docutils literal notranslate"><span class="pre">&lt;folder&gt;.wren</span></code>
+<li><p><strong>If both <code class="docutils literal notranslate"><span class="pre">some/index.wren</span></code> and <code class="docutils literal notranslate"><span class="pre">some.wren</span></code> exist</strong>: the <code class="docutils literal notranslate"><span class="pre">&lt;folder&gt;.wren</span></code>
 (<code class="docutils literal notranslate"><span class="pre">some.wren</span></code>) wins for <code class="docutils literal notranslate"><span class="pre">/some</span></code>. This is because Bialet checks for <code class="docutils literal notranslate"><span class="pre">.wren</span></code>
 files before directory indexes.</p></li>
-<li><p><strong>Protected folders are never matched</strong> – a <code class="docutils literal notranslate"><span class="pre">&lt;folder&gt;.wren</span></code> inside
+<li><p><strong>Protected folders are never matched</strong>: a <code class="docutils literal notranslate"><span class="pre">&lt;folder&gt;.wren</span></code> inside
 <code class="docutils literal notranslate"><span class="pre">_app/</span></code> will never be reached because <code class="docutils literal notranslate"><span class="pre">_app/</span></code> is blocked entirely.</p></li>
-<li><p><strong>Exact matches always win</strong> – if <code class="docutils literal notranslate"><span class="pre">/blog/my-post.wren</span></code> exists, it will be
+<li><p><strong>Exact matches always win</strong>: if <code class="docutils literal notranslate"><span class="pre">/blog/my-post.wren</span></code> exists, it will be
 executed for <code class="docutils literal notranslate"><span class="pre">/blog/my-post</span></code> even if <code class="docutils literal notranslate"><span class="pre">blog.wren</span></code> also exists. The walk-up
 stops at the exact match.</p></li>
-<li><p><strong>Query parameters are still available</strong> – you can use both
+<li><p><strong>Query parameters are still available</strong>: you can use both
 <code class="docutils literal notranslate"><span class="pre">Request.get(...)</span></code> and <code class="docutils literal notranslate"><span class="pre">Request.route(n)</span></code> in the same file.</p></li>
 </ul>
 </section>
@@ -1192,15 +1192,15 @@ stops at the exact match.</p></li>
 </tbody>
 </table>
 </div>
-<p><strong>Key insight:</strong> Bialet treats query strings and path segments as equal —
+<p><strong>Key insight:</strong> Bialet treats query strings and path segments as equal:
 pick whichever reads best in the URL. Express and Django put dynamic
 values in the path by default; Bialet leaves the choice to you, and
 discourages complex routing either way.</p>
 </section>
 <section id="external-imports">
 <h2>External Imports<a class="headerlink" href="#external-imports" title="Link to this heading">#</a></h2>
-<p>Bialet supports importing external Wren modules from remote sources —
-<code class="docutils literal notranslate"><span class="pre">gh:owner/repo/path</span></code> shorthand or a full URL — so you can use
+<p>Bialet supports importing external Wren modules from remote sources
+(<code class="docutils literal notranslate"><span class="pre">gh:owner/repo/path</span></code> shorthand or a full URL), so you can use
 community-created libraries without manually downloading and managing
 them:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">import</span><span class="w"> </span><span class="s2">"gh:4lb0/emoji/emoji@1.0"</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nc">Emoji</span>
@@ -1215,17 +1215,17 @@ cache.</p>
 <section id="key-takeaways">
 <h2>Key Takeaways<a class="headerlink" href="#key-takeaways" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p><strong>Simple routing either way</strong> – query strings (<code class="docutils literal notranslate"><span class="pre">Request.get</span></code>) and path
+<li><p><strong>Simple routing either way</strong>: query strings (<code class="docutils literal notranslate"><span class="pre">Request.get</span></code>) and path
 segments (<code class="docutils literal notranslate"><span class="pre">&lt;folder&gt;.wren</span></code> + <code class="docutils literal notranslate"><span class="pre">Request.route(n)</span></code>) are equal, first-class
 options. Pick whichever reads best in the URL.</p></li>
-<li><p><strong>File-based routing</strong> – every <code class="docutils literal notranslate"><span class="pre">.wren</span></code> file is a route; the filesystem
+<li><p><strong>File-based routing</strong>: every <code class="docutils literal notranslate"><span class="pre">.wren</span></code> file is a route; the filesystem
 <em>is</em> the routing table.</p></li>
-<li><p><strong>Protected files (<code class="docutils literal notranslate"><span class="pre">_</span></code> or <code class="docutils literal notranslate"><span class="pre">.</span></code>)</strong> – never served directly, and never
+<li><p><strong>Protected files (<code class="docutils literal notranslate"><span class="pre">_</span></code> or <code class="docutils literal notranslate"><span class="pre">.</span></code>)</strong>: never served directly, and never
 considered in the walk-up.</p></li>
-<li><p><strong>Complex routing is discouraged</strong> – keep dynamic URLs 1–2 levels deep;
+<li><p><strong>Complex routing is discouraged</strong>: keep dynamic URLs 1-2 levels deep;
 deep nesting and elaborate schemes are a design smell.</p></li>
-<li><p><strong>No route table</strong> – nothing to register, nothing to keep in sync.</p></li>
-<li><p><strong>External imports</strong> – use <code class="docutils literal notranslate"><span class="pre">gh:</span></code> or full URLs for remote modules (cached
+<li><p><strong>No route table</strong>: nothing to register, nothing to keep in sync.</p></li>
+<li><p><strong>External imports</strong>: use <code class="docutils literal notranslate"><span class="pre">gh:</span></code> or full URLs for remote modules (cached
 locally).</p></li>
 </ul>
 </section>

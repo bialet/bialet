@@ -66,13 +66,16 @@ bialet --port=8080 /path/to/app
 | `-M`, `--mem-hard`      | Memory hard limit (MB)                                                      | `256`                                        |
 | `-c`, `--cpu-soft`      | CPU time soft limit (seconds)                                               | `3600`                                       |
 | `-C`, `--cpu-hard`      | CPU time hard limit (seconds)                                               | `7200`                                       |
+| `--request-timeout`     | Wall-clock seconds one handler may run; `0` disables it                     | `0` (off)                                    |
 | `-b`, `--max-post`      | Max request body (KB)                                                       | `128`                                        |
 | `-u`, `--max-upload-size` | Max per-file upload (bytes; `K`/`M`/`G` suffix scales it, e.g. `4MB`)     | `4 MB` (see note below)                      |
 | `-f`, `--foreign-keys`  | SQLite foreign keys: `on` or `off`                                          | `on`                                         |
 | `-s`, `--synchronous`   | SQLite synchronous: `off`, `normal`, `full`, or `extra`                     | `normal`                                     |
-| `-k`, `--secret-key-file` | AES-256 key for `Config.encrypt` / `Config.decrypt`: 64 hex chars or a passphrase, outside the app root | None |
+| `-k`, `--secret-key-file` | AES-256 key for `Config.encrypt` / `Config.decrypt`: 64 hex chars or a passphrase of at least 16 bytes, outside the app root | None |
 | `-q`, `--quiet`         | Quiet: no browser auto-open, no colored output; with `-T`, no migration or log output | Disabled                            |
 | `-W`, `--no-watch`      | Disable file watching: no live reload, and migrations/cron are not re-run when their file is saved | Disabled (watcher on) |
+| `-R`, `--watch-run`     | Run a command once at startup and again whenever a watched file changes: a generated stylesheet exists before the first request and is rebuilt when a source is saved. Not tied to `dev`; with `--no-watch` only the startup run happens | None |
+| `-S`, `--watch-skip`    | Comma-separated globs (`*.css`, `css/site.min.css`) whose changes are ignored: they neither run `--watch-run` nor reload the browser, so a command whose output lives in the app tree cannot reload the page and rebuild in a loop | None |
 
 Long options that require a value reject an empty one (`--port` alone is an
 error). Unknown options, short or long, are rejected with an error and the
@@ -80,8 +83,8 @@ usage text instead of being silently ignored.
 
 > ⚠️ Pitfall: bialet refuses to start when the port already has a listener, even
 > when the addresses differ (`127.0.0.1` vs `0.0.0.0`). The kernel would accept
-> that second bind — `SO_REUSEADDR` allows a wildcard bind to share a port with a
-> specific address — and then route loopback traffic to the older server, so the
+> that second bind (`SO_REUSEADDR` allows a wildcard bind to share a port with a
+> specific address), and then route loopback traffic to the older server, so the
 > new one would never answer on `127.0.0.1`. Stop the other process
 > (`lsof -nP -iTCP:7001 -sTCP:LISTEN`) or pick another port.
 
@@ -92,7 +95,7 @@ usage text instead of being silently ignored.
 > The public `.well-known/` directory counts as public here too.
 
 > ℹ️ `--no-db` is for apps that have no data of their own: a static site, a local
-> preview. It does not use an in-memory database — the supervisor opens the
+> preview. It does not use an in-memory database: the supervisor opens the
 > database, then forks the HTTP worker and every cron tick, and each one
 > reconnects by path, so an in-memory database would be a separate empty copy in
 > every process. Bialet uses a real SQLite file in the system temp directory and
@@ -333,7 +336,7 @@ from redirecting the check to a database outside the tree.
 It also parses every backtick SQL literal it finds, including in imported
 modules, by asking SQLite to prepare it. Nothing is executed: a `CREATE TABLE`
 in a migration is parsed, not run, and no migration is recorded. Only syntax
-errors fail the check — a misspelled keyword, an unbalanced parenthesis, or a
+errors fail the check: a misspelled keyword, an unbalanced parenthesis, or a
 duplicated `LIMIT`. Errors that depend on the schema (a missing table, column,
 or function) are ignored, because a fresh database has none of the tables yet
 and a migration validates its `CREATE` before its `INSERT` has a table to
@@ -394,7 +397,7 @@ These limits and SQLite pragmas are startup flags, set per app per launch:
 
 - **Max Upload Size** (`-u`, `--max-upload-size`): the per-file cap for
   `Request.file()`. Files over it are rejected and logged with the limit.
-  Default 4 MB, and bounded by the request-body cap — see
+  Default 4 MB, and bounded by the request-body cap: see
   [File Size Limits](file.md). Example: `bialet -u 8MB /path/to/app`.
 
 ### SQLite Pragma Settings

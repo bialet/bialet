@@ -58,7 +58,7 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'database';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=818dd914"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=49067433"></script>
     <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
@@ -67,7 +67,7 @@
     <link rel="prev" title="8. Results" href="getting-started/8-results.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.4" />
+  <meta name="docsearch:version" content="1.4.6" />
   </head>
   
   
@@ -476,7 +476,7 @@
 <p>For production, enable Write-Ahead Logging with the <code class="docutils literal notranslate"><span class="pre">-w</span></code> flag to allow
 concurrent reads and writes without blocking. See the
 <a class="reference internal" href="deployment.html#sqlite-wal-mode-production"><span class="std std-ref">Deployment Guide</span></a> for details.</p>
-<p>To keep the database out of the app tree — a static site, a local preview — start
+<p>To keep the database out of the app tree (a static site, a local preview), start
 with <code class="docutils literal notranslate"><span class="pre">-n</span></code> / <code class="docutils literal notranslate"><span class="pre">--no-db</span></code>. Bialet uses a throwaway file in the system temp directory
 and unlinks it on exit. See <a class="reference internal" href="usage.html#options"><span class="std std-ref">Options</span></a>.</p>
 <p><strong>There is no integration with other databases at the moment.</strong></p>
@@ -517,10 +517,17 @@ method.</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">()</span></code>: No parameters.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">(params)</span></code>: An array of parameters.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">(param1)</span></code>: Any non array parameter is converted to String.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">(param1,</span> <span class="pre">param2)</span></code>: Convert all parameters to String.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">(param1)</span></code>: Any non-array parameter is bound as one value.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">(param1,</span> <span class="pre">param2)</span></code>: Bind each parameter in order.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">(param1,</span> <span class="pre">...,</span> <span class="pre">param7)</span></code>: Up to seven positional parameters.</p></li>
 </ul>
+<p>Null and Bool bind as SQL NULL and 0/1, a Wren Num binds as INTEGER when it is
+integral and REAL otherwise, and a String binds as text. Values that are not
+one of those (a Date, an HtmlNode) are stringified with <code class="docutils literal notranslate"><span class="pre">toString</span></code>. Results come
+back as text: convert with <code class="docutils literal notranslate"><span class="pre">Num.fromString(row[&quot;count&quot;])</span></code>.</p>
+<p>The number of parameters must match the number of <code class="docutils literal notranslate"><span class="pre">?</span></code> placeholders. A mismatch
+is an error instead of binding nothing, which used to leave every placeholder
+NULL.</p>
 <p>Methods accept at most <strong>seven</strong> positional parameters. More than seven must be
 passed as an array (<code class="docutils literal notranslate"><span class="pre">([param1,</span> <span class="pre">...,</span> <span class="pre">param8])</span></code>).</p>
 <p>They can also be used as a property: <code class="docutils literal notranslate"><span class="pre">.query</span></code>, <code class="docutils literal notranslate"><span class="pre">.fetch</span></code>, <code class="docutils literal notranslate"><span class="pre">.first</span></code>, <code class="docutils literal notranslate"><span class="pre">.val</span></code> and
@@ -544,7 +551,7 @@ passed as an array (<code class="docutils literal notranslate"><span class="pre"
 <span class="c1">// Give the current day of the year</span>
 <span class="k">var</span><span class="w"> </span><span class="n">day</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`SELECT strftime('%j', 'now')`</span><span class="o">.</span><span class="n">toNum</span>
 
-<span class="c1">// Save a Map to a table — INSERT if no id, UPDATE if id present</span>
+<span class="c1">// Save a Map to a table: INSERT if no id, UPDATE if id present</span>
 <span class="k">var</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`users`</span><span class="o">.</span><span class="n">save</span><span class="p">({</span><span class="s2">"name"</span><span class="o">:</span><span class="w"> </span><span class="s2">"John"</span><span class="p">,</span><span class="w"> </span><span class="s2">"email"</span><span class="o">:</span><span class="w"> </span><span class="s2">"john@example.com"</span><span class="p">})</span>
 </pre></div>
 </div>
@@ -559,7 +566,8 @@ result without ever holding it in memory:</p>
 </section>
 <section id="safe-sorting-with-order">
 <span id="id1"></span><h2>Safe Sorting with .order()<a class="headerlink" href="#safe-sorting-with-order" title="Link to this heading">#</a></h2>
-<p>The <code class="docutils literal notranslate"><span class="pre">.order()</span></code> method provides a safe way to add ORDER BY clauses to your queries by validating column names against an allowed list and normalizing the sort direction.</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">.order()</span></code> method adds ORDER BY clauses safely. It validates column names
+against an allowed list and normalizes the sort direction.</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="n">order</span><span class="p">(</span><span class="n">column</span><span class="p">,</span><span class="w"> </span><span class="n">direction</span><span class="p">,</span><span class="w"> </span><span class="n">allowedColumns</span><span class="p">)</span>
 <span class="n">order</span><span class="p">(</span><span class="n">column</span><span class="p">,</span><span class="w"> </span><span class="n">direction</span><span class="p">,</span><span class="w"> </span><span class="n">allowedColumns</span><span class="p">,</span><span class="w"> </span><span class="n">limit</span><span class="p">)</span>
 </pre></div>
@@ -580,11 +588,9 @@ result without ever holding it in memory:</p>
 <span class="k">var</span><span class="w"> </span><span class="n">sortCol</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Request</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sort"</span><span class="p">)</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nc">Request</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sort"</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="s2">"id"</span>
 <span class="k">var</span><span class="w"> </span><span class="n">sortDir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Request</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"order"</span><span class="p">)</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nc">Request</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"order"</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="s2">"asc"</span>
 
-<span class="k">var</span><span class="w"> </span><span class="n">users</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`SELECT * FROM users`</span>
-<span class="w">  </span><span class="o">.</span><span class="n">order</span><span class="p">(</span><span class="n">sortCol</span><span class="p">,</span><span class="w"> </span><span class="n">sortDir</span><span class="p">,</span><span class="w"> </span><span class="n">allowedSorts</span><span class="p">)</span>
-<span class="w">  </span><span class="o">.</span><span class="n">fetch</span>
+<span class="k">var</span><span class="w"> </span><span class="n">users</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`SELECT * FROM users`</span><span class="o">.</span><span class="n">order</span><span class="p">(</span><span class="n">sortCol</span><span class="p">,</span><span class="w"> </span><span class="n">sortDir</span><span class="p">,</span><span class="w"> </span><span class="n">allowedSorts</span><span class="p">)</span><span class="o">.</span><span class="n">fetch</span>
 
-<span class="c1">// Combined with filtering — see Optional Filters Without Concatenation below</span>
+<span class="c1">// Combined with filtering: see Optional Filters Without Concatenation below</span>
 <span class="c1">// for why the WHERE clause is written this way</span>
 <span class="k">var</span><span class="w"> </span><span class="n">search</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Request</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"search"</span><span class="p">)</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nc">Request</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"search"</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="s2">""</span>
 <span class="k">var</span><span class="w"> </span><span class="n">users</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`</span>
@@ -593,18 +599,15 @@ result without ever holding it in memory:</p>
 <span class="sb">`</span><span class="o">.</span><span class="n">order</span><span class="p">(</span><span class="n">sortCol</span><span class="p">,</span><span class="w"> </span><span class="n">sortDir</span><span class="p">,</span><span class="w"> </span><span class="n">allowedSorts</span><span class="p">)</span><span class="o">.</span><span class="n">fetch</span><span class="p">([</span><span class="n">search</span><span class="p">,</span><span class="w"> </span><span class="n">search</span><span class="p">])</span>
 
 <span class="c1">// With limit for pagination</span>
-<span class="k">var</span><span class="w"> </span><span class="n">topUsers</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`SELECT * FROM users`</span>
-<span class="w">  </span><span class="o">.</span><span class="n">order</span><span class="p">(</span><span class="s2">"score"</span><span class="p">,</span><span class="w"> </span><span class="s2">"desc"</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="s2">"score"</span><span class="p">,</span><span class="w"> </span><span class="s2">"created_at"</span><span class="p">],</span><span class="w"> </span><span class="mf">10</span><span class="p">)</span>
-<span class="w">  </span><span class="o">.</span><span class="n">fetch</span>
+<span class="k">var</span><span class="w"> </span><span class="n">topUsers</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`SELECT * FROM users`</span><span class="o">.</span><span class="n">order</span><span class="p">(</span><span class="s2">"score"</span><span class="p">,</span><span class="w"> </span><span class="s2">"desc"</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="s2">"score"</span><span class="p">,</span><span class="w"> </span><span class="s2">"created_at"</span><span class="p">],</span><span class="w"> </span><span class="mf">10</span><span class="p">)</span><span class="o">.</span><span class="n">fetch</span>
 
 <span class="c1">// Invalid columns are rejected</span>
-<span class="k">var</span><span class="w"> </span><span class="n">users</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`SELECT * FROM users`</span>
-<span class="w">  </span><span class="o">.</span><span class="n">order</span><span class="p">(</span><span class="s2">"malicious_col"</span><span class="p">,</span><span class="w"> </span><span class="s2">"desc"</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="s2">"id"</span><span class="p">,</span><span class="w"> </span><span class="s2">"name"</span><span class="p">])</span>
-<span class="w">  </span><span class="o">.</span><span class="n">fetch</span>
+<span class="k">var</span><span class="w"> </span><span class="n">users</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`SELECT * FROM users`</span><span class="o">.</span><span class="n">order</span><span class="p">(</span><span class="s2">"malicious_col"</span><span class="p">,</span><span class="w"> </span><span class="s2">"desc"</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="s2">"id"</span><span class="p">,</span><span class="w"> </span><span class="s2">"name"</span><span class="p">])</span><span class="o">.</span><span class="n">fetch</span>
 <span class="c1">// Will use "id" instead of "malicious_col"</span>
 </pre></div>
 </div>
-<p>This method is especially useful for REST APIs where sort parameters come from user input, preventing SQL injection through column name manipulation. For paginating sorted results, combine with <code class="docutils literal notranslate"><span class="pre">LIMIT</span></code>/<code class="docutils literal notranslate"><span class="pre">OFFSET</span></code> as shown in the <a class="reference internal" href="#pagination">Pagination</a> section.</p>
+<p>This method is especially useful for REST APIs. Sort parameters there come from
+user input, and the allowed list prevents SQL injection through column names. For paginating sorted results, combine with <code class="docutils literal notranslate"><span class="pre">LIMIT</span></code>/<code class="docutils literal notranslate"><span class="pre">OFFSET</span></code> as shown in the <a class="reference internal" href="#pagination">Pagination</a> section.</p>
 </section>
 <section id="optional-filters-without-concatenation">
 <span id="optional-filters"></span><h2>Optional Filters Without Concatenation<a class="headerlink" href="#optional-filters-without-concatenation" title="Link to this heading">#</a></h2>
@@ -620,7 +623,7 @@ write one static query and put a bypass condition in front of each filter, so
 <span class="sb">`</span><span class="o">.</span><span class="n">fetch</span><span class="p">(</span><span class="n">search</span><span class="p">,</span><span class="w"> </span><span class="n">search</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>The same technique works with a boolean flag instead of an empty string —
+<p>The same technique works with a boolean flag instead of an empty string:
 useful for a tri-state filter like “all / active / completed”:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// filter is "all", "active", or "completed"</span>
 <span class="k">static</span><span class="w"> </span><span class="n">list</span><span class="p">(</span><span class="n">filter</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="sb">`</span>
@@ -646,13 +649,14 @@ callers omit any combination of them:</p>
 <span class="sb">`</span><span class="o">.</span><span class="n">fetch</span><span class="p">([</span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">minAge</span><span class="p">,</span><span class="w"> </span><span class="n">minAge</span><span class="p">])</span>
 </pre></div>
 </div>
-<p>The query stays static regardless of how many filters are active — safe from
+<p>The query stays static regardless of how many filters are active: safe from
 injection, and readable as a single SQL statement instead of a string built
 up in pieces.</p>
 </section>
 <section id="pagination">
 <span id="id2"></span><h2>Pagination<a class="headerlink" href="#pagination" title="Link to this heading">#</a></h2>
-<p>Use <code class="docutils literal notranslate"><span class="pre">LIMIT</span></code> and <code class="docutils literal notranslate"><span class="pre">OFFSET</span></code> with parameterized queries to paginate results. Always pass <code class="docutils literal notranslate"><span class="pre">LIMIT</span></code> and <code class="docutils literal notranslate"><span class="pre">OFFSET</span></code> as <code class="docutils literal notranslate"><span class="pre">?</span></code> placeholders — never concatenate them into the query string — to prevent SQL injection through user-controlled numeric values.</p>
+<p>Use <code class="docutils literal notranslate"><span class="pre">LIMIT</span></code> and <code class="docutils literal notranslate"><span class="pre">OFFSET</span></code> with parameterized queries to paginate results. Always pass them as <code class="docutils literal notranslate"><span class="pre">?</span></code> placeholders, never concatenate them into the query
+string. That prevents SQL injection through user-controlled numbers.</p>
 <p>Count total rows separately when you need metadata like total pages:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Read page/limit from request (defaults: page 1, 20 per page)</span>
 <span class="k">var</span><span class="w"> </span><span class="n">page</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Num</span><span class="o">.</span><span class="n">fromString</span><span class="p">(</span><span class="nc">Request</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"page"</span><span class="p">)</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nc">Request</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"page"</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="s2">"1"</span><span class="p">)</span>
@@ -681,12 +685,12 @@ up in pieces.</p>
 <div><p><strong>Note:</strong> column values from queries come back as <strong>strings</strong>. Use <code class="docutils literal notranslate"><span class="pre">.toNum</span></code> to get a numeric value directly (as with <code class="docutils literal notranslate"><span class="pre">COUNT</span></code> above), or <code class="docutils literal notranslate"><span class="pre">Num.fromString()</span></code> to convert individual columns. See the Data Types section below for details. <code class="docutils literal notranslate"><span class="pre">Num.fromString(null)</span></code> and an unparseable string both return null, so coalesce with <code class="docutils literal notranslate"><span class="pre">||</span> <span class="pre">0</span></code> before arithmetic.</p>
 </div></blockquote>
 <p>For a quick “top N” query without counting, use <code class="docutils literal notranslate"><span class="pre">.order()</span></code> with its optional limit parameter instead of manual <code class="docutils literal notranslate"><span class="pre">LIMIT</span></code>/<code class="docutils literal notranslate"><span class="pre">OFFSET</span></code>:</p>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">var</span><span class="w"> </span><span class="n">topUsers</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`SELECT * FROM users`</span>
-<span class="w">  </span><span class="o">.</span><span class="n">order</span><span class="p">(</span><span class="s2">"score"</span><span class="p">,</span><span class="w"> </span><span class="s2">"desc"</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="s2">"score"</span><span class="p">,</span><span class="w"> </span><span class="s2">"created_at"</span><span class="p">],</span><span class="w"> </span><span class="mf">10</span><span class="p">)</span>
-<span class="w">  </span><span class="o">.</span><span class="n">fetch</span>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">var</span><span class="w"> </span><span class="n">topUsers</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`SELECT * FROM users`</span><span class="o">.</span><span class="n">order</span><span class="p">(</span><span class="s2">"score"</span><span class="p">,</span><span class="w"> </span><span class="s2">"desc"</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="s2">"score"</span><span class="p">,</span><span class="w"> </span><span class="s2">"created_at"</span><span class="p">],</span><span class="w"> </span><span class="mf">10</span><span class="p">)</span><span class="o">.</span><span class="n">fetch</span>
 </pre></div>
 </div>
-<p>See <a class="reference internal" href="#safe-sorting-with-order">Safe Sorting</a> for the full <code class="docutils literal notranslate"><span class="pre">.order()</span></code> API, which validates sort columns against an allowed list — essential when sort parameters come from user input.</p>
+<p>See <a class="reference internal" href="#safe-sorting-with-order">Safe Sorting</a> for the full <code class="docutils literal notranslate"><span class="pre">.order()</span></code> API. It
+validates sort columns against an allowed list, which matters when they come
+from user input.</p>
 </section>
 <section id="mapping-to-domain-classes">
 <span id="mapping-results-to-domain-classes"></span><h2>Mapping to Domain Classes<a class="headerlink" href="#mapping-to-domain-classes" title="Link to this heading">#</a></h2>
@@ -694,7 +698,7 @@ up in pieces.</p>
 The method calls <code class="docutils literal notranslate"><span class="pre">Class.new(row)</span></code> for each row, where <code class="docutils literal notranslate"><span class="pre">row</span></code> is a Map whose
 keys are column names and values are the column values returned by the query.</p>
 <p>The constructor receives the Map and assigns fields. Each key in the Map
-is a column name — the constructor reads the values it needs by name. See
+is a column name: the constructor reads the values it needs by name. See
 <a class="reference internal" href="#model-requirements">Model Requirements</a> for the conventions classes must
 follow.</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">User</span><span class="w"> </span><span class="p">{</span>
@@ -709,19 +713,19 @@ follow.</p>
 <span class="w">  </span><span class="n">email</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="vi">_email</span><span class="w"> </span><span class="p">}</span>
 <span class="p">}</span>
 
-<span class="c1">// Single result — returns a class instance or null</span>
+<span class="c1">// Single result: returns a class instance or null</span>
 <span class="k">var</span><span class="w"> </span><span class="n">user</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`SELECT * FROM users WHERE id = ?`</span><span class="o">.</span><span class="n">first</span><span class="p">(</span><span class="mf">1</span><span class="p">)</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="nc">User</span><span class="p">)</span>
 
-<span class="c1">// Multiple results — returns a List of class instances</span>
+<span class="c1">// Multiple results: returns a List of class instances</span>
 <span class="k">var</span><span class="w"> </span><span class="n">users</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`SELECT * FROM users`</span><span class="o">.</span><span class="n">fetch</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="nc">User</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>The <code class="docutils literal notranslate"><span class="pre">.to(Class)</span></code> method works on:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">.first()</span></code> results — calls <code class="docutils literal notranslate"><span class="pre">Class.new(map)</span></code>, returns the instance or null</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">.fetch()</span></code> results — maps each row through <code class="docutils literal notranslate"><span class="pre">Class.new(row)</span></code>, returns a List</p></li>
-<li><p>Any Map directly — <code class="docutils literal notranslate"><span class="pre">someMap.to(User)</span></code> creates a single instance</p></li>
-<li><p>Any List of Maps — <code class="docutils literal notranslate"><span class="pre">listOfMaps.to(User)</span></code> creates a List of instances</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">.first()</span></code> results: calls <code class="docutils literal notranslate"><span class="pre">Class.new(map)</span></code>, returns the instance or null</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">.fetch()</span></code> results: maps each row through <code class="docutils literal notranslate"><span class="pre">Class.new(row)</span></code>, returns a List</p></li>
+<li><p>Any Map directly: <code class="docutils literal notranslate"><span class="pre">someMap.to(User)</span></code> creates a single instance</p></li>
+<li><p>Any List of Maps: <code class="docutils literal notranslate"><span class="pre">listOfMaps.to(User)</span></code> creates a List of instances</p></li>
 </ul>
 </section>
 <section id="insert-and-update">
@@ -730,17 +734,33 @@ follow.</p>
 <code class="docutils literal notranslate"><span class="pre">id</span></code> field:</p>
 <ul class="simple">
 <li><p><strong>No <code class="docutils literal notranslate"><span class="pre">id</span></code></strong> → INSERT (creates a new row)</p></li>
-<li><p><strong>Has <code class="docutils literal notranslate"><span class="pre">id</span></code></strong> → UPDATE (replaces the existing row)</p></li>
+<li><p><strong>Has <code class="docutils literal notranslate"><span class="pre">id</span></code></strong> → UPSERT on the primary key (updates the existing row)</p></li>
 </ul>
 <p><code class="docutils literal notranslate"><span class="pre">save()</span></code> works with both Map objects and class instances. It returns the
 row id.</p>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// INSERT — new object, no id</span>
-<span class="k">var</span><span class="w"> </span><span class="n">user</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">new</span><span class="w"> </span><span class="nc">User</span><span class="p">()</span>
+<p>With an <code class="docutils literal notranslate"><span class="pre">id</span></code>, the write is <code class="docutils literal notranslate"><span class="pre">INSERT</span> <span class="pre">...</span> <span class="pre">ON</span> <span class="pre">CONFLICT(id)</span> <span class="pre">DO</span> <span class="pre">UPDATE</span></code>: only the
+columns in the value are changed, and every other column keeps its value. The
+older implementation used <code class="docutils literal notranslate"><span class="pre">REPLACE</span> <span class="pre">INTO</span></code>, which deletes the conflicting row
+first, so columns not present in the map were reset to their defaults and
+<code class="docutils literal notranslate"><span class="pre">ON</span> <span class="pre">DELETE</span> <span class="pre">CASCADE</span></code> foreign keys fired.</p>
+<p>Without an <code class="docutils literal notranslate"><span class="pre">id</span></code>, a column that violates a <code class="docutils literal notranslate"><span class="pre">UNIQUE</span></code> constraint raises the
+constraint error instead of replacing the row that already holds the value.
+Handle that case explicitly, or look the row up first:</p>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">var</span><span class="w"> </span><span class="n">existing</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`SELECT * FROM users WHERE email = ?`</span><span class="o">.</span><span class="n">first</span><span class="p">(</span><span class="n">email</span><span class="p">)</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">existing</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="kc">null</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="c1">// update the row the email belongs to, or show "email already in use"</span>
+<span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="sb">`users`</span><span class="o">.</span><span class="n">save</span><span class="p">({</span><span class="s2">"email"</span><span class="o">:</span><span class="w"> </span><span class="n">email</span><span class="p">,</span><span class="w"> </span><span class="s2">"name"</span><span class="o">:</span><span class="w"> </span><span class="n">name</span><span class="p">})</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// INSERT: new object, no id</span>
+<span class="k">var</span><span class="w"> </span><span class="n">user</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">User</span><span class="o">.</span><span class="n">new</span><span class="p">()</span>
 <span class="n">user</span><span class="o">.</span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"John"</span>
 <span class="n">user</span><span class="o">.</span><span class="n">email</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"john@example.com"</span>
 <span class="k">var</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`users`</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">user</span><span class="p">)</span>
 
-<span class="c1">// UPDATE — fetch existing, modify, save</span>
+<span class="c1">// UPDATE: fetch existing, modify, save</span>
 <span class="k">var</span><span class="w"> </span><span class="n">user</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`SELECT * FROM users WHERE id = ?`</span><span class="o">.</span><span class="n">first</span><span class="p">(</span><span class="mf">1</span><span class="p">)</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="nc">User</span><span class="p">)</span>
 <span class="n">user</span><span class="o">.</span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"John Doe"</span>
 <span class="sb">`users`</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">user</span><span class="p">)</span>
@@ -754,7 +774,7 @@ row id.</p>
 <section id="model-requirements">
 <span id="id4"></span><h2>Model Requirements<a class="headerlink" href="#model-requirements" title="Link to this heading">#</a></h2>
 <p>Classes used with <code class="docutils literal notranslate"><span class="pre">.to(Class)</span></code> and <code class="docutils literal notranslate"><span class="pre">save()</span></code> must follow two conventions.
-These are Bialet requirements — Wren itself imposes no such rules.</p>
+These are Bialet requirements: Wren itself imposes no such rules.</p>
 <p><strong>The constructor must accept a Map.</strong> <code class="docutils literal notranslate"><span class="pre">.to(Class)</span></code> calls <code class="docutils literal notranslate"><span class="pre">Class.new(row)</span></code>,
 passing the row data as a Map whose keys are column names. The constructor
 is responsible for reading the values it needs from that Map:</p>
@@ -772,7 +792,7 @@ is responsible for reading the values it needs from that Map:</p>
 persists every field of the object. Computed values must therefore be
 methods, not fields. A method does not participate in persistence and can be
 used freely for business logic.</p>
-<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Wrong — "area" is a field, save() would try to write it as a column</span>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// Wrong: "area" is a field, save() would try to write it as a column</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Rectangle</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="k">construct</span><span class="w"> </span><span class="n">new</span><span class="p">(</span><span class="n">data</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="vi">_width</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">data</span><span class="p">[</span><span class="s2">"width"</span><span class="p">]</span>
@@ -781,7 +801,7 @@ used freely for business logic.</p>
 <span class="w">  </span><span class="p">}</span>
 <span class="p">}</span>
 
-<span class="c1">// Correct — area() is a method, not persisted</span>
+<span class="c1">// Correct: area() is a method, not persisted</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Rectangle</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="k">construct</span><span class="w"> </span><span class="n">new</span><span class="p">(</span><span class="n">data</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="vi">_width</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">data</span><span class="p">[</span><span class="s2">"width"</span><span class="p">]</span>
@@ -795,11 +815,11 @@ used freely for business logic.</p>
 <blockquote>
 <div><p>⚠️ Pitfall: <code class="docutils literal notranslate"><span class="pre">save()</span></code> on a class instance persists exactly one value per
 underlying field (<code class="docutils literal notranslate"><span class="pre">_width</span></code>, <code class="docutils literal notranslate"><span class="pre">_height</span></code>, …), in the order those fields are
-first referenced in the class body — <strong>not</strong> one per getter. In practice
+first referenced in the class body, <strong>not</strong> one per getter. In practice
 this means every real table column needs a corresponding field, or
 <code class="docutils literal notranslate"><span class="pre">save()</span></code> fails with a SQLite error like <code class="docutils literal notranslate"><span class="pre">table</span> <span class="pre">users</span> <span class="pre">has</span> <span class="pre">5</span> <span class="pre">columns</span> <span class="pre">but</span> <span class="pre">3</span> <span class="pre">values</span> <span class="pre">were</span> <span class="pre">supplied</span></code>. The safest way to guarantee this is to define a
 getter for <em>every</em> column, even ones you don’t otherwise need to read
-(<code class="docutils literal notranslate"><span class="pre">createdAt</span> <span class="pre">{</span> <span class="pre">_createdAt</span> <span class="pre">}</span></code> is enough — you don’t have to assign
+(<code class="docutils literal notranslate"><span class="pre">createdAt</span> <span class="pre">{</span> <span class="pre">_createdAt</span> <span class="pre">}</span></code> is enough: you don’t have to assign
 <code class="docutils literal notranslate"><span class="pre">_createdAt</span></code> in the constructor for it to count towards the field total,
 though it will insert as <code class="docutils literal notranslate"><span class="pre">null</span></code> if you never do). Add a new column later
 and forget its getter, and every <code class="docutils literal notranslate"><span class="pre">save()</span></code> on that class starts failing.</p>
@@ -822,13 +842,13 @@ NULL.</p>
 <code class="docutils literal notranslate"><span class="pre">.first()</span></code>), all values are returned as <strong>strings</strong>. Use the following methods
 for numeric access:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">.toNum()</span></code> — returns the first column value as a number. Most common for
+<li><p><code class="docutils literal notranslate"><span class="pre">.toNum()</span></code>: returns the first column value as a number. Most common for
 <code class="docutils literal notranslate"><span class="pre">COUNT(*)</span></code>, <code class="docutils literal notranslate"><span class="pre">SUM()</span></code>, and other aggregate queries. A NULL result (for example
 <code class="docutils literal notranslate"><span class="pre">MAX()</span></code> over an empty table) and a non-numeric value become <code class="docutils literal notranslate"><span class="pre">0</span></code>, so it is
 safe to do arithmetic on the result. A raw column from <code class="docutils literal notranslate"><span class="pre">.first()</span></code> is still
 <code class="docutils literal notranslate"><span class="pre">null</span></code>; use <code class="docutils literal notranslate"><span class="pre">COALESCE(...)</span></code> in SQL if you add to it directly.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">.val()</span></code> + <code class="docutils literal notranslate"><span class="pre">Num.fromString()</span></code> — manually convert a string column to a number</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">.toBool()</span></code> — returns the first column value as a boolean</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">.val()</span></code> + <code class="docutils literal notranslate"><span class="pre">Num.fromString()</span></code>: manually convert a string column to a number</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">.toBool()</span></code>: returns the first column value as a boolean</p></li>
 </ul>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">var</span><span class="w"> </span><span class="n">count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`SELECT COUNT(*) as c FROM votes`</span><span class="o">.</span><span class="n">toNum</span><span class="w">    </span><span class="c1">// returns a number</span>
 <span class="k">var</span><span class="w"> </span><span class="n">age</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Num</span><span class="o">.</span><span class="n">fromString</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"age"</span><span class="p">])</span><span class="w">                    </span><span class="c1">// manual conversion</span>
@@ -872,7 +892,7 @@ rows. See <a class="reference internal" href="tests.html#id2"><span class="std s
 <blockquote>
 <div><p>⚠️ Pitfall: the SQL argument must be a backtick query literal, not a
 double-quoted string. A Wren double-quoted string cannot span lines, so a real
-newline inside one fails with <code class="docutils literal notranslate"><span class="pre">Unterminated</span> <span class="pre">string.</span></code> — and it usually reports
+newline inside one fails with <code class="docutils literal notranslate"><span class="pre">Unterminated</span> <span class="pre">string.</span></code>, and it usually reports
 a second <code class="docutils literal notranslate"><span class="pre">Expect</span> <span class="pre">')'</span> <span class="pre">after</span> <span class="pre">arguments.</span></code> at the next line, because the call is
 left incomplete.</p>
 </div></blockquote>
@@ -944,7 +964,7 @@ applied migration logs:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="nc">Warning</span><span class="o">:</span><span class="w"> </span><span class="n">migration</span><span class="w"> </span><span class="s1">'Add note'</span><span class="w"> </span><span class="n">changed</span><span class="w"> </span><span class="n">after</span><span class="w"> </span><span class="n">it</span><span class="w"> </span><span class="n">was</span><span class="w"> </span><span class="n">applied</span><span class="err">;</span><span class="w"> </span><span class="n">the</span><span class="w"> </span><span class="n">new</span><span class="w"> </span><span class="nc">SQL</span><span class="w"> </span><span class="n">will</span><span class="w"> </span><span class="n">not</span><span class="w"> </span><span class="n">run</span><span class="o">.</span>
 </pre></div>
 </div>
-<p>The SQL does not run again — running an edited migration on a database that
+<p>The SQL does not run again: running an edited migration on a database that
 already holds the first version’s effects is unsafe. The hash covers the SQL
 exactly as written, so whitespace and comment edits are detected too. A <code class="docutils literal notranslate"><span class="pre">Fn</span></code>
 callback has no SQL text and stores no hash, so editing a callback is not

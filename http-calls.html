@@ -58,7 +58,7 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'http-calls';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=818dd914"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=49067433"></script>
     <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
@@ -67,7 +67,7 @@
     <link rel="prev" title="Building REST APIs" href="rest-api.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.4" />
+  <meta name="docsearch:version" content="1.4.6" />
   </head>
   
   
@@ -466,6 +466,7 @@
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#example-cloudflare-api-client">Example: Cloudflare API Client</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#error-handling">Error Handling</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#pitfalls">Pitfalls</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#security-outbound-requests-and-ssrf">Security: outbound requests and SSRF</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#stubbing-calls-in-tests">Stubbing Calls in Tests</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#missing-features">Missing Features</a></li>
 </ul>
@@ -637,7 +638,7 @@ you need a non-Bearer scheme or extra headers:</p>
 </div>
 <p>Bialet base64-encodes the credentials and sends the <code class="docutils literal notranslate"><span class="pre">Authorization:</span> <span class="pre">Basic</span> <span class="pre">...</span></code>
 header for you. Do <strong>not</strong> add a <code class="docutils literal notranslate"><span class="pre">basicAuth</span></code> entry and an <code class="docutils literal notranslate"><span class="pre">Authorization</span></code>
-header at the same time — the header wins and the credentials are sent twice.</p>
+header at the same time: the header wins and the credentials are sent twice.</p>
 </section>
 <section id="custom-auth-headers">
 <h3>Custom Auth Headers<a class="headerlink" href="#custom-auth-headers" title="Link to this heading">#</a></h3>
@@ -683,7 +684,7 @@ need to build the URL yourself.</p>
 <section id="cookies">
 <h2>Cookies<a class="headerlink" href="#cookies" title="Link to this heading">#</a></h2>
 <p>Response <code class="docutils literal notranslate"><span class="pre">Set-Cookie</span></code> headers are collected into a cookie jar. On later calls,
-the stored cookies are sent back as a <code class="docutils literal notranslate"><span class="pre">Cookie</span></code> header — useful for maintaining
+the stored cookies are sent back as a <code class="docutils literal notranslate"><span class="pre">Cookie</span></code> header, useful for maintaining
 a server-side session across calls:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// First call receives a Set-Cookie and stores it in the jar</span>
 <span class="nc">Http</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"https://api.example.com/login"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="s2">"form"</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="s2">"user"</span><span class="o">:</span><span class="w"> </span><span class="s2">"ada"</span><span class="p">}})</span>
@@ -694,7 +695,7 @@ a server-side session across calls:</p>
 </div>
 <p>The jar is scoped per host: every cookie is keyed on the host that set it, so a
 cookie set by one host is never sent to a different host. <code class="docutils literal notranslate"><span class="pre">Path</span></code>, <code class="docutils literal notranslate"><span class="pre">Secure</span></code>, and
-<code class="docutils literal notranslate"><span class="pre">Max-Age</span></code> are honored. The <code class="docutils literal notranslate"><span class="pre">Domain</span></code> attribute is <strong>not</strong> honored — see the
+<code class="docutils literal notranslate"><span class="pre">Max-Age</span></code> are honored. The <code class="docutils literal notranslate"><span class="pre">Domain</span></code> attribute is <strong>not</strong> honored: see the
 pitfalls. If you want to opt out of the jar entirely, set an explicit <code class="docutils literal notranslate"><span class="pre">Cookie</span></code>
 header in <code class="docutils literal notranslate"><span class="pre">headers</span></code>; it takes precedence over the jar.</p>
 </section>
@@ -850,7 +851,7 @@ files themselves.</p>
 and debugging. On a manually-built <code class="docutils literal notranslate"><span class="pre">Http.new()</span></code> instance these are read off
 the instance; on the static shortcuts, <code class="docutils literal notranslate"><span class="pre">Http.error</span></code>/<code class="docutils literal notranslate"><span class="pre">Http.errorMessage</span></code>/
 <code class="docutils literal notranslate"><span class="pre">Http.status</span></code> reflect the last shortcut call. The transport timeout defaults
-to 20 seconds total with 2 seconds to connect — override per call with
+to 20 seconds total with 2 seconds to connect: override per call with
 <code class="docutils literal notranslate"><span class="pre">timeout</span></code> and <code class="docutils literal notranslate"><span class="pre">connectTimeout</span></code> (milliseconds), so a dead service returns an
 error instead of hanging your app.</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">var</span><span class="w"> </span><span class="n">http</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Http</span><span class="o">.</span><span class="n">new</span><span class="p">()</span>
@@ -877,8 +878,8 @@ embedded public-suffix list, and honoring one would let a host under a
 multi-label suffix (<code class="docutils literal notranslate"><span class="pre">co.uk</span></code>, <code class="docutils literal notranslate"><span class="pre">github.io</span></code>, …) plant a cookie that the jar
 then sends to a different registrant. Store and send cookies for the exact
 host that set them instead.</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">Request.post(name)</span></code> on the <em>other</em> side</strong> returns <code class="docutils literal notranslate"><span class="pre">null</span></code> for missing keys
-— see <a class="reference internal" href="rest-api.html"><span class="std std-doc">Building REST APIs</span></a> when you build the receiving end.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">Request.post(name)</span></code> on the <em>other</em> side</strong> returns <code class="docutils literal notranslate"><span class="pre">null</span></code> for missing keys:
+see <a class="reference internal" href="rest-api.html"><span class="std std-doc">Building REST APIs</span></a> when you build the receiving end.</p></li>
 <li><p><strong>Redirects are followed</strong> automatically, up to 10 hops. A redirect that
 crosses an origin drops <code class="docutils literal notranslate"><span class="pre">Authorization</span></code>, <code class="docutils literal notranslate"><span class="pre">Cookie</span></code>, <code class="docutils literal notranslate"><span class="pre">Proxy-Authorization</span></code>, and
 basic auth. A custom auth header keeps following the hop unless you list it in
@@ -886,9 +887,52 @@ the call’s <code class="docutils literal notranslate"><span class="pre">stripH
 <code class="docutils literal notranslate"><span class="pre">Http.stripHeaders</span> <span class="pre">=</span> <span class="pre">[&quot;X-Api-Key&quot;]</span></code> at the top of the route file (or a module
 it imports) before its calls. The per-call list is added to that class-wide
 list; both are per-request state, not saved configuration.</p></li>
-<li><p><strong>Response bodies are not size-capped</strong> — a malicious endpoint could return
-an unbounded body. Only call APIs you trust.</p></li>
+<li><p><strong>Response size caps.</strong> One call buffers at most 32 MiB of body and 64 KiB of
+response headers. A larger response is a transfer error, not a truncated
+body. This is what keeps one call from exhausting the worker’s memory under
+the default <code class="docutils literal notranslate"><span class="pre">-m</span> <span class="pre">128</span></code> limit.</p></li>
+<li><p><strong>An empty POST/PUT/PATCH still sends <code class="docutils literal notranslate"><span class="pre">Content-Length:</span> <span class="pre">0</span></code></strong>, instead of a
+bodiless request that some servers answer with <code class="docutils literal notranslate"><span class="pre">411</span> <span class="pre">Length</span> <span class="pre">Required</span></code>.</p></li>
+<li><p><strong>A body may contain NUL bytes.</strong> The length is sent from the Wren string, not
+measured with <code class="docutils literal notranslate"><span class="pre">strlen</span></code>, so binary payloads are not truncated.</p></li>
+<li><p><strong>A response body is delivered byte for byte</strong>, with no trimming of leading or
+trailing whitespace. An API that answers with a trailing newline includes it.
+Header values are lower-cased, as documented under
+<a class="reference internal" href="#response-handling">Response Handling</a>.</p></li>
 </ul>
+</section>
+<section id="security-outbound-requests-and-ssrf">
+<span id="ssrf"></span><h2>Security: outbound requests and SSRF<a class="headerlink" href="#security-outbound-requests-and-ssrf" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">Http</span></code> has no address allowlist. It will connect to whatever URL the code
+passes, including loopback, link-local (the cloud metadata service at
+<code class="docutils literal notranslate"><span class="pre">169.254.169.254</span></code>), a private RFC 1918 range, or a redirect to one of them.
+The only restriction is the scheme: <code class="docutils literal notranslate"><span class="pre">http</span></code> and <code class="docutils literal notranslate"><span class="pre">https</span></code>, on the initial request
+and on every redirect hop.</p>
+<p>That is the right default for an app that calls its own sidecar or a
+development server, and it is a full-read SSRF primitive for an app that passes
+a user-supplied URL to <code class="docutils literal notranslate"><span class="pre">Http</span></code>:</p>
+<ul class="simple">
+<li><p>a webhook tester, feed reader, image proxy or link preview;</p></li>
+<li><p>an OIDC discovery or JWKS fetch whose issuer URL comes from the request;</p></li>
+<li><p>any endpoint that lets a client choose a “callback” or “return URL”.</p></li>
+</ul>
+<p>If user input can reach the URL, validate it in the app before the call:
+allowlist the hosts you actually use, or parse the URL and refuse loopback,
+link-local and private addresses. The check has to run after DNS resolution
+(when you can) and again on every redirect hop, because a public hostname can
+resolve to <code class="docutils literal notranslate"><span class="pre">127.0.0.1</span></code> or redirect there. <code class="docutils literal notranslate"><span class="pre">Http.safeUrl()</span></code> is not that check: it
+only rejects control bytes, so the URL cannot inject a second request line.</p>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">var</span><span class="w"> </span><span class="nc">PUBLIC_HOSTS</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"api.example.com"</span><span class="p">,</span><span class="w"> </span><span class="s2">"hooks.example.net"</span><span class="p">]</span>
+
+<span class="k">static</span><span class="w"> </span><span class="n">allowed_</span><span class="p">(</span><span class="n">url</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">var</span><span class="w"> </span><span class="n">host</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">url</span><span class="p">[</span><span class="n">url</span><span class="o">.</span><span class="n">indexOf</span><span class="p">(</span><span class="s2">"://"</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">3</span><span class="o">..-</span><span class="mf">1</span><span class="p">]</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)[</span><span class="mf">0</span><span class="p">]</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">":"</span><span class="p">)[</span><span class="mf">0</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="nc">PUBLIC_HOSTS</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="n">host</span><span class="p">)</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<p>That example is a host allowlist, which is the only form that does not need a
+DNS lookup in the request path. A blocklist of private ranges is weaker: it
+misses DNS rebinding and every new cloud metadata address.</p>
 </section>
 <section id="stubbing-calls-in-tests">
 <h2>Stubbing Calls in Tests<a class="headerlink" href="#stubbing-calls-in-tests" title="Link to this heading">#</a></h2>
@@ -914,7 +958,7 @@ for the response keys and the full API.</p>
 <section id="missing-features">
 <h2>Missing Features<a class="headerlink" href="#missing-features" title="Link to this heading">#</a></h2>
 <p>Not every HTTP client feature is implemented yet. Multipart/file uploads are
-planned — see the
+planned: see the
 <a class="reference external" href="https://github.com/bialet/bialet/blob/main/ROADMAP.md">Roadmap</a>.</p>
 </section>
 </section>
@@ -992,6 +1036,7 @@ planned — see the
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#example-cloudflare-api-client">Example: Cloudflare API Client</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#error-handling">Error Handling</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#pitfalls">Pitfalls</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#security-outbound-requests-and-ssrf">Security: outbound requests and SSRF</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#stubbing-calls-in-tests">Stubbing Calls in Tests</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#missing-features">Missing Features</a></li>
 </ul>

@@ -5,7 +5,7 @@ hydration step, no state to keep in sync between server and browser. That
 model works best when the browser does what the browser already knows how
 to do, and JavaScript is reserved for the few things it genuinely can't.
 
-This isn't a new idea — see
+This isn't a new idea: see
 [You Might Not Need JS](http://youmightnotneedjs.com/) and
 [HTML Can Do That](https://chrisburnell.com/html-can-do-that/) for the
 wider case. This page is the Bialet-flavored version: which native
@@ -15,19 +15,19 @@ HTML/CSS features replace common JS patterns, and how they look in a
 ## Why this fits Bialet specifically
 
 Bialet has no bundler and no package manager. Every script tag you add is
-a file you wrote, by hand, that you now maintain forever — there's no
+a file you wrote, by hand, that you now maintain forever: there's no
 `npm update` to carry it forward. That raises the bar for reaching for JS
 in the first place: a checkbox hack that ships zero bytes of script beats
 a hand-rolled toggle function you'll be debugging in a year.
 
-It also means the trade Bialet already made — render HTML on the server
-per request instead of shipping state to the client — pairs naturally
+It also means the trade Bialet already made (render HTML on the server
+per request instead of shipping state to the client) pairs naturally
 with letting the *server* own things like sorting, filtering, and
 pagination via plain links and query params, instead of re-implementing
 them in JS on top of a JSON endpoint.
 
-None of this is a purity rule. If a feature genuinely needs JS —
-drag-and-drop, live validation against the server, anything real-time —
+None of this is a purity rule. If a feature genuinely needs JS
+(drag-and-drop, live validation against the server, anything real-time),
 write the JS. The point is to check whether HTML already does it first.
 
 ## Disclosure: `<details>` / `<summary>`
@@ -40,17 +40,17 @@ return <main>
   <h1>FAQ</h1>
   <details>
     <summary>Do I need a database?</summary>
-    <p>No — Bialet works without one, but SQLite is built in if you do.</p>
+    <p>No. Bialet works without one, but SQLite is built in if you do.</p>
   </details>
   <details>
     <summary>Can I still use JavaScript?</summary>
-    <p>Yes. Bialet doesn't stop you — it just doesn't make you start there.</p>
+    <p>Yes. Bialet doesn't stop you. It just doesn't make you start there.</p>
   </details>
 </main>
 ```
 
 Style the `<summary>` marker and open/closed state with the `::marker`
-pseudo-element and the `[open]` attribute selector — no click handler
+pseudo-element and the `[open]` attribute selector: no click handler
 required.
 
 ## Popovers and menus: the `popover` attribute
@@ -76,7 +76,7 @@ it for a feature that must work everywhere.
 
 ## Tabs and toggles: the checkbox/radio hack
 
-Radio buttons already track "which one is selected" — that's a tab strip.
+Radio buttons already track "which one is selected": that's a tab strip.
 Pair hidden inputs with CSS `:checked` and a sibling or `:has()` selector
 instead of a JS tab controller:
 
@@ -99,13 +99,13 @@ return <div class="tabs">
 ```
 
 The same hack covers mobile nav toggles, dark-mode switches (without
-persistence — that part needs a cookie or a tiny script), and
+persistence: that part needs a cookie or a tiny script), and
 show/hide password fields via `<input type="checkbox">` and `:has()`.
 
 ## Closing dialogs without JS
 
 Opening a `<dialog>` as a true modal (`.showModal()`) still needs one line
-of JS — that's an honest limit, not a workaround to hide. But *closing*
+of JS: that's an honest limit, not a workaround to hide. But *closing*
 it doesn't:
 
 ```wren
@@ -119,7 +119,7 @@ return <dialog id="confirm">
 ```
 
 `<form method="dialog">` closes the nearest `<dialog>` and sets
-`returnValue` to the button that submitted — no `close()` call needed on
+`returnValue` to the button that submitted: no `close()` call needed on
 the way out.
 
 ## Native form validation
@@ -141,14 +141,14 @@ return <form method="post">
 </form>
 ```
 
-This is client-side convenience only — always re-validate on the server,
+This is client-side convenience only: always re-validate on the server,
 the same way you already guard `Request.post()` against `null`. See
 [Forms](forms.md) for the server-side half of this pattern.
 
 ## Autocomplete: `<datalist>`
 
 An autocomplete field backed by your database doesn't need a JS
-keystroke handler and a fetch call — render the options server-side into
+keystroke handler and a fetch call: render the options server-side into
 a `<datalist>`:
 
 ```wren
@@ -167,15 +167,16 @@ return <form method="get">
 
 This is the pattern Bialet is built for. Instead of shipping a sort
 function to the client, make sorting a link that re-requests the page
-with a different query param — the server already re-renders on every
+with a different query param: the server already re-renders on every
 request, so there's no extra round trip to justify a JS version:
 
 ```wren
 var sort = Request.get("sort") || "created_at"
 var allowed = ["created_at", "title", "views"]
-if (!allowed.contains(sort)) sort = "created_at"
 
-var posts = `SELECT * FROM posts ORDER BY {{ sort }} DESC`.fetch
+// order() validates the column against the allow-list and the direction, and
+// appends ORDER BY: an unknown column falls back to the first allowed one.
+var posts = `SELECT * FROM posts`.order(sort, "desc", allowed).fetch
 
 return <main>
   <nav>
@@ -190,8 +191,10 @@ return <main>
 ```
 
 Note the sort column is checked against an allow-list before reaching the
-SQL string — interpolating a raw query param into `ORDER BY` is a SQL
-injection hole, allow-list or reject it. See [Security](security.md).
+SQL string: a column name cannot be a `?` placeholder, and interpolating a raw
+query param into `ORDER BY` is a SQL injection hole. Do not put `{{ }}` inside a
+backtick SQL literal either: it is not interpolated there. See
+[Security](security.md).
 
 Pagination and filtering follow the same shape: read query params, adjust
 the SQL, render links to the next state. It's slower to click through
@@ -203,6 +206,6 @@ management, and is indexable by search engines.
 HTML and CSS run out for anything that needs to react to *time* or to
 the *server* without a full page load: live search-as-you-type,
 drag-and-drop reordering, optimistic UI, WebSocket-driven updates. Write
-the JS for those — a single small `<script>` tag, not a framework. The
+the JS for those: a single small `<script>` tag, not a framework. The
 goal isn't zero JavaScript; it's not paying for it where the browser
 already gives it to you for free.

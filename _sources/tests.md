@@ -84,7 +84,7 @@ Keep tests in a file independent of each other, or split them.
 
 Mirror your route files. A route in `hi.wren` gets `_tests/hi.wren`; a todo app
 in `tasks.wren` gets `_tests/tasks.wren`. The directory name is all the runner
-needs — any `_tests/*.wren` file runs, in any order.
+needs: any `_tests/*.wren` file runs, in any order.
 
 ### Arrange, act, assert
 
@@ -461,7 +461,7 @@ unit is hard to reach from outside.
 
 ### Components
 
-Components are plain classes with methods that return HTML — see
+Components are plain classes with methods that return HTML: see
 [Template Classes / Components](template.md). Call them like any other method:
 
 ```wren
@@ -587,7 +587,7 @@ Test.assert(page.status == 200, "the page renders")
 
 `.body` has two roles. With an argument it sets a raw request body; with none it
 reads the response body back after `apply()`. `.body(rawString)` and
-`.post(name, value)` cover the two common bodies — reach for `.fields` /
+`.post(name, value)` cover the two common bodies: reach for `.fields` /
 `.files` only when a test needs a real multipart payload.
 
 > ⚠️ Pitfall: `Fixture` does not run the router and does not follow redirects.
@@ -676,7 +676,7 @@ inherit them.
 | `body` | The request body as sent |
 
 Only matched calls are recorded. An unmatched URL is not stubbed, so it goes to
-the real network with the real timeout — slow tests, flaky failures, and a live
+the real network with the real timeout: slow tests, flaky failures, and a live
 third party receiving your test data.
 
 > ⚠️ Pitfall: an unmatched URL still hits the network. If a test is slow or
@@ -722,8 +722,8 @@ var token = Util.randomString(32)   // same value on every run
 Test.randomSeed()                   // restore the OS CSPRNG
 ```
 
-`randomSeed` makes `Util.randomString` — and the session ids, CSRF tokens and
-tokens built on it — repeatable. Use it when a test needs to know a generated
+`randomSeed` makes `Util.randomString` (and the session ids, CSRF tokens and
+tokens built on it) repeatable. Use it when a test needs to know a generated
 value in advance. Call `Test.randomSeed()` with no argument to restore the OS
 CSPRNG.
 

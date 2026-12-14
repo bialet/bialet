@@ -59,7 +59,7 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'index';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=818dd914"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=49067433"></script>
     <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
@@ -67,7 +67,7 @@
     <link rel="next" title="Why Bialet?" href="why-bialet.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.4" />
+  <meta name="docsearch:version" content="1.4.6" />
   </head>
   
   
@@ -124,7 +124,7 @@
   <!-- Windows: download button -->
   <div id="download-win" class="install__platform">
     <span class="install__label">Install for Windows</span>
-    <a class="sd-sphinx-override sd-btn sd-text-wrap sd-btn-outline-secondary" href="https://github.com/bialet/bialet/releases/download/v1.4.4/bialet-v1.4.4-windows-x86_64.zip">
+    <a class="sd-sphinx-override sd-btn sd-text-wrap sd-btn-outline-secondary" href="https://github.com/bialet/bialet/releases/download/v1.4.6/bialet-v1.4.6-windows-x86_64.zip">
       Download for Windows (.zip)
     </a>
     <p class="install__note">No installation: extract and run.</p>
@@ -140,7 +140,7 @@
 
   <p class="install__more">
     <a href="installation.html">Other platforms, package managers and Docker</a>
-    &middot; v1.4.4
+    &middot; v1.4.6
   </p>
 
 </div>
@@ -268,6 +268,17 @@ yourself. Add JavaScript only if you want it.</p>
 </div>
 </section>
 <hr class="docutils" />
+<section id="a-page-is-a-file">
+<h2>A page is a file<a class="headerlink" href="#a-page-is-a-file" title="Link to this heading">#</a></h2>
+<p>A route is a Wren file at the matching path. Whatever it returns is the
+response body, and HTML literals are escaped for you:</p>
+<div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="c1">// index.wren</span>
+<span class="k">var</span><span class="w"> </span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Request</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="s2">"world"</span>
+<span class="k">return</span><span class="w"> </span><span class="x">&lt;h1&gt;Hello, {{ name }}!&lt;/h1&gt;</span>
+</pre></div>
+</div>
+</section>
+<hr class="docutils" />
 <section id="what-it-costs">
 <h2>What it costs<a class="headerlink" href="#what-it-costs" title="Link to this heading">#</a></h2>
 <div class="note admonition">
@@ -341,9 +352,9 @@ WebSockets, or a package ecosystem. Bialet does not provide them. See
 <h2>Built with Bialet<a class="headerlink" href="#built-with-bialet" title="Link to this heading">#</a></h2>
 <p><a class="reference external" href="https://home.dev.ar/">dev.ar</a> is a free <code class="docutils literal notranslate"><span class="pre">.dev.ar</span></code> subdomain service
 running on Bialet: server-rendered pages, a session login, and a redirect
-dashboard. Over 22 days it served about 160,000 requests — two-thirds of them
-scanner traffic answered with a 403 or 404 — with fewer than 0.1% 5xx
-responses. <a class="reference internal" href="showcase.html"><span class="doc">Built with Bialet</span></a></p>
+dashboard. Over 22 days it served about 160,000 requests. Two-thirds of them
+were scanner traffic, answered with a 403 or 404. Fewer than 0.1% of the
+responses were 5xx. <a class="reference internal" href="showcase.html"><span class="doc">Built with Bialet</span></a></p>
 <div class="hero-actions">
   <a class="sd-sphinx-override sd-btn sd-text-wrap sd-btn-outline-secondary" href="getting-started/index.html">Read the docs</a>
   <a class="hero-actions__link" href="installation.html">All install options</a>

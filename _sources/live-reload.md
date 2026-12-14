@@ -12,7 +12,7 @@ not inherit them.
 
 When enabled, Bialet injects a small polling script into every HTML response.
 The script checks for file changes once per second and reloads the page
-automatically — no browser extensions, no WebSocket server, no extra process.
+automatically: no browser extensions, no WebSocket server, no extra process.
 
 ## Enabling
 
@@ -81,7 +81,7 @@ Bialet uses inotify (on Linux) to watch the app directory for changes. When
 any file is created, modified, or deleted, the version number updates and the
 next poll picks it up.
 
-The Wren VM also reloads automatically on `.wren` file changes — this is
+The Wren VM also reloads automatically on `.wren` file changes: this is
 independent of live reload and happens regardless of the config setting.
 
 Start the server with `--no-watch` to turn the watcher off entirely:
@@ -109,9 +109,54 @@ app tree and every restart starts clean:
 bialet dev --no-db /path/to/site
 ```
 
-SQL still works for the duration of the run — migrations, cron, sessions and
-uploads included — so a page can create a throwaway table and read it back
+SQL still works for the duration of the run (migrations, cron, sessions and
+uploads included), so a page can create a throwaway table and read it back
 while the server lives. See [Options](usage.md#options) for the details.
+
+## Regenerating a file on change
+
+Most apps need nothing here: a hand-written `style.css` and a small `app.js` are
+static files, and Bialet serves them. When an asset is *generated* from sources
+(a concatenated stylesheet, a script bundle, a Sass build), `-R`/`--watch-run`
+runs the generator for you, so `bialet dev` is still the only command:
+
+```bash
+bialet dev -R _scripts/minificar-css -S 'css/site.min.css' .
+```
+
+`--watch-run` runs the command once at startup and again whenever a file in the
+app directory changes. The startup run happens before the browser opens, so a
+generated file is in place for the first request instead of 404ing until the
+next save. It is a watcher option, not a `dev` one: a plain `bialet` start runs
+it too, and with `--no-watch` only the startup run happens.
+
+`--watch-skip` names the paths whose changes are not changes: they do not run
+the command and do not bump `/_livereload`. Without it, a command that writes
+its output inside the app tree would reload the page, the page would ask for
+that output, and the command would write it again: a reload loop once per
+second. Several paths go in one comma-separated list
+(`-S 'css/site.min.css,js/app.min.js'`), and `*` crosses `/`, so `-S '*.min.css'`
+covers every directory.
+
+The command runs with the directory Bialet was started from as its working
+directory, not necessarily the app root (`bialet dev /path/to/app` from
+elsewhere keeps your shell's directory), so give the script a path that works
+from there or an absolute one. Its output goes to the terminal (and to `-l`).
+A non-zero exit is reported as `Watch command failed ...` and the server keeps
+serving the previous files: a broken generator must not take the server down.
+
+One save reaches the watcher as a burst of events, so the command is coalesced
+to at most one run per 250 ms. The window is leading-edge: it starts when a run
+starts, so a second save that lands inside it is picked up by the next change
+rather than rebuilt twice. Make the generator cheap and idempotent anyway:
+write the output only when its content changed (`cmp` plus `mv`), so a save
+burst does not rewrite the file at all.
+
+> ⚠️ Pitfall: `--watch-run` runs a shell command whenever a file changes. It is
+> a dev-machine option: do not put it in a systemd unit, a container start
+> command, or anything else that serves real users. Use `--no-watch` there.
+
+See [Templates](template.md) for the generated-stylesheet recipe.
 
 ## Limitations
 

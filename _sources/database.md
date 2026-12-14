@@ -14,7 +14,7 @@ For production, enable Write-Ahead Logging with the `-w` flag to allow
 concurrent reads and writes without blocking. See the
 [Deployment Guide](sqlite-wal-mode-production) for details.
 
-To keep the database out of the app tree — a static site, a local preview — start
+To keep the database out of the app tree (a static site, a local preview), start
 with `-n` / `--no-db`. Bialet uses a throwaway file in the system temp directory
 and unlinks it on exit. See [Options](usage.md#options).
 
@@ -58,9 +58,18 @@ All methods receive the following parameters:
 
 - `()`: No parameters.
 - `(params)`: An array of parameters.
-- `(param1)`: Any non array parameter is converted to String.
-- `(param1, param2)`: Convert all parameters to String.
+- `(param1)`: Any non-array parameter is bound as one value.
+- `(param1, param2)`: Bind each parameter in order.
 - `(param1, ..., param7)`: Up to seven positional parameters.
+
+Null and Bool bind as SQL NULL and 0/1, a Wren Num binds as INTEGER when it is
+integral and REAL otherwise, and a String binds as text. Values that are not
+one of those (a Date, an HtmlNode) are stringified with `toString`. Results come
+back as text: convert with `Num.fromString(row["count"])`.
+
+The number of parameters must match the number of `?` placeholders. A mismatch
+is an error instead of binding nothing, which used to leave every placeholder
+NULL.
 
 Methods accept at most **seven** positional parameters. More than seven must be
 passed as an array (`([param1, ..., param8])`).
@@ -88,7 +97,7 @@ var name = `SELECT name FROM users WHERE id = ?`.val(id)
 // Give the current day of the year
 var day = `SELECT strftime('%j', 'now')`.toNum
 
-// Save a Map to a table — INSERT if no id, UPDATE if id present
+// Save a Map to a table: INSERT if no id, UPDATE if id present
 var id = `users`.save({"name": "John", "email": "john@example.com"})
 ```
 
@@ -106,7 +115,8 @@ var total = 0
 
 ## Safe Sorting with .order()
 
-The `.order()` method provides a safe way to add ORDER BY clauses to your queries by validating column names against an allowed list and normalizing the sort direction.
+The `.order()` method adds ORDER BY clauses safely. It validates column names
+against an allowed list and normalizes the sort direction.
 
 ```wren
 order(column, direction, allowedColumns)
@@ -130,11 +140,9 @@ var allowedSorts = ["id", "name", "email", "created_at"]
 var sortCol = Request.get("sort") ? Request.get("sort") : "id"
 var sortDir = Request.get("order") ? Request.get("order") : "asc"
 
-var users = `SELECT * FROM users`
-  .order(sortCol, sortDir, allowedSorts)
-  .fetch
+var users = `SELECT * FROM users`.order(sortCol, sortDir, allowedSorts).fetch
 
-// Combined with filtering — see Optional Filters Without Concatenation below
+// Combined with filtering: see Optional Filters Without Concatenation below
 // for why the WHERE clause is written this way
 var search = Request.get("search") ? Request.get("search") : ""
 var users = `
@@ -143,18 +151,15 @@ var users = `
 `.order(sortCol, sortDir, allowedSorts).fetch([search, search])
 
 // With limit for pagination
-var topUsers = `SELECT * FROM users`
-  .order("score", "desc", ["score", "created_at"], 10)
-  .fetch
+var topUsers = `SELECT * FROM users`.order("score", "desc", ["score", "created_at"], 10).fetch
 
 // Invalid columns are rejected
-var users = `SELECT * FROM users`
-  .order("malicious_col", "desc", ["id", "name"])
-  .fetch
+var users = `SELECT * FROM users`.order("malicious_col", "desc", ["id", "name"]).fetch
 // Will use "id" instead of "malicious_col"
 ```
 
-This method is especially useful for REST APIs where sort parameters come from user input, preventing SQL injection through column name manipulation. For paginating sorted results, combine with `LIMIT`/`OFFSET` as shown in the [Pagination](#pagination) section.
+This method is especially useful for REST APIs. Sort parameters there come from
+user input, and the allowed list prevents SQL injection through column names. For paginating sorted results, combine with `LIMIT`/`OFFSET` as shown in the [Pagination](#pagination) section.
 
 (optional-filters)=
 
@@ -174,7 +179,7 @@ var users = `
 `.fetch(search, search)
 ```
 
-The same technique works with a boolean flag instead of an empty string —
+The same technique works with a boolean flag instead of an empty string:
 useful for a tri-state filter like "all / active / completed":
 
 ```wren
@@ -205,7 +210,7 @@ var users = `
 `.fetch([name, name, minAge, minAge])
 ```
 
-The query stays static regardless of how many filters are active — safe from
+The query stays static regardless of how many filters are active: safe from
 injection, and readable as a single SQL statement instead of a string built
 up in pieces.
 
@@ -213,7 +218,8 @@ up in pieces.
 
 ## Pagination
 
-Use `LIMIT` and `OFFSET` with parameterized queries to paginate results. Always pass `LIMIT` and `OFFSET` as `?` placeholders — never concatenate them into the query string — to prevent SQL injection through user-controlled numeric values.
+Use `LIMIT` and `OFFSET` with parameterized queries to paginate results. Always pass them as `?` placeholders, never concatenate them into the query
+string. That prevents SQL injection through user-controlled numbers.
 
 Count total rows separately when you need metadata like total pages:
 
@@ -246,12 +252,12 @@ Response.json({
 For a quick "top N" query without counting, use `.order()` with its optional limit parameter instead of manual `LIMIT`/`OFFSET`:
 
 ```wren
-var topUsers = `SELECT * FROM users`
-  .order("score", "desc", ["score", "created_at"], 10)
-  .fetch
+var topUsers = `SELECT * FROM users`.order("score", "desc", ["score", "created_at"], 10).fetch
 ```
 
-See [Safe Sorting](#safe-sorting-with-order) for the full `.order()` API, which validates sort columns against an allowed list — essential when sort parameters come from user input.
+See [Safe Sorting](#safe-sorting-with-order) for the full `.order()` API. It
+validates sort columns against an allowed list, which matters when they come
+from user input.
 
 (mapping-results-to-domain-classes)=
 
@@ -262,7 +268,7 @@ The method calls `Class.new(row)` for each row, where `row` is a Map whose
 keys are column names and values are the column values returned by the query.
 
 The constructor receives the Map and assigns fields. Each key in the Map
-is a column name — the constructor reads the values it needs by name. See
+is a column name: the constructor reads the values it needs by name. See
 [Model Requirements](#model-requirements) for the conventions classes must
 follow.
 
@@ -279,19 +285,19 @@ class User {
   email { _email }
 }
 
-// Single result — returns a class instance or null
+// Single result: returns a class instance or null
 var user = `SELECT * FROM users WHERE id = ?`.first(1).to(User)
 
-// Multiple results — returns a List of class instances
+// Multiple results: returns a List of class instances
 var users = `SELECT * FROM users`.fetch.to(User)
 ```
 
 The `.to(Class)` method works on:
 
-- `.first()` results — calls `Class.new(map)`, returns the instance or null
-- `.fetch()` results — maps each row through `Class.new(row)`, returns a List
-- Any Map directly — `someMap.to(User)` creates a single instance
-- Any List of Maps — `listOfMaps.to(User)` creates a List of instances
+- `.first()` results: calls `Class.new(map)`, returns the instance or null
+- `.fetch()` results: maps each row through `Class.new(row)`, returns a List
+- Any Map directly: `someMap.to(User)` creates a single instance
+- Any List of Maps: `listOfMaps.to(User)` creates a List of instances
 
 (insert-and-update)=
 
@@ -301,19 +307,38 @@ Use `save()` on a table name to persist an object. The method inspects the
 `id` field:
 
 - **No `id`** → INSERT (creates a new row)
-- **Has `id`** → UPDATE (replaces the existing row)
+- **Has `id`** → UPSERT on the primary key (updates the existing row)
 
 `save()` works with both Map objects and class instances. It returns the
 row id.
 
+With an `id`, the write is `INSERT ... ON CONFLICT(id) DO UPDATE`: only the
+columns in the value are changed, and every other column keeps its value. The
+older implementation used `REPLACE INTO`, which deletes the conflicting row
+first, so columns not present in the map were reset to their defaults and
+`ON DELETE CASCADE` foreign keys fired.
+
+Without an `id`, a column that violates a `UNIQUE` constraint raises the
+constraint error instead of replacing the row that already holds the value.
+Handle that case explicitly, or look the row up first:
+
 ```wren
-// INSERT — new object, no id
-var user = new User()
+var existing = `SELECT * FROM users WHERE email = ?`.first(email)
+if (existing != null) {
+  // update the row the email belongs to, or show "email already in use"
+} else {
+  `users`.save({"email": email, "name": name})
+}
+```
+
+```wren
+// INSERT: new object, no id
+var user = User.new()
 user.name = "John"
 user.email = "john@example.com"
 var id = `users`.save(user)
 
-// UPDATE — fetch existing, modify, save
+// UPDATE: fetch existing, modify, save
 var user = `SELECT * FROM users WHERE id = ?`.first(1).to(User)
 user.name = "John Doe"
 `users`.save(user)
@@ -330,7 +355,7 @@ var id = `INSERT INTO users (name, email) VALUES (?, ?)`.query("John", "john@exa
 ## Model Requirements
 
 Classes used with `.to(Class)` and `save()` must follow two conventions.
-These are Bialet requirements — Wren itself imposes no such rules.
+These are Bialet requirements: Wren itself imposes no such rules.
 
 **The constructor must accept a Map.** `.to(Class)` calls `Class.new(row)`,
 passing the row data as a Map whose keys are column names. The constructor
@@ -353,7 +378,7 @@ methods, not fields. A method does not participate in persistence and can be
 used freely for business logic.
 
 ```wren
-// Wrong — "area" is a field, save() would try to write it as a column
+// Wrong: "area" is a field, save() would try to write it as a column
 class Rectangle {
   construct new(data) {
     _width = data["width"]
@@ -362,7 +387,7 @@ class Rectangle {
   }
 }
 
-// Correct — area() is a method, not persisted
+// Correct: area() is a method, not persisted
 class Rectangle {
   construct new(data) {
     _width = data["width"]
@@ -375,12 +400,12 @@ class Rectangle {
 
 > ⚠️ Pitfall: `save()` on a class instance persists exactly one value per
 > underlying field (`_width`, `_height`, ...), in the order those fields are
-> first referenced in the class body — **not** one per getter. In practice
+> first referenced in the class body, **not** one per getter. In practice
 > this means every real table column needs a corresponding field, or
 > `save()` fails with a SQLite error like `table users has 5 columns but 3
 > values were supplied`. The safest way to guarantee this is to define a
 > getter for *every* column, even ones you don't otherwise need to read
-> (`createdAt { _createdAt }` is enough — you don't have to assign
+> (`createdAt { _createdAt }` is enough: you don't have to assign
 > `_createdAt` in the constructor for it to count towards the field total,
 > though it will insert as `null` if you never do). Add a new column later
 > and forget its getter, and every `save()` on that class starts failing.
@@ -405,13 +430,13 @@ NULL.
 `.first()`), all values are returned as **strings**. Use the following methods
 for numeric access:
 
-- `.toNum()` — returns the first column value as a number. Most common for
+- `.toNum()`: returns the first column value as a number. Most common for
   `COUNT(*)`, `SUM()`, and other aggregate queries. A NULL result (for example
   `MAX()` over an empty table) and a non-numeric value become `0`, so it is
   safe to do arithmetic on the result. A raw column from `.first()` is still
   `null`; use `COALESCE(...)` in SQL if you add to it directly.
-- `.val()` + `Num.fromString()` — manually convert a string column to a number
-- `.toBool()` — returns the first column value as a boolean
+- `.val()` + `Num.fromString()`: manually convert a string column to a number
+- `.toBool()`: returns the first column value as a boolean
 
 ```wren
 var count = `SELECT COUNT(*) as c FROM votes`.toNum    // returns a number
@@ -462,7 +487,7 @@ rows. See [Testing in Bialet](tests.md#database-isolation).
 
 > ⚠️ Pitfall: the SQL argument must be a backtick query literal, not a
 > double-quoted string. A Wren double-quoted string cannot span lines, so a real
-> newline inside one fails with `Unterminated string.` — and it usually reports
+> newline inside one fails with `Unterminated string.`, and it usually reports
 > a second `Expect ')' after arguments.` at the next line, because the call is
 > left incomplete.
 
@@ -545,7 +570,7 @@ applied migration logs:
 Warning: migration 'Add note' changed after it was applied; the new SQL will not run.
 ```
 
-The SQL does not run again — running an edited migration on a database that
+The SQL does not run again: running an edited migration on a database that
 already holds the first version's effects is unsafe. The hash covers the SQL
 exactly as written, so whitespace and comment edits are detected too. A `Fn`
 callback has no SQL text and stores no hash, so editing a callback is not

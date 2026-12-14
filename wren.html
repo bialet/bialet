@@ -11,10 +11,10 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://bialet.dev/wren.html" />
 <meta property="og:site_name" content="Bialet" />
-<meta property="og:description" content="Wren is a small object-oriented scripting language. See the full documentation at wren.io. Bialet embeds a heavily modified dialect of Wren. The syntax itself has been extended — not through librar..." />
+<meta property="og:description" content="Wren is a small object-oriented scripting language. See the full documentation at wren.io. Bialet embeds a heavily modified dialect of Wren. The syntax itself has been extended (not through librari..." />
 <meta property="og:image" content="https://bialet.dev/_static/og-image.png" />
 <meta property="og:image:alt" content="Bialet" />
-<meta name="description" content="Wren is a small object-oriented scripting language. See the full documentation at wren.io. Bialet embeds a heavily modified dialect of Wren. The syntax itself has been extended — not through librar..." />
+<meta name="description" content="Wren is a small object-oriented scripting language. See the full documentation at wren.io. Bialet embeds a heavily modified dialect of Wren. The syntax itself has been extended (not through librari..." />
 
     <title>Wren Language Guide &#8212; Bialet</title>
   
@@ -58,7 +58,7 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'wren';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=818dd914"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=49067433"></script>
     <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
@@ -67,7 +67,7 @@
     <link rel="prev" title="Editor Support" href="editor-support.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.4" />
+  <meta name="docsearch:version" content="1.4.6" />
   </head>
   
   
@@ -524,7 +524,7 @@
 <p>Wren is a small object-oriented scripting language. See the full documentation
 at <a class="reference external" href="https://wren.io">wren.io</a>.</p>
 <p>Bialet embeds a heavily modified dialect of Wren. The syntax itself has been
-extended — not through libraries, but directly in the parser — to support native
+extended (not through libraries, but directly in the parser) to support native
 SQL queries and rich string interpolation:</p>
 <ul class="simple">
 <li><p>Native queries: <code class="docutils literal notranslate"><span class="pre">var</span> <span class="pre">users</span> <span class="pre">=</span> <span class="pre">`SELECT</span> <span class="pre">*</span> <span class="pre">FROM</span> <span class="pre">users`.fetch</span></code> compiles into a
@@ -548,7 +548,7 @@ Bialet dialect as its own thing.</p>
 <span class="w">  </span><span class="n">name</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="vi">_data</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span><span class="w"> </span><span class="p">}</span>
 <span class="p">}</span>
 
-<span class="c1">// Methods return the last expression — no `return` needed</span>
+<span class="c1">// Methods return the last expression: no `return` needed</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Math</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">square</span><span class="p">(</span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="p">}</span>
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">foo</span><span class="w"> </span><span class="p">{</span>
@@ -624,7 +624,7 @@ whole surface fits on this page.</p>
 <p>Lua embeds just as easily and has a larger ecosystem, but its tables make
 classes and HTML templating a build-your-own exercise. A JavaScript engine
 brings a parser, a JIT, and a garbage collector that application code can
-reach — a large attack surface for a server that is supposed to be one 3.7 MB
+reach: a large attack surface for a server that is supposed to be one 3.7 MB
 binary. PHP would mean deploying a runtime and a web server again, which is the
 stack Bialet exists to remove. Wren was the smallest language with real class
 syntax and a clean C embedding API.</p>
@@ -690,7 +690,7 @@ syntax and a clean C embedding API.</p>
 </tbody>
 </table>
 </div>
-<p>Two Wren differences surprise people most. Only <code class="docutils literal notranslate"><span class="pre">false</span></code> and <code class="docutils literal notranslate"><span class="pre">null</span></code> are false —
+<p>Two Wren differences surprise people most. Only <code class="docutils literal notranslate"><span class="pre">false</span></code> and <code class="docutils literal notranslate"><span class="pre">null</span></code> are false:
 <code class="docutils literal notranslate"><span class="pre">0</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> are true. And a method returns its last expression, so <code class="docutils literal notranslate"><span class="pre">return</span></code> is
 only needed for an early exit. Both are covered in the <a class="reference internal" href="#quick-guide">Quick
 Guide</a> above.</p>
@@ -724,7 +724,7 @@ with Wren syntax outside of Bialet:</p>
 </div>
 <p>All numbers are 64-bit floats (IEEE 754). Arithmetic: <code class="docutils literal notranslate"><span class="pre">+</span></code>, <code class="docutils literal notranslate"><span class="pre">-</span></code>, <code class="docutils literal notranslate"><span class="pre">*</span></code>, <code class="docutils literal notranslate"><span class="pre">/</span></code>, <code class="docutils literal notranslate"><span class="pre">%</span></code>,
 plus bitwise <code class="docutils literal notranslate"><span class="pre">&amp;</span></code>, <code class="docutils literal notranslate"><span class="pre">|</span></code>, <code class="docutils literal notranslate"><span class="pre">^</span></code>, <code class="docutils literal notranslate"><span class="pre">~</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;&lt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&gt;&gt;</span></code>.</p>
-<p>Convert strings to numbers with <code class="docutils literal notranslate"><span class="pre">Num.fromString()</span></code> — essential in Bialet since
+<p>Convert strings to numbers with <code class="docutils literal notranslate"><span class="pre">Num.fromString()</span></code>: essential in Bialet since
 database values come back as strings:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">var</span><span class="w"> </span><span class="n">votes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Num</span><span class="o">.</span><span class="n">fromString</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"votes"</span><span class="p">])</span>
 </pre></div>
@@ -748,10 +748,10 @@ Split on a delimiter (<code class="docutils literal notranslate"><span class="pr
 arithmetic.</p>
 </div></blockquote>
 <blockquote>
-<div><p>⚠️ Pitfall: strings don’t implement <code class="docutils literal notranslate"><span class="pre">&lt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;=</span></code>, or <code class="docutils literal notranslate"><span class="pre">&gt;=</span></code> —
+<div><p>⚠️ Pitfall: strings don’t implement <code class="docutils literal notranslate"><span class="pre">&lt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;=</span></code>, or <code class="docutils literal notranslate"><span class="pre">&gt;=</span></code>:
 <code class="docutils literal notranslate"><span class="pre">&quot;a&quot;</span> <span class="pre">&lt;</span> <span class="pre">&quot;b&quot;</span></code> raises <code class="docutils literal notranslate"><span class="pre">String</span> <span class="pre">does</span> <span class="pre">not</span> <span class="pre">implement</span> <span class="pre">'&lt;(_)'.</span></code>. Only <code class="docutils literal notranslate"><span class="pre">==</span></code> and
 <code class="docutils literal notranslate"><span class="pre">!=</span></code> work directly. To sort or compare strings by value (e.g.
-<code class="docutils literal notranslate"><span class="pre">&quot;YYYY-MM-DD&quot;</span></code> dates as text), convert to a comparable number first —
+<code class="docutils literal notranslate"><span class="pre">&quot;YYYY-MM-DD&quot;</span></code> dates as text), convert to a comparable number first:
 for dates, a Julian day number; for single characters, <code class="docutils literal notranslate"><span class="pre">.codePoints</span></code>
 gives you comparable <code class="docutils literal notranslate"><span class="pre">Num</span></code>s you can rebuild with
 <code class="docutils literal notranslate"><span class="pre">String.fromCodePoint(n)</span></code>.</p>
@@ -774,7 +774,7 @@ so missing data renders as empty output instead of crashing the request. On
 <li><p><code class="docutils literal notranslate"><span class="pre">null.toNum</span></code> returns <code class="docutils literal notranslate"><span class="pre">0</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">null.toBool</span></code> returns <code class="docutils literal notranslate"><span class="pre">false</span></code></p></li>
 </ul>
-<p>Any other method call on <code class="docutils literal notranslate"><span class="pre">null</span></code> still throws — <code class="docutils literal notranslate"><span class="pre">Null</span> <span class="pre">does</span> <span class="pre">not</span> <span class="pre">implement</span> <span class="pre">'x'.</span></code>
+<p>Any other method call on <code class="docutils literal notranslate"><span class="pre">null</span></code> still throws: <code class="docutils literal notranslate"><span class="pre">Null</span> <span class="pre">does</span> <span class="pre">not</span> <span class="pre">implement</span> <span class="pre">'x'.</span></code>
 For example <code class="docutils literal notranslate"><span class="pre">null.get(&quot;key&quot;)</span></code> is a runtime error. Use the safe methods above, or
 a <code class="docutils literal notranslate"><span class="pre">||</span> <span class="pre">default</span></code> fallback, in templates. The default form is on <code class="docutils literal notranslate"><span class="pre">Map</span></code>:
 <code class="docutils literal notranslate"><span class="pre">map.get(&quot;key&quot;,</span> <span class="pre">fallback)</span></code>, not on a null value.</p>
@@ -819,7 +819,7 @@ default only when the key is missing, so a stored <code class="docutils literal 
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
 <span class="w">  </span><span class="k">var</span><span class="w"> </span><span class="n">inside</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"visible here"</span>
 <span class="p">}</span>
-<span class="c1">// System.print(inside) — ERROR, not accessible</span>
+<span class="c1">// System.print(inside): ERROR, not accessible</span>
 </pre></div>
 </div>
 <p>Closures capture variables from enclosing scopes:</p>
@@ -856,7 +856,7 @@ default only when the key is missing, so a stored <code class="docutils literal 
 </section>
 <section id="for">
 <h3>For<a class="headerlink" href="#for" title="Link to this heading">#</a></h3>
-<p>Wren’s <code class="docutils literal notranslate"><span class="pre">for</span></code> iterates over any sequence — lists, maps, ranges, strings:</p>
+<p>Wren’s <code class="docutils literal notranslate"><span class="pre">for</span></code> iterates over any sequence: lists, maps, ranges, strings:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">item</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="p">[</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="mf">3</span><span class="p">])</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="nc">System</span><span class="o">.</span><span class="n">print</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
 <span class="p">}</span>
@@ -869,8 +869,8 @@ default only when the key is missing, so a stored <code class="docutils literal 
 </section>
 <section id="ternary-conditional">
 <h3>Ternary (Conditional)<a class="headerlink" href="#ternary-conditional" title="Link to this heading">#</a></h3>
-<p>Wren doesn’t have <code class="docutils literal notranslate"><span class="pre">?:</span></code> as a dedicated operator. But <code class="docutils literal notranslate"><span class="pre">if</span></code>/<code class="docutils literal notranslate"><span class="pre">else</span></code> is an expression
-— the condition with a <code class="docutils literal notranslate"><span class="pre">?</span></code> prefix:</p>
+<p>Wren doesn’t have <code class="docutils literal notranslate"><span class="pre">?:</span></code> as a dedicated operator. But <code class="docutils literal notranslate"><span class="pre">if</span></code>/<code class="docutils literal notranslate"><span class="pre">else</span></code> is an expression:
+the condition with a <code class="docutils literal notranslate"><span class="pre">?</span></code> prefix:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">var</span><span class="w"> </span><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">totalVotes</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="s2">"active"</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="s2">"empty"</span>
 </pre></div>
 </div>
@@ -897,8 +897,8 @@ default only when the key is missing, so a stored <code class="docutils literal 
 <p>The parameter list uses pipe syntax: <code class="docutils literal notranslate"><span class="pre">|a,</span> <span class="pre">b|</span></code>.</p>
 <section id="closures-as-blocks">
 <h3>Closures as Blocks<a class="headerlink" href="#closures-as-blocks" title="Link to this heading">#</a></h3>
-<p>Wren has a sugary shorthand for closures passed as the last argument to a method
-— called a <em>block argument</em>:</p>
+<p>Wren has a sugary shorthand for closures passed as the last argument to a method:
+called a <em>block argument</em>:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="p">[</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="mf">3</span><span class="p">]</span><span class="o">.</span><span class="n">map</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">|</span><span class="n">n</span><span class="o">|</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">2</span><span class="w"> </span><span class="p">}</span><span class="w">          </span><span class="c1">// [2, 4, 6]</span>
 
 <span class="n">items</span><span class="o">.</span><span class="n">where</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">|</span><span class="n">item</span><span class="o">|</span><span class="w"> </span><span class="n">item</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="kc">null</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// filter in place</span>
@@ -908,7 +908,7 @@ default only when the key is missing, so a stored <code class="docutils literal 
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="n">items</span><span class="o">.</span><span class="n">where</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">|</span><span class="vi">_</span><span class="o">|</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">}</span>
 </pre></div>
 </div>
-<p>This is the same <code class="docutils literal notranslate"><span class="pre">Fn</span></code> you’d create with <code class="docutils literal notranslate"><span class="pre">Fn.new</span></code> — just more readable when
+<p>This is the same <code class="docutils literal notranslate"><span class="pre">Fn</span></code> you’d create with <code class="docutils literal notranslate"><span class="pre">Fn.new</span></code>, more readable when
 chaining.</p>
 </section>
 </section>
@@ -988,7 +988,7 @@ to signal they’re internal:</p>
 <p>This is Wren’s most distinctive feature and the one that makes Bialet code
 unusually compact.</p>
 <p>A block (method body or class body) that ends with an expression returns that
-expression automatically — no <code class="docutils literal notranslate"><span class="pre">return</span></code> keyword needed:</p>
+expression automatically: no <code class="docutils literal notranslate"><span class="pre">return</span></code> keyword needed:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">Poll</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="k">construct</span><span class="w"> </span><span class="n">new</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="vi">_opts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span>
@@ -998,13 +998,13 @@ expression automatically — no <code class="docutils literal notranslate"><span
 <span class="w">  </span><span class="n">options</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="vi">_opts</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="p">(</span><span class="vi">_opts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`SELECT * FROM poll`</span><span class="o">.</span><span class="n">fetch</span><span class="p">)</span><span class="w"> </span><span class="p">}</span>
 
 <span class="w">  </span><span class="c1">// Multi-statement method: performs a side effect (UPDATE), clears cache.</span>
-<span class="w">  </span><span class="c1">// Last expression (_opts = null) evaluates to null — no return needed.</span>
+<span class="w">  </span><span class="c1">// Last expression (_opts = null) evaluates to null: no return needed.</span>
 <span class="w">  </span><span class="n">vote</span><span class="p">(</span><span class="n">opt</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="sb">`UPDATE poll SET votes = votes + 1 WHERE id = ?`</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="n">opt</span><span class="p">)</span>
 <span class="w">    </span><span class="vi">_opts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span>
 <span class="w">  </span><span class="p">}</span>
 
-<span class="w">  </span><span class="c1">// Reduce over cached options — reads like a description, not plumbing</span>
+<span class="w">  </span><span class="c1">// Reduce over cached options: reads like a description, not plumbing</span>
 <span class="w">  </span><span class="n">totalVotes</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">options</span><span class="o">.</span><span class="n">reduce</span><span class="p">(</span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">|</span><span class="n">sum</span><span class="p">,</span><span class="w"> </span><span class="n">opt</span><span class="o">|</span><span class="w"> </span><span class="n">sum</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">votes_</span><span class="p">(</span><span class="n">opt</span><span class="p">)</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
 
 <span class="w">  </span><span class="c1">// Ternary in a single expression</span>
@@ -1014,28 +1014,28 @@ expression automatically — no <code class="docutils literal notranslate"><span
 <span class="p">}</span>
 </pre></div>
 </div>
-<p>This is a complete domain class. No ORM, no annotations, no configuration — just
+<p>This is a complete domain class. No ORM, no annotations, no configuration:
 Wren methods that express the logic directly.</p>
 <section id="same-line-vs-next-line">
 <h3>Same line vs. next line<a class="headerlink" href="#same-line-vs-next-line" title="Link to this heading">#</a></h3>
 <p>The implicit return applies when the expression starts on the same line as the
 opening <code class="docutils literal notranslate"><span class="pre">{</span></code>, or when the body starts with an HTML literal on the next line:
 HTML is never a statement, so it is the body’s value. Any other body that
-starts on a following line is a statement body — each statement runs, the last
+starts on a following line is a statement body: each statement runs, the last
 value is discarded, and the method returns <code class="docutils literal notranslate"><span class="pre">null</span></code>:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">Shape</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="c1">// Expression body — starts on the `{` line, the value is returned</span>
+<span class="w">  </span><span class="c1">// Expression body: starts on the `{` line, the value is returned</span>
 <span class="w">  </span><span class="n">area</span><span class="p">(</span><span class="n">w</span><span class="p">,</span><span class="w"> </span><span class="n">h</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">w</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">h</span><span class="w"> </span><span class="p">}</span>
 
-<span class="w">  </span><span class="c1">// Same for HTML — may also start on the next line</span>
+<span class="w">  </span><span class="c1">// Same for HTML: may also start on the next line</span>
 <span class="w">  </span><span class="n">badge</span><span class="p">(</span><span class="n">label</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="x">&lt;span class="badge"&gt;</span><span class="si">{{</span><span class="w"> </span><span class="n">label</span><span class="w"> </span><span class="si">}}</span><span class="x">&lt;/span&gt;</span><span class="w"> </span><span class="p">}</span>
 
-<span class="w">  </span><span class="c1">// Expression moved to the next line — computes then discards, returns null</span>
+<span class="w">  </span><span class="c1">// Expression moved to the next line: computes then discards, returns null</span>
 <span class="w">  </span><span class="n">brokenArea</span><span class="p">(</span><span class="n">w</span><span class="p">,</span><span class="w"> </span><span class="n">h</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="n">w</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">h</span>
 <span class="w">  </span><span class="p">}</span>
 
-<span class="w">  </span><span class="c1">// Statement body — runs the query, returns null unless you `return`</span>
+<span class="w">  </span><span class="c1">// Statement body: runs the query, returns null unless you `return`</span>
 <span class="w">  </span><span class="n">increment</span><span class="p">(</span><span class="n">id</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="sb">`UPDATE votes SET n = n + 1 WHERE id = ?`</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="n">id</span><span class="p">)</span>
 <span class="w">  </span><span class="p">}</span>
@@ -1069,7 +1069,7 @@ now warns once per file; <code class="docutils literal notranslate"><span class=
 <span class="p">}</span><span class="o">.</span><span class="n">toList</span><span class="w">  </span><span class="c1">// -&gt; the actual filtered list</span>
 </pre></div>
 </div>
-<p>A single-expression block (<code class="docutils literal notranslate"><span class="pre">{</span> <span class="pre">|x|</span> <span class="pre">x</span> <span class="pre">*</span> <span class="pre">2</span> <span class="pre">}</span></code>) is unaffected — implicit
+<p>A single-expression block (<code class="docutils literal notranslate"><span class="pre">{</span> <span class="pre">|x|</span> <span class="pre">x</span> <span class="pre">*</span> <span class="pre">2</span> <span class="pre">}</span></code>) is unaffected: implicit
 return always works there, and equally when the body is an HTML literal on
 the next line.</p>
 </div></blockquote>
@@ -1086,7 +1086,7 @@ the next line.</p>
 </pre></div>
 </div>
 <p>Bialet’s template system leans on this: a template function is typically a
-single-expression method whose body is an HTML string block — no <code class="docutils literal notranslate"><span class="pre">return</span></code>
+single-expression method whose body is an HTML string block: no <code class="docutils literal notranslate"><span class="pre">return</span></code>
 clutter.</p>
 </section>
 </section>
@@ -1120,10 +1120,10 @@ write:</p>
 <span class="p">&lt;/</span><span class="nt">main</span><span class="p">&gt;</span>
 </pre></div>
 </div>
-<p>The <code class="docutils literal notranslate"><span class="pre">&lt;main&gt;...&lt;/main&gt;</span></code> is a string expression — Bialet transforms HTML inline
+<p>The <code class="docutils literal notranslate"><span class="pre">&lt;main&gt;...&lt;/main&gt;</span></code> is a string expression: Bialet transforms HTML inline
 blocks into string literals with <code class="docutils literal notranslate"><span class="pre">%(...)</span></code> interpolation. <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code> is syntactic
 sugar for <code class="docutils literal notranslate"><span class="pre">%(...)</span></code> inside HTML blocks.</p>
-<p>The result is a seamless flow between HTML markup and Wren logic. Iterate over
+<p>The result is a single flow: HTML markup and Wren logic in one place. Iterate over
 database rows and emit <code class="docutils literal notranslate"><span class="pre">&lt;li&gt;</span></code> tags without context-switching to a separate
 template language. See the <a class="reference internal" href="template.html"><span class="std std-doc">Templates</span></a> guide for the full template
 system including layout patterns, partials, and the <code class="docutils literal notranslate"><span class="pre">_app.wren</span></code> convention.</p>
@@ -1202,7 +1202,7 @@ semantics: <code class="docutils literal notranslate"><span class="pre">null</sp
 range) are blank, while <code class="docutils literal notranslate"><span class="pre">false</span></code> and <code class="docutils literal notranslate"><span class="pre">0</span></code> are values and are not. <code class="docutils literal notranslate"><span class="pre">isEmpty</span></code> stays
 the zero-elements check: <code class="docutils literal notranslate"><span class="pre">&quot;</span>&#160;&#160; <span class="pre">&quot;.isEmpty</span></code> is <code class="docutils literal notranslate"><span class="pre">false</span></code> but <code class="docutils literal notranslate"><span class="pre">&quot;</span>&#160;&#160; <span class="pre">&quot;.isBlank</span></code> is
 <code class="docutils literal notranslate"><span class="pre">true</span></code>. Guard a missing <code class="docutils literal notranslate"><span class="pre">Request.post</span></code> result with <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">(value.isBlank)</span></code> instead
-of <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">(!value)</span></code> — the latter also matches <code class="docutils literal notranslate"><span class="pre">false</span></code> and misses <code class="docutils literal notranslate"><span class="pre">&quot;</span>&#160;&#160; <span class="pre">&quot;</span></code>.</p>
+of <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">(!value)</span></code>: the latter also matches <code class="docutils literal notranslate"><span class="pre">false</span></code> and misses <code class="docutils literal notranslate"><span class="pre">&quot;</span>&#160;&#160; <span class="pre">&quot;</span></code>.</p>
 <p>The <code class="docutils literal notranslate"><span class="pre">.to(Class)</span></code> method on Sequence and Map is especially useful with database
 results:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="k">var</span><span class="w"> </span><span class="n">posts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`SELECT * FROM posts`</span><span class="o">.</span><span class="n">fetch</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="nc">Post</span><span class="p">)</span>
@@ -1302,7 +1302,7 @@ replays and seeded dice rolls. Methods:</p>
 differs from upstream Wren.</p>
 <section id="no-concurrency">
 <h3>No Concurrency<a class="headerlink" href="#no-concurrency" title="Link to this heading">#</a></h3>
-<p>Bialet is single-threaded per request. Each HTTP request gets a fresh Wren VM —
+<p>Bialet is single-threaded per request. Each HTTP request gets a fresh Wren VM:
 created when the request arrives, destroyed after the response is sent. There is
 no shared state between requests (use <a class="reference internal" href="database.html"><span class="std std-doc">SQLite</span></a> or
 <a class="reference internal" href="reference.html"><span class="std std-doc">Session</span></a> for persistence).</p>
@@ -1338,11 +1338,11 @@ as best-effort, degrading gracefully instead of failing the page:</p>
 <span class="p">}</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">fiber.try()</span></code> never propagates the exception to the caller — <code class="docutils literal notranslate"><span class="pre">fiber.error</span></code>
+<p><code class="docutils literal notranslate"><span class="pre">fiber.try()</span></code> never propagates the exception to the caller: <code class="docutils literal notranslate"><span class="pre">fiber.error</span></code>
 is set (non-<code class="docutils literal notranslate"><span class="pre">null</span></code>) when the block raised one, and stays <code class="docutils literal notranslate"><span class="pre">null</span></code> otherwise.
 <code class="docutils literal notranslate"><span class="pre">Http.get</span></code>/<code class="docutils literal notranslate"><span class="pre">post</span></code>/<code class="docutils literal notranslate"><span class="pre">put</span></code>/<code class="docutils literal notranslate"><span class="pre">delete</span></code> already do this internally (see
 <a class="reference internal" href="http-calls.html"><span class="std std-doc">HTTP Calls</span></a>), so you only need this pattern yourself for
-other code paths that can throw — a third-party import, <code class="docutils literal notranslate"><span class="pre">Json.parse</span></code> on
+other code paths that can throw: a third-party import, <code class="docutils literal notranslate"><span class="pre">Json.parse</span></code> on
 untrusted input, or your own domain logic.</p>
 </section>
 <section id="bialet-specific-classes">
@@ -1356,49 +1356,49 @@ untrusted input, or your own domain logic.</p>
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Query</span></code></p></td>
-<td><p>Backtick SQL: <code class="docutils literal notranslate"><span class="pre">`SELECT</span> <span class="pre">*</span> <span class="pre">FROM</span> <span class="pre">users`.fetch</span></code> — see <a class="reference internal" href="database.html"><span class="std std-doc">Database</span></a></p></td>
+<td><p>Backtick SQL: <code class="docutils literal notranslate"><span class="pre">`SELECT</span> <span class="pre">*</span> <span class="pre">FROM</span> <span class="pre">users`.fetch</span></code>: see <a class="reference internal" href="database.html"><span class="std std-doc">Database</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Request</span></code></p></td>
-<td><p>Incoming HTTP request (method, URI, headers, body, files) — see <a class="reference internal" href="reference.html"><span class="std std-doc">Reference</span></a></p></td>
+<td><p>Incoming HTTP request (method, URI, headers, body, files): see <a class="reference internal" href="reference.html"><span class="std std-doc">Reference</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Response</span></code></p></td>
-<td><p>Outgoing HTTP response (status, headers, body, redirect) — see <a class="reference internal" href="reference.html"><span class="std std-doc">Reference</span></a></p></td>
+<td><p>Outgoing HTTP response (status, headers, body, redirect): see <a class="reference internal" href="reference.html"><span class="std std-doc">Reference</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Cookie</span></code></p></td>
-<td><p>Parse, set, and delete cookies — see <a class="reference internal" href="reference.html"><span class="std std-doc">Reference</span></a></p></td>
+<td><p>Parse, set, and delete cookies: see <a class="reference internal" href="reference.html"><span class="std std-doc">Reference</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Session</span></code></p></td>
-<td><p>Server-side session storage with CSRF protection — see <a class="reference internal" href="reference.html"><span class="std std-doc">Reference</span></a></p></td>
+<td><p>Server-side session storage with CSRF protection: see <a class="reference internal" href="reference.html"><span class="std std-doc">Reference</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Db</span></code></p></td>
-<td><p>Database migrations and ORM-like save/delete — see <a class="reference internal" href="reference.html"><span class="std std-doc">Reference</span></a></p></td>
+<td><p>Database migrations and ORM-like save/delete: see <a class="reference internal" href="reference.html"><span class="std std-doc">Reference</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Http</span></code></p></td>
-<td><p>Outbound HTTP requests (GET/POST/PUT/DELETE) — see <a class="reference internal" href="http-calls.html"><span class="std std-doc">HTTP Calls</span></a></p></td>
+<td><p>Outbound HTTP requests (GET/POST/PUT/DELETE): see <a class="reference internal" href="http-calls.html"><span class="std std-doc">HTTP Calls</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Date</span></code></p></td>
-<td><p>Date and time with formatting, arithmetic, and timezones — see <a class="reference internal" href="reference.html"><span class="std std-doc">Reference</span></a></p></td>
+<td><p>Date and time with formatting, arithmetic, and timezones: see <a class="reference internal" href="reference.html"><span class="std std-doc">Reference</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">File</span></code></p></td>
-<td><p>File uploads stored in SQLite — see <a class="reference internal" href="reference.html"><span class="std std-doc">Reference</span></a></p></td>
+<td><p>File uploads stored in SQLite: see <a class="reference internal" href="reference.html"><span class="std std-doc">Reference</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Markdown</span></code></p></td>
-<td><p>Render Markdown, list Markdown files and read front matter — see <a class="reference internal" href="reference.html"><span class="std std-doc">Reference</span></a></p></td>
+<td><p>Render Markdown, list Markdown files and read front matter: see <a class="reference internal" href="reference.html"><span class="std std-doc">Reference</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Json</span></code></p></td>
-<td><p>JSON parse and stringify — see <a class="reference internal" href="reference.html"><span class="std std-doc">Reference</span></a></p></td>
+<td><p>JSON parse and stringify: see <a class="reference internal" href="reference.html"><span class="std std-doc">Reference</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Config</span></code></p></td>
-<td><p>Key-value configuration store — see <a class="reference internal" href="reference.html"><span class="std std-doc">Reference</span></a></p></td>
+<td><p>Key-value configuration store: see <a class="reference internal" href="reference.html"><span class="std std-doc">Reference</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Cron</span></code></p></td>
-<td><p>Scheduled tasks — see <a class="reference internal" href="reference.html"><span class="std std-doc">Reference</span></a></p></td>
+<td><p>Scheduled tasks: see <a class="reference internal" href="reference.html"><span class="std std-doc">Reference</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">System</span></code></p></td>
-<td><p>Logging and stdout output — see <a class="reference internal" href="reference.html"><span class="std std-doc">Reference</span></a></p></td>
+<td><p>Logging and stdout output: see <a class="reference internal" href="reference.html"><span class="std std-doc">Reference</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Util</span></code></p></td>
-<td><p>Helpers: hashing, encoding, random strings, URL encoding — see <a class="reference internal" href="reference.html"><span class="std std-doc">Reference</span></a></p></td>
+<td><p>Helpers: hashing, encoding, random strings, URL encoding: see <a class="reference internal" href="reference.html"><span class="std std-doc">Reference</span></a></p></td>
 </tr>
 </tbody>
 </table>

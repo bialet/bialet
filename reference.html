@@ -58,7 +58,7 @@
     <script src="_static/scripts/sphinx-book-theme.js?v=efea14e4"></script>
     <script src="_static/design-tabs.js?v=36754332"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'reference';</script>
-    <script defer="defer" src="_static/ai-prompt.js?v=818dd914"></script>
+    <script defer="defer" src="_static/ai-prompt.js?v=49067433"></script>
     <script defer="defer" src="_static/copy.js?v=e3b6cf42"></script>
     <link rel="icon" href="_static/favicon.ico"/>
     <link rel="index" title="Index" href="genindex.html" />
@@ -67,7 +67,7 @@
     <link rel="prev" title="Performance" href="performance.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.4" />
+  <meta name="docsearch:version" content="1.4.6" />
   </head>
   
   
@@ -774,7 +774,7 @@ already escaped.</p>
 </section>
 <section id="raw">
 <h3>raw<a class="headerlink" href="#raw" title="Link to this heading">#</a></h3>
-<p>Returns <code class="docutils literal notranslate"><span class="pre">this</span></code> — the node is already safe.</p>
+<p>Returns <code class="docutils literal notranslate"><span class="pre">this</span></code>: the node is already safe.</p>
 </section>
 </section>
 <section id="external-classes">
@@ -1330,7 +1330,7 @@ fresh 16-byte random salt). Store the whole string; <code class="docutils litera
 <p>The call costs about 100 ms on purpose: that is what makes an offline attack on
 a stolen database expensive. See
 <a class="reference internal" href="security.html#password-storage"><span class="std std-ref">Password Storage</span></a> for the cost model and how to
-throttle logins. Aborts when <code class="docutils literal notranslate"><span class="pre">password</span></code> is <code class="docutils literal notranslate"><span class="pre">null</span></code> — a missing form field must
+throttle logins. Aborts when <code class="docutils literal notranslate"><span class="pre">password</span></code> is <code class="docutils literal notranslate"><span class="pre">null</span></code>: a missing form field must
 not turn into the password <code class="docutils literal notranslate"><span class="pre">&quot;null&quot;</span></code>.</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">password</span></code>: The password to hash.</p></li>
@@ -1537,7 +1537,7 @@ delete configuration options.</p>
 <section id="enable-key">
 <h3>enable(key)<a class="headerlink" href="#enable-key" title="Link to this heading">#</a></h3>
 <p>Sets a configuration option to <code class="docutils literal notranslate"><span class="pre">&quot;1&quot;</span></code>. Convenience method for enabling a
-feature flag — equivalent to <code class="docutils literal notranslate"><span class="pre">Config.set(key,</span> <span class="pre">&quot;1&quot;)</span></code>.</p>
+feature flag: equivalent to <code class="docutils literal notranslate"><span class="pre">Config.set(key,</span> <span class="pre">&quot;1&quot;)</span></code>.</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">key</span></code>: The key of the configuration option to enable.</p></li>
 </ul>
@@ -1549,7 +1549,7 @@ feature flag — equivalent to <code class="docutils literal notranslate"><span 
 <section id="disable-key">
 <h3>disable(key)<a class="headerlink" href="#disable-key" title="Link to this heading">#</a></h3>
 <p>Sets a configuration option to <code class="docutils literal notranslate"><span class="pre">&quot;0&quot;</span></code>. Convenience method for disabling a
-feature flag — equivalent to <code class="docutils literal notranslate"><span class="pre">Config.set(key,</span> <span class="pre">&quot;0&quot;)</span></code>.</p>
+feature flag: equivalent to <code class="docutils literal notranslate"><span class="pre">Config.set(key,</span> <span class="pre">&quot;0&quot;)</span></code>.</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">key</span></code>: The key of the configuration option to disable.</p></li>
 </ul>
@@ -1586,7 +1586,7 @@ feature flag — equivalent to <code class="docutils literal notranslate"><span 
 <code class="docutils literal notranslate"><span class="pre">--secret-key-file</span></code> and stores the envelope as the value of <code class="docutils literal notranslate"><span class="pre">key</span></code>:</p>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="nc">Config</span><span class="o">.</span><span class="n">encrypt</span><span class="p">(</span><span class="s2">"stripe_key"</span><span class="p">,</span><span class="w"> </span><span class="s2">"sk_live_..."</span><span class="p">)</span>
 <span class="nc">Config</span><span class="o">.</span><span class="n">decrypt</span><span class="p">(</span><span class="s2">"stripe_key"</span><span class="p">)</span><span class="w">            </span><span class="c1">// "sk_live_..."</span>
-<span class="nc">Config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"stripe_key"</span><span class="p">)</span><span class="w">                </span><span class="c1">// "bgcm1$0$-..." — never the plaintext</span>
+<span class="nc">Config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"stripe_key"</span><span class="p">)</span><span class="w">                </span><span class="c1">// "bgcm1$0$-...", never the plaintext</span>
 </pre></div>
 </div>
 <p>The config key name is authenticated with the ciphertext, so copying an
@@ -1791,7 +1791,7 @@ see the <a class="reference internal" href="http-calls.html"><span class="std st
 </section>
 <section id="call-url-options">
 <h3>call(url, options)<a class="headerlink" href="#call-url-options" title="Link to this heading">#</a></h3>
-<p>Performs the request. Returns <code class="docutils literal notranslate"><span class="pre">true</span></code> when the transport succeeded — note this
+<p>Performs the request. Returns <code class="docutils literal notranslate"><span class="pre">true</span></code> when the transport succeeded: note this
 includes non-2xx HTTP responses.</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">url</span></code>: The URL to send the request to.</p></li>
@@ -2332,8 +2332,8 @@ the given value.</p>
 <h3>Cron.at(hour, minute, job)<a class="headerlink" href="#cron-at-hour-minute-job" title="Link to this heading">#</a></h3>
 <p>Runs the job at a specific hour and minute.</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">hour</span></code> (Number): Hour of the day (0–23).</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">minute</span></code> (Number): Minute of the hour (0–59).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">hour</span></code> (Number): Hour of the day (0-23).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">minute</span></code> (Number): Minute of the hour (0-59).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">job</span></code> (Fn): The callback function to execute.</p></li>
 </ul>
 <div class="highlight-wren notranslate"><div class="highlight"><pre><span></span><span class="nc">Cron</span><span class="o">.</span><span class="n">at</span><span class="p">(</span><span class="mf">9</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">|</span><span class="n">d</span><span class="o">|</span><span class="w"> </span><span class="nc">System</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="s2">"Running at 9:00 AM"</span><span class="p">)</span><span class="w"> </span><span class="p">}</span>
@@ -2344,8 +2344,8 @@ the given value.</p>
 <h3>Cron.at(hour, minute, dayOfWeek, job)<a class="headerlink" href="#cron-at-hour-minute-dayofweek-job" title="Link to this heading">#</a></h3>
 <p>Runs the job at a specific hour, minute, and day of the week.</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">hour</span></code> (Number): Hour of the day (0–23).</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">minute</span></code> (Number): Minute of the hour (0–59).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">hour</span></code> (Number): Hour of the day (0-23).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">minute</span></code> (Number): Minute of the hour (0-59).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">dayOfWeek</span></code> (Number): Day of the week (0=Sunday, 6=Saturday).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">job</span></code> (Fn): The callback function to execute.</p></li>
 </ul>
@@ -2527,7 +2527,7 @@ These never throw:</p>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code> interpolation already calls this for plain values, so you do not need
-<code class="docutils literal notranslate"><span class="pre">.safe</span></code> inside templates — adding it escapes the text twice. Use <code class="docutils literal notranslate"><span class="pre">.safe</span></code> when
+<code class="docutils literal notranslate"><span class="pre">.safe</span></code> inside templates: adding it escapes the text twice. Use <code class="docutils literal notranslate"><span class="pre">.safe</span></code> when
 building HTML from strings outside of interpolation, or to pre-escape a value
 before storing it.</p>
 </section>

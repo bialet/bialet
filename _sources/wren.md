@@ -4,7 +4,7 @@ Wren is a small object-oriented scripting language. See the full documentation
 at [wren.io](https://wren.io).
 
 Bialet embeds a heavily modified dialect of Wren. The syntax itself has been
-extended — not through libraries, but directly in the parser — to support native
+extended (not through libraries, but directly in the parser) to support native
 SQL queries and rich string interpolation:
 
 - Native queries: ``var users = `SELECT * FROM users`.fetch`` compiles into a
@@ -30,7 +30,7 @@ class User {
   name { _data["name"] }
 }
 
-// Methods return the last expression — no `return` needed
+// Methods return the last expression: no `return` needed
 class Math {
   static square(n) { n * n }
   static foo {
@@ -110,7 +110,7 @@ whole surface fits on this page.
 Lua embeds just as easily and has a larger ecosystem, but its tables make
 classes and HTML templating a build-your-own exercise. A JavaScript engine
 brings a parser, a JIT, and a garbage collector that application code can
-reach — a large attack surface for a server that is supposed to be one 3.7 MB
+reach: a large attack surface for a server that is supposed to be one 3.7 MB
 binary. PHP would mean deploying a runtime and a web server again, which is the
 stack Bialet exists to remove. Wren was the smallest language with real class
 syntax and a clean C embedding API.
@@ -132,7 +132,7 @@ syntax and a clean C embedding API.
 | Missing value  | `undefined` / `None`       | `null` (there is no `undefined`)            |
 | Equality       | `===`                      | `==` (value equality; no `===`)             |
 
-Two Wren differences surprise people most. Only `false` and `null` are false —
+Two Wren differences surprise people most. Only `false` and `null` are false:
 `0` and `""` are true. And a method returns its last expression, so `return` is
 only needed for an early exit. Both are covered in the [Quick
 Guide](#quick-guide) above.
@@ -168,7 +168,7 @@ var c = 0xff      // hex literal
 All numbers are 64-bit floats (IEEE 754). Arithmetic: `+`, `-`, `*`, `/`, `%`,
 plus bitwise `&`, `|`, `^`, `~`, `<<`, `>>`.
 
-Convert strings to numbers with `Num.fromString()` — essential in Bialet since
+Convert strings to numbers with `Num.fromString()`: essential in Bialet since
 database values come back as strings:
 
 ```wren
@@ -193,10 +193,10 @@ Strings are immutable. `.count` is the number of **code points**, not bytes:
 > `.codePoints` / `.bytes.count` when you really need character or byte
 > arithmetic.
 
-> ⚠️ Pitfall: strings don't implement `<`, `>`, `<=`, or `>=` —
+> ⚠️ Pitfall: strings don't implement `<`, `>`, `<=`, or `>=`:
 > `"a" < "b"` raises `String does not implement '<(_)'.`. Only `==` and
 > `!=` work directly. To sort or compare strings by value (e.g.
-> `"YYYY-MM-DD"` dates as text), convert to a comparable number first —
+> `"YYYY-MM-DD"` dates as text), convert to a comparable number first:
 > for dates, a Julian day number; for single characters, `.codePoints`
 > gives you comparable `Num`s you can rebuild with
 > `String.fromCodePoint(n)`.
@@ -219,7 +219,7 @@ so missing data renders as empty output instead of crashing the request. On
 - `null.toNum` returns `0`
 - `null.toBool` returns `false`
 
-Any other method call on `null` still throws — `Null does not implement 'x'.`
+Any other method call on `null` still throws: `Null does not implement 'x'.`
 For example `null.get("key")` is a runtime error. Use the safe methods above, or
 a `|| default` fallback, in templates. The default form is on `Map`:
 `map.get("key", fallback)`, not on a null value.
@@ -267,7 +267,7 @@ Variables are block-scoped. A block is delimited by `{ }`:
 {
   var inside = "visible here"
 }
-// System.print(inside) — ERROR, not accessible
+// System.print(inside): ERROR, not accessible
 ```
 
 Closures capture variables from enclosing scopes:
@@ -305,7 +305,7 @@ while (i < 5) {
 
 ### For
 
-Wren's `for` iterates over any sequence — lists, maps, ranges, strings:
+Wren's `for` iterates over any sequence: lists, maps, ranges, strings:
 
 ```wren
 for (item in [1, 2, 3]) {
@@ -319,8 +319,8 @@ for (i in 0...100) {
 
 ### Ternary (Conditional)
 
-Wren doesn't have `?:` as a dedicated operator. But `if`/`else` is an expression
-— the condition with a `?` prefix:
+Wren doesn't have `?:` as a dedicated operator. But `if`/`else` is an expression:
+the condition with a `?` prefix:
 
 ```wren
 var label = totalVotes > 0 ? "active" : "empty"
@@ -351,8 +351,8 @@ The parameter list uses pipe syntax: `|a, b|`.
 
 ### Closures as Blocks
 
-Wren has a sugary shorthand for closures passed as the last argument to a method
-— called a _block argument_:
+Wren has a sugary shorthand for closures passed as the last argument to a method:
+called a _block argument_:
 
 ```wren
 [1, 2, 3].map { |n| n * 2 }          // [2, 4, 6]
@@ -366,7 +366,7 @@ Use `_` for the argument name when you don't need it:
 items.where { |_| true }
 ```
 
-This is the same `Fn` you'd create with `Fn.new` — just more readable when
+This is the same `Fn` you'd create with `Fn.new`, more readable when
 chaining.
 
 ## Classes
@@ -451,7 +451,7 @@ This is Wren's most distinctive feature and the one that makes Bialet code
 unusually compact.
 
 A block (method body or class body) that ends with an expression returns that
-expression automatically — no `return` keyword needed:
+expression automatically: no `return` keyword needed:
 
 ```wren
 class Poll {
@@ -463,13 +463,13 @@ class Poll {
   options { _opts || (_opts = `SELECT * FROM poll`.fetch) }
 
   // Multi-statement method: performs a side effect (UPDATE), clears cache.
-  // Last expression (_opts = null) evaluates to null — no return needed.
+  // Last expression (_opts = null) evaluates to null: no return needed.
   vote(opt) {
     `UPDATE poll SET votes = votes + 1 WHERE id = ?`.query(opt)
     _opts = null
   }
 
-  // Reduce over cached options — reads like a description, not plumbing
+  // Reduce over cached options: reads like a description, not plumbing
   totalVotes { options.reduce(0) { |sum, opt| sum + votes_(opt) } }
 
   // Ternary in a single expression
@@ -479,7 +479,7 @@ class Poll {
 }
 ```
 
-This is a complete domain class. No ORM, no annotations, no configuration — just
+This is a complete domain class. No ORM, no annotations, no configuration:
 Wren methods that express the logic directly.
 
 ### Same line vs. next line
@@ -487,23 +487,23 @@ Wren methods that express the logic directly.
 The implicit return applies when the expression starts on the same line as the
 opening `{`, or when the body starts with an HTML literal on the next line:
 HTML is never a statement, so it is the body's value. Any other body that
-starts on a following line is a statement body — each statement runs, the last
+starts on a following line is a statement body: each statement runs, the last
 value is discarded, and the method returns `null`:
 
 ```wren
 class Shape {
-  // Expression body — starts on the `{` line, the value is returned
+  // Expression body: starts on the `{` line, the value is returned
   area(w, h) { w * h }
 
-  // Same for HTML — may also start on the next line
+  // Same for HTML: may also start on the next line
   badge(label) { <span class="badge">{{ label }}</span> }
 
-  // Expression moved to the next line — computes then discards, returns null
+  // Expression moved to the next line: computes then discards, returns null
   brokenArea(w, h) {
     w * h
   }
 
-  // Statement body — runs the query, returns null unless you `return`
+  // Statement body: runs the query, returns null unless you `return`
   increment(id) {
     `UPDATE votes SET n = n + 1 WHERE id = ?`.query(id)
   }
@@ -537,7 +537,7 @@ HTML body on the next line when the body is markup, and use an explicit
 >   return libre
 > }.toList  // -> the actual filtered list
 > ```
-> A single-expression block (`{ |x| x * 2 }`) is unaffected — implicit
+> A single-expression block (`{ |x| x * 2 }`) is unaffected: implicit
 > return always works there, and equally when the body is an HTML literal on
 > the next line.
 
@@ -555,7 +555,7 @@ static footer {
 ```
 
 Bialet's template system leans on this: a template function is typically a
-single-expression method whose body is an HTML string block — no `return`
+single-expression method whose body is an HTML string block: no `return`
 clutter.
 
 ## String Interpolation
@@ -594,11 +594,11 @@ write:
 </main>
 ```
 
-The `<main>...</main>` is a string expression — Bialet transforms HTML inline
+The `<main>...</main>` is a string expression: Bialet transforms HTML inline
 blocks into string literals with `%(...)` interpolation. `{{ }}` is syntactic
 sugar for `%(...)` inside HTML blocks.
 
-The result is a seamless flow between HTML markup and Wren logic. Iterate over
+The result is a single flow: HTML markup and Wren logic in one place. Iterate over
 database rows and emit `<li>` tags without context-switching to a separate
 template language. See the [Templates](template.md) guide for the full template
 system including layout patterns, partials, and the `_app.wren` convention.
@@ -679,7 +679,7 @@ semantics: `null`, whitespace-only strings and empty sequences (list, map,
 range) are blank, while `false` and `0` are values and are not. `isEmpty` stays
 the zero-elements check: `"   ".isEmpty` is `false` but `"   ".isBlank` is
 `true`. Guard a missing `Request.post` result with `if (value.isBlank)` instead
-of `if (!value)` — the latter also matches `false` and misses `"   "`.
+of `if (!value)`: the latter also matches `false` and misses `"   "`.
 
 The `.to(Class)` method on Sequence and Map is especially useful with database
 results:
@@ -764,7 +764,7 @@ differs from upstream Wren.
 
 ### No Concurrency
 
-Bialet is single-threaded per request. Each HTTP request gets a fresh Wren VM —
+Bialet is single-threaded per request. Each HTTP request gets a fresh Wren VM:
 created when the request arrives, destroyed after the response is sent. There is
 no shared state between requests (use [SQLite](database.md) or
 [Session](reference.md) for persistence).
@@ -804,11 +804,11 @@ if (fiber.error) {
 }
 ```
 
-`fiber.try()` never propagates the exception to the caller — `fiber.error`
+`fiber.try()` never propagates the exception to the caller: `fiber.error`
 is set (non-`null`) when the block raised one, and stays `null` otherwise.
 `Http.get`/`post`/`put`/`delete` already do this internally (see
 [HTTP Calls](http-calls.md)), so you only need this pattern yourself for
-other code paths that can throw — a third-party import, `Json.parse` on
+other code paths that can throw: a third-party import, `Json.parse` on
 untrusted input, or your own domain logic.
 
 ### Bialet-Specific Classes
@@ -817,21 +817,21 @@ Bialet adds these classes on top of standard Wren:
 
 | Class      | Purpose                                                                                   |
 | ---------- | ----------------------------------------------------------------------------------------- |
-| `Query`    | Backtick SQL: `` `SELECT * FROM users`.fetch `` — see [Database](database.md)             |
-| `Request`  | Incoming HTTP request (method, URI, headers, body, files) — see [Reference](reference.md) |
-| `Response` | Outgoing HTTP response (status, headers, body, redirect) — see [Reference](reference.md)  |
-| `Cookie`   | Parse, set, and delete cookies — see [Reference](reference.md)                            |
-| `Session`  | Server-side session storage with CSRF protection — see [Reference](reference.md)          |
-| `Db`       | Database migrations and ORM-like save/delete — see [Reference](reference.md)              |
-| `Http`     | Outbound HTTP requests (GET/POST/PUT/DELETE) — see [HTTP Calls](http-calls.md)            |
-| `Date`     | Date and time with formatting, arithmetic, and timezones — see [Reference](reference.md)  |
-| `File`     | File uploads stored in SQLite — see [Reference](reference.md)                             |
-| `Markdown` | Render Markdown, list Markdown files and read front matter — see [Reference](reference.md) |
-| `Json`     | JSON parse and stringify — see [Reference](reference.md)                                  |
-| `Config`   | Key-value configuration store — see [Reference](reference.md)                             |
-| `Cron`     | Scheduled tasks — see [Reference](reference.md)                                           |
-| `System`   | Logging and stdout output — see [Reference](reference.md)                                 |
-| `Util`     | Helpers: hashing, encoding, random strings, URL encoding — see [Reference](reference.md)  |
+| `Query`    | Backtick SQL: `` `SELECT * FROM users`.fetch ``: see [Database](database.md)             |
+| `Request`  | Incoming HTTP request (method, URI, headers, body, files): see [Reference](reference.md) |
+| `Response` | Outgoing HTTP response (status, headers, body, redirect): see [Reference](reference.md)  |
+| `Cookie`   | Parse, set, and delete cookies: see [Reference](reference.md)                            |
+| `Session`  | Server-side session storage with CSRF protection: see [Reference](reference.md)          |
+| `Db`       | Database migrations and ORM-like save/delete: see [Reference](reference.md)              |
+| `Http`     | Outbound HTTP requests (GET/POST/PUT/DELETE): see [HTTP Calls](http-calls.md)            |
+| `Date`     | Date and time with formatting, arithmetic, and timezones: see [Reference](reference.md)  |
+| `File`     | File uploads stored in SQLite: see [Reference](reference.md)                             |
+| `Markdown` | Render Markdown, list Markdown files and read front matter: see [Reference](reference.md) |
+| `Json`     | JSON parse and stringify: see [Reference](reference.md)                                  |
+| `Config`   | Key-value configuration store: see [Reference](reference.md)                             |
+| `Cron`     | Scheduled tasks: see [Reference](reference.md)                                           |
+| `System`   | Logging and stdout output: see [Reference](reference.md)                                 |
+| `Util`     | Helpers: hashing, encoding, random strings, URL encoding: see [Reference](reference.md)  |
 
 The full API reference with method signatures and examples is on the
 [Reference](reference.md) page.
