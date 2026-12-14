@@ -28,6 +28,7 @@
 #else
 #include <arpa/inet.h>
 #include <fcntl.h>
+#include <netdb.h>
 #include <poll.h>
 #include <sys/socket.h>
 #include <sys/uio.h>
@@ -1048,9 +1049,29 @@ int start_server(struct BialetConfig* config) {
   set_socket_timeout(server_fd);
 #endif
 
+  /* Resolve --host properly. inet_addr() returned INADDR_NONE for "localhost"
+   * (and for an IPv6 literal), so bind() failed with EADDRNOTAVAIL and the
+   * operator got "port already in use" for a hostname that works everywhere
+   * else. */
+  struct addrinfo hints;
+  memset(&hints, 0, sizeof(hints));
+  hints.ai_family = AF_INET;
+  hints.ai_socktype = SOCK_STREAM;
+  struct addrinfo* resolved = NULL;
+  if(getaddrinfo(config->host, NULL, &hints, &resolved) != 0 || resolved == NULL) {
+    fprintf(stderr,
+            "Cannot resolve --host '%s'. Use an IPv4 address such as 127.0.0.1 "
+            "or 0.0.0.0, or a hostname that resolves to one (IPv6 is not "
+            "supported).\n",
+            config->host);
+    exit(EXIT_FAILURE);
+  }
+  struct in_addr bind_addr = ((struct sockaddr_in*)resolved->ai_addr)->sin_addr;
+  freeaddrinfo(resolved);
+
   struct sockaddr_in server_addr = {
       .sin_family = AF_INET,
-      .sin_addr.s_addr = inet_addr(config->host),
+      .sin_addr = bind_addr,
       .sin_port = htons(config->port),
   };
   int port;
@@ -1062,8 +1083,10 @@ int start_server(struct BialetConfig* config) {
   // host, and the address a wildcard server ends up shadowed on). An in-use
   // port is treated like a failed bind, so the implicit default range still
   // walks on to the next free port.
-  const char* probe_addr = config->host;
-  if(inet_addr(config->host) == INADDR_ANY)
+  char        probe_buf[INET_ADDRSTRLEN];
+  const char* probe_addr =
+      inet_ntop(AF_INET, &bind_addr, probe_buf, sizeof(probe_buf));
+  if(probe_addr == NULL || bind_addr.s_addr == INADDR_ANY)
     probe_addr = "127.0.0.1";
 
   for(int retries = 0; retries < max_retries; retries++) {
@@ -1748,6 +1771,20 @@ static int is_uppercase_markdown_name(const char* name) {
 // True when [path] is a direct child of the app root, with no subdirectory in
 // between. [path] is built as full_root_dir + URI and full_root_dir has no
 // trailing separator.
+// True when [path] contains ".." as a whole component (start or end of the
+// string counts as a component boundary). "a..b.txt" is a name, not traversal.
+static int has_dotdot_component(const char* path) {
+  const char* p = path;
+  while((p = strstr(p, "..")) != NULL) {
+    int left_boundary = p == path || p[-1] == '/';
+    int right_boundary = p[2] == '\0' || p[2] == '/';
+    if(left_boundary && right_boundary)
+      return 1;
+    p += 2;
+  }
+  return 0;
+}
+
 static int path_is_in_root_dir(const char* path) {
   size_t      root_len = strlen(bialet_config.full_root_dir);
   const char* rest;
@@ -1880,6 +1917,36 @@ void handle_client(bialet_socket_t client_socket) {
   if(!header_block_well_formed(buffer, hdr_len)) {
     reject_request(client_socket, buffer, total_read, request_started, 400);
     return;
+  }
+
+  // HTTP/1.1 requires exactly one Host (RFC 9112 3.2). Missing or duplicate
+  // Host used to be accepted, and the Wren header map kept the last one while
+  // a proxy in front saw the first: two parsers, one request.
+  {
+    const char* request_line_end = buffer;
+    while(request_line_end + 1 < buffer + hdr_len &&
+          !(request_line_end[0] == '\r' && request_line_end[1] == '\n'))
+      request_line_end++;
+    size_t request_line_len = (size_t)(request_line_end - buffer);
+    int    http11 = request_line_len >= 8 &&
+                    ci_ncmp(buffer + request_line_len - 8, "HTTP/1.1", 8) == 0;
+    if(http11 && count_header(buffer, hdr_len, "Host", 4) != 1) {
+      reject_request(client_socket, buffer, total_read, request_started, 400);
+      return;
+    }
+    // Only HTTP/1.0 and HTTP/1.1 have the framing this server implements. Any
+    // other version used to be parsed as if it were 1.1.
+    size_t version_len = 0;
+    while(version_len < request_line_len &&
+          buffer[request_line_len - 1 - version_len] != ' ')
+      version_len++;
+    const char* version = buffer + request_line_len - version_len;
+    int version_ok = version_len == 8 && memcmp(version, "HTTP/1.", 7) == 0 &&
+                     (version[7] == '0' || version[7] == '1');
+    if(!version_ok) {
+      reject_request(client_socket, buffer, total_read, request_started, 505);
+      return;
+    }
   }
 
   // Framing ambiguity: two Content-Length lines (the C side used the first,
@@ -2205,8 +2272,10 @@ void handle_client(bialet_socket_t client_socket) {
     }
   }
 
-  // Check for directory traversal patterns in the URI before processing
-  if(strstr(path, "..") != NULL) {
+  // Check for directory traversal patterns in the URI before processing. Only
+  // a real ".." component counts: the old strstr() rejected a legitimate
+  // /a..b.txt with a 403.
+  if(has_dotdot_component(path)) {
     {
       char* log_uri = log_escape_uri(hm->uri.str);
       message(red("Security Error"), "Path traversal attempt blocked",

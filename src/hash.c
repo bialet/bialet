@@ -45,7 +45,19 @@
 // for bytes >= 0x80 and break stored hashes.
 static unsigned int djb2_update(unsigned int hash, const char* input, size_t len) {
   for(size_t i = 0; i < len; i++)
-    hash = ((hash << 5) + hash) + input[i]; // hash * 33 + c
+    // Unsigned: a signed char made the digest depend on the platform's char
+    // signedness, so a non-ASCII password hashed on x86-64 did not verify on
+    // arm64 (and vice versa).
+    hash = ((hash << 5) + hash) + (unsigned char)input[i]; // hash * 33 + c
+  return hash;
+}
+
+// The signed-char variant as written by older builds. Kept only so a database
+// created on one architecture still verifies on another.
+static unsigned int djb2_update_signed(unsigned int hash, const char* input,
+                                       size_t len) {
+  for(size_t i = 0; i < len; i++)
+    hash = ((hash << 5) + hash) + input[i];
   return hash;
 }
 
@@ -534,6 +546,12 @@ int verify_password(const char* password, size_t password_len,
 
     char computedHash[HASH_LENGTH + 1];
     hash_salted_djb2(password, password_len, storedSalt, SALT_LENGTH, computedHash);
+    if(ct_equal(computedHash, hash_and_salt, UNSAFE_HASH_HEX_LEN))
+      return 1;
+    // A hash written by a build where char was signed.
+    unsigned int legacy = djb2_update_signed(5381, password, password_len);
+    format_unsafe_hash(djb2_update_signed(legacy, storedSalt, SALT_LENGTH),
+                       computedHash);
     return ct_equal(computedHash, hash_and_salt, UNSAFE_HASH_HEX_LEN);
   }
 }

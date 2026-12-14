@@ -37,6 +37,7 @@
 
 #include <windows.h>
 
+#include <shellapi.h>
 #include <signal.h>
 #include <tchar.h>
 #include <time.h>
@@ -170,6 +171,12 @@ static int migrate() {
   if((code = read_file(path)) || (code = read_file(altPath))) {
     failed = bialet_run_discard("migration", code, "Migration start");
     free(code); // the file contents were leaked too
+    // Always create/upgrade the framework tables (BIALET_SESSION, BIALET_FILES,
+    // ...) after the app's own migration. An app whose only migration did not
+    // call Db.init had no BIALET_FILES, so the first multipart upload failed
+    // with "no such table". Db.init is idempotent.
+    if(!failed)
+      failed = bialet_run_discard("migration", "Db.init", NULL);
   } else {
     failed = bialet_run_discard("migration", "Db.init", NULL);
   }
@@ -629,9 +636,10 @@ void welcome(int port) {
 
 static void open_browser(const char* url) {
 #ifdef _WIN32
-  char cmd[MAX_URL + 20];
-  snprintf(cmd, sizeof(cmd), "start %s", url);
-  system(cmd);
+  /* ShellExecute, not system("start ..."): the URL contains the --host value,
+   * and routing it through cmd.exe made every shell metacharacter in the host
+   * an operator-controlled command injection. */
+  ShellExecuteA(NULL, "open", url, NULL, NULL, SW_SHOWNORMAL);
 #else
   pid_t pid = fork();
   if(pid == 0) {
@@ -1380,8 +1388,21 @@ int main(int argc, char* argv[]) {
 
       http_child_pid = 0;
       if(waited < 0) {
-        if(!keep_running)
-          break; // shutting down: stop supervising
+        if(!keep_running) {
+          // Shutting down with the worker still alive (a wedged handler does
+          // not notice the forwarded SIGTERM). Give it a moment, then kill it:
+          // exiting while it lives leaves it bound to the port as an orphan.
+          for(int grace = 0; grace < 20; grace++) {
+            pid_t reaped = waitpid(pid, &status, WNOHANG);
+            if(reaped == pid || (reaped < 0 && errno == ECHILD))
+              break;
+            usleep(100000);
+          }
+          kill(pid, SIGKILL);
+          while(waitpid(pid, &status, 0) < 0 && errno == EINTR) {
+          }
+          break;
+        }
         perror("waitpid");
         break;
       }

@@ -1157,8 +1157,17 @@ static void query_execute(WrenVM* vm, BialetQuery* query) {
     if(!colCount) {
       /* Get column names */
       colCount = sqlite3_column_count(stmt);
-      if(colCount > MAX_COLUMNS)
-        colCount = MAX_COLUMNS;
+      if(colCount > MAX_COLUMNS) {
+        // Silently cutting the row at 100 columns returned a map that looked
+        // complete. Refuse it instead.
+        char msg[96];
+        snprintf(msg, sizeof(msg), "Query returns %d columns; the maximum is %d",
+                 colCount, MAX_COLUMNS);
+        message(red("Query Error"), msg);
+        set_query_error(vm, "Query Error: ", msg);
+        stmt_release(stmt, cached);
+        return;
+      }
       for(int i = 0; i < colCount; i++) {
         columns[i] = sqlite3_column_name(stmt, i);
       }
@@ -1694,6 +1703,13 @@ int save_uploaded_files(struct HttpMessage* hm, char* filesIds,
     mp->head_len = (size_t)(body - msg);
   }
 
+  // One transaction for every part: the insert path used to commit per file,
+  // so a request with 100 parts paid 100 fsyncs (~150 ms of the only worker)
+  // and a failure halfway left the earlier parts behind. Best effort: if the
+  // BEGIN cannot be taken, the per-insert behaviour is unchanged.
+  int upload_txn = cursor != NULL && sqlite3_exec(db, "BEGIN IMMEDIATE", NULL, NULL,
+                                                  NULL) == SQLITE_OK;
+
   while(cursor != NULL) {
     const char* part = cursor + sb_len;
     if(part + 2 <= end && part[0] == '-' && part[1] == '-')
@@ -1932,6 +1948,16 @@ int save_uploaded_files(struct HttpMessage* hm, char* filesIds,
     mp->fields_len = fb.len;
   } else {
     free(fb.data);
+  }
+
+  if(upload_txn) {
+    char* commit_err = NULL;
+    if(sqlite3_exec(db, "COMMIT", NULL, NULL, &commit_err) != SQLITE_OK) {
+      message(red("Upload Error"), "Could not commit uploaded files: ",
+              commit_err ? commit_err : sqlite3_errmsg(db));
+      sqlite3_exec(db, "ROLLBACK", NULL, NULL, NULL);
+    }
+    sqlite3_free(commit_err);
   }
 
   return 1;

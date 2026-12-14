@@ -1349,7 +1349,8 @@ static int resolve_with_deadline(const char* host, const char* port, DWORD wait_
  * body is chunked-terminated, Content-Length-sized, or ended by the peer's
  * clean close. A truncated transfer must never be handed to parse_http_response
  * as success. */
-static int response_complete(const char* raw, size_t len, int closed) {
+static int response_complete(const char* raw, size_t len, int closed,
+                             int head_only) {
   size_t head_end = 0;
   for(size_t i = 0; i + 3 < len; i++) {
     if(raw[i] == '\r' && raw[i + 1] == '\n' && raw[i + 2] == '\r' &&
@@ -1360,6 +1361,25 @@ static int response_complete(const char* raw, size_t len, int closed) {
   }
   if(head_end == 0)
     return 0;
+
+  /* HEAD, 204 and 304 responses end at the header block. Without this the
+   * Windows transport waited for a body that never arrives until the whole
+   * call timed out. */
+  if(head_only)
+    return 1;
+  if(len > 12 && memcmp(raw, "HTTP/", 5) == 0) {
+    const char* sp = (const char*)memchr(raw, ' ', len < 16 ? len : 16);
+    if(sp != NULL) {
+      int         status = 0;
+      const char* q = sp + 1;
+      while(*q >= '0' && *q <= '9') {
+        status = status * 10 + (*q - '0');
+        q++;
+      }
+      if(status == 204 || status == 304)
+        return 1;
+    }
+  }
 
   /* A chunked message is self-delimiting: it ends at the zero-length chunk,
    * never at the peer's close. Without this branch a truncated chunked body
@@ -1805,11 +1825,11 @@ void http_call_perform(struct HttpRequest* request, struct HttpResponse* respons
       break;
     }
     len += (size_t)n;
-    if(response_complete(raw, len, 0))
+    if(response_complete(raw, len, 0, method_is(method, "HEAD")))
       break;
   }
   raw[len] = '\0';
-  if(failed || !response_complete(raw, len, closed)) {
+  if(failed || !response_complete(raw, len, closed, method_is(method, "HEAD"))) {
     response->error = HTTP_ERR_RECV;
     response->error_message = string_safe_copy("Response timed out or incomplete");
     goto done;

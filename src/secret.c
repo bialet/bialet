@@ -140,6 +140,10 @@ int secret_key_load(const char* path, const char* app_root, char* err,
     return -1;
   }
 #endif
+  /* Unbuffered: stdio would keep its own copy of the key in a heap buffer that
+   * fclose() frees without wiping (the deployment key would outlive the read in
+   * freed memory). The destination buffer is wiped at exit. */
+  (void)setvbuf(f, NULL, _IONBF, 0);
   /* Read one byte past the limit so "exactly at the limit" and "over it" are
    * distinguishable. */
   size_t n = fread(secret_key_buf, 1, SECRET_KEY_MAX + 1, f);

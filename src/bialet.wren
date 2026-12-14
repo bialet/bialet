@@ -29,6 +29,14 @@ class Request {
     } else {
       __uri = __fullUri
     }
+    // Collapse repeated leading slashes. A request target of "//admin/secret"
+    // reached the same handler as "/admin/secret" while Request.uri kept the
+    // extra slash, so an app guard written as startsWith("/admin") was bypassed.
+    // The router still matches the raw path; only the app-visible URI is
+    // canonical.
+    while (__uri.startsWith("//")) {
+      __uri = __uri[1...__uri.byteCount_]
+    }
     var routeRest = (route.count > 0 && __uri.startsWith(route)) ? __uri[route.byteCount_..-1] : __uri
     __segments = routeRest.trimStart("/").split("/")
     var startBody = false
@@ -64,7 +72,14 @@ class Request {
     // join("") dropped every LF: "a=1\r\nb=2" reached the app as "a=1\rb=2",
     // breaking signatures over the raw body and multi-line values.
     __body = bodyLines.join("\n")
-    if (__method == "POST") {
+    // A form body is not POST-only: PUT, PATCH and DELETE handlers use
+    // Request.post too, and csrfOk reads the token from it. Parsing only POST
+    // made csrfOk false on those methods while the docs told apps to call it.
+    // Other methods parse only an actual form body, so a JSON PUT does not
+    // produce a map full of JSON fragments.
+    var contentType = "%(__headers["content-type"] || "")".lower
+    var isForm = fields != "" || contentType.contains("application/x-www-form-urlencoded")
+    if (__method == "POST" || isForm) {
       __post = fields != "" ? parseFields_(fields) : parseQuery(__body)
     }
   }
@@ -343,6 +358,11 @@ class Response {
 
 class Cookie {
   static init { __cookies = {} }
+  // Opt-in: mark every cookie Secure even when the request did not say it
+  // arrived over HTTPS. For a deployment behind a TLS-terminating proxy whose
+  // X-Forwarded-Proto cannot be trusted for every request.
+  static forceSecure { __forceSecure != null && __forceSecure }
+  static forceSecure=(value) { __forceSecure = value == true }
   static parseHeader(headerValue) {
     __cookies = {}
     for (cookieStr in headerValue.split(";")) {
@@ -361,11 +381,23 @@ class Cookie {
       "HttpOnly": true,
       "SameSite": "Lax"
     }
-    if (Util.isHttpsRequest) {
+    // Secure follows X-Forwarded-Proto, which is client-supplied unless the
+    // proxy overwrites it. An app that terminates TLS in front can set
+    // Cookie.forceSecure = true to stop depending on that header.
+    if (Util.isHttpsRequest || Cookie.forceSecure) {
       cookieOptions["Secure"] = true
     }
+    // Attribute names are case-insensitive, and the defaults already use the
+    // conventional spelling. A caller passing {"samesite": "Strict"} used to
+    // add a second, ignored attribute instead of overriding SameSite.
+    var canonical = {
+      "expires": "Expires", "path": "Path", "domain": "Domain",
+      "samesite": "SameSite", "httponly": "HttpOnly", "secure": "Secure",
+      "max-age": "Max-Age"
+    }
     for (key in options.keys) {
-      cookieOptions[key] = options[key]
+      var name = canonical[key.lower]
+      cookieOptions[name == null ? key : name] = options[key]
     }
     var serialized = []
     for (key in cookieOptions.keys) {
@@ -1159,6 +1191,10 @@ class Db {
     `CREATE TABLE IF NOT EXISTS BIALET_CONFIG (key TEXT PRIMARY KEY, val TEXT)`.query()
     `CREATE TABLE IF NOT EXISTS BIALET_LOGS (message TEXT, createdAt DATETIME DEFAULT CURRENT_TIMESTAMP)`.query()
     `CREATE TABLE IF NOT EXISTS BIALET_FILES (id INTEGER PRIMARY KEY, name TEXT, originalFileName TEXT, type TEXT, size INTEGER, file BLOB, isTemp INTEGER DEFAULT 1, createdAt DATETIME DEFAULT CURRENT_TIMESTAMP)`.query()
+    // Created ad hoc from C before the first upload; declaring it here too makes
+    // the framework schema complete in one place (and keeps it after a fresh
+    // database).
+    `CREATE TABLE IF NOT EXISTS BIALET_UPLOAD_LEASES (fileId INTEGER PRIMARY KEY, owner INTEGER, expiresAt INTEGER)`.query()
     // The upload path reads SUM(size) and COUNT(*) WHERE isTemp = 1 before the
     // handler runs, so without an index every multipart request scans every
     // file row, including the app's own saved files. The trailing columns let
@@ -1489,7 +1525,10 @@ class Http {
       if (_error != 0 || status < 300 || status >= 400 || location == null || hops >= 10) {
         _status = status
         _fullHeaders = rawHeaders
-        _body = response[2] ? response[2].trim() : ""
+        // The body is delivered byte for byte. Trimming it silently changed
+        // payloads (and broke any signature computed over the response), and
+        // the rule was not documented.
+        _body = response[2] ? response[2] : ""
         break
       }
       var next = Http.resolveUrl_(current, location)
@@ -1894,8 +1933,15 @@ class Http {
 class Cron {
   static run_(should, job) {
     if (should) {
-      var res = job.call(__now)
-      System.print("Running cron: %(res)")
+      // A job that throws used to abort the rest of the tick, so every later
+      // job silently did not run. Run it in its own fiber and report the error.
+      var fiber = Fiber.new { job.call(__now) }
+      var res = fiber.try()
+      if (fiber.error) {
+        System.print("Cron job failed: %(fiber.error)")
+      } else {
+        System.print("Running cron: %(res)")
+      }
     }
     return should
   }

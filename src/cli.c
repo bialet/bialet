@@ -11,8 +11,12 @@
 #include "cli.h"
 
 #include <ctype.h>
+#ifndef _WIN32
+#include <curl/curl.h>
+#endif
 #include <errno.h>
 #include <limits.h>
+#include <sqlite3.h>
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -177,7 +181,7 @@ static void set_option(CliOptId id, const char* value, struct BialetConfig* conf
   switch(id) {
     case CLI_OPT_PORT:
       num = strtol(value, &endptr, 10);
-      if(*endptr != '\0' || num < 0 || num > 65535) {
+      if(endptr == value || *endptr != '\0' || num < 0 || num > 65535) {
         cli_error(opts, "Invalid port number: %s", value);
         return;
       }
@@ -250,7 +254,8 @@ static void set_option(CliOptId id, const char* value, struct BialetConfig* conf
       num = strtol(value, &endptr, 10);
       // ERANGE left num at LONG_MAX/LONG_MIN, and the (int) cast below would
       // then truncate to an unrelated limit (or a negative one).
-      if(errno == ERANGE || *endptr != '\0' || num < 0 || num > INT_MAX) {
+      if(errno == ERANGE || endptr == value || *endptr != '\0' || num < 0 ||
+         num > INT_MAX) {
         cli_error(opts, "Invalid memory limit: %s", value);
         return;
       }
@@ -263,7 +268,8 @@ static void set_option(CliOptId id, const char* value, struct BialetConfig* conf
     case CLI_OPT_CPU_HARD:
       errno = 0;
       num = strtol(value, &endptr, 10);
-      if(errno == ERANGE || *endptr != '\0' || num < 0 || num > INT_MAX) {
+      if(errno == ERANGE || endptr == value || *endptr != '\0' || num < 0 ||
+         num > INT_MAX) {
         cli_error(opts, "Invalid CPU limit: %s", value);
         return;
       }
@@ -277,7 +283,7 @@ static void set_option(CliOptId id, const char* value, struct BialetConfig* conf
       num = strtol(value, &endptr, 10);
       // `(size_t)num * 1024` with LONG_MAX wraps to a tiny or zero limit, which
       // then disables the clamp against mem_soft_limit further down.
-      if(errno == ERANGE || *endptr != '\0' || num <= 0) {
+      if(errno == ERANGE || endptr == value || *endptr != '\0' || num <= 0) {
         cli_error(opts, "Invalid max post size: %s (use kilobytes, e.g. 128)",
                   value);
         return;
@@ -515,4 +521,10 @@ void cli_print_help(const char* prog, FILE* out) {
 
 void cli_print_version(void) {
   printf("bialet %s\n", BIALET_VERSION);
+  /* What is actually embedded, for a bug report or an SBOM. The version
+   * string alone does not say which SQLite/curl the binary shipped with. */
+  printf("  sqlite %s\n", sqlite3_libversion());
+#ifndef _WIN32
+  printf("  curl %s\n", curl_version());
+#endif
 }

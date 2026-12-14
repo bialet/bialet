@@ -2666,6 +2666,41 @@ else
   skip_test "Database path guards        " "requires local binary access"
 fi
 
+# A numeric option with an empty or non-numeric value must be refused, not read
+# as 0. `-m "$UNSET"` used to remove the memory cap, and `-p ""` silently bound
+# an ephemeral port.
+if [[ "$TARGET_EXEC" != "-" ]]; then
+  numguard_line=$LINENO
+  _test_start_ms=$(now_ms)
+  numguard_root=$(mktemp -d)
+  printf '<p>x' > "$numguard_root/index.html"
+  numguard_ok=1
+  numguard_case() { # label needle args...
+    local label="$1" needle="$2" out code
+    shift 2
+    out=$("$TARGET_EXEC" "$@" 2>&1)
+    code=$?
+    if [[ "$code" == "0" ]] || [[ "$out" != *"$needle"* ]]; then
+      numguard_ok=0
+      printf '      %s: expected a refusal with "%s", got %s: %s\n' \
+        "$label" "$needle" "$code" "${out//$'\n'/ }"
+    fi
+  }
+  numguard_case "empty -m" "Invalid memory limit" -m '' -h "$HOST" -p 0 "$numguard_root"
+  numguard_case "text -m" "Invalid memory limit" -m nope -h "$HOST" -p 0 "$numguard_root"
+  numguard_case "empty -p" "Invalid port number" -p '' -h "$HOST" "$numguard_root"
+  numguard_case "text -p" "Invalid port number" -p http -h "$HOST" "$numguard_root"
+  rm -rf "$numguard_root"
+  if [[ "$numguard_ok" == 1 ]]; then
+    report_result "Numeric option guards       " "$numguard_line" 0
+  else
+    report_result "Numeric option guards       " "$numguard_line" 1 \
+      "An empty or non-numeric option value was accepted as 0"
+  fi
+else
+  skip_test "Numeric option guards       " "requires local binary access"
+fi
+
 # A -d whose last component is a symlink to a path outside the root is the
 # normal "data on a volume" layout. O_EXCL|O_NOFOLLOW cannot pre-create through
 # the link, so the target and its -wal/-shm used to be created 0644 and were
@@ -3801,6 +3836,7 @@ fi
 
 # A ".." in the query string is data, not a traversal attempt.
 run_test "Dots in query string allowed" "get?foo=.."     200 ".."
+run_test "Dots inside a filename ok  " "a..b.txt"        200 "dots-ok"
 
 # Tests - routing precedence
 run_test "Folder route file beats index" "dupe"           200 "dupe-route:root"

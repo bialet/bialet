@@ -322,7 +322,10 @@ FILE* open_file_no_follow(const char* path) {
     CloseHandle(h);
     return NULL;
   }
-  return fdopen(fd, "rb");
+  FILE* wf = fdopen(fd, "rb");
+  if(wf == NULL)
+    _close(fd); // fdopen failed: the descriptor is still ours to close
+  return wf;
 #else
   int fd = open_fd_no_follow(path);
   if(fd < 0)

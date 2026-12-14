@@ -1005,8 +1005,11 @@ static void readRawString(Parser* parser) {
 
   count -= (offset > count) ? count : offset;
 
-  parser->next.value =
-      wrenNewStringLength(parser->vm, ((char*)string.data) + offset, count);
+  // An empty raw string leaves the buffer's data pointer NULL; NULL + 0 is
+  // undefined behavior (UBSan flagged it on every empty HTML literal), so
+  // point the zero-length read at a valid byte instead.
+  const char* raw = string.data != NULL ? (const char*)string.data : "";
+  parser->next.value = wrenNewStringLength(parser->vm, raw + offset, count);
 
   wrenByteBufferClear(parser->vm, &string);
   makeToken(parser, type);
