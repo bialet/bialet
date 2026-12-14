@@ -154,7 +154,7 @@ if [ "$SKIP_WINDOWS" -eq 0 ]; then
       echo ":WinePE:M::MZ::/usr/bin/wine64:" > /proc/sys/fs/binfmt_misc/register
     fi
     # Create the Wine prefix up front. The first wine invocation initialises it,
-    # and on this emulated runner that can take longer than the suite's startup
+    # and on this emulated runner that can take longer than the startup in the suite
     # wait, which then reports "server port never came up" with no test running.
     WINEDEBUG=-all wineboot -u >/dev/null 2>&1 || true
     WINEDEBUG=-all ./tests/run.sh ./build/bialet.exe 127.0.0.1 7221'
