@@ -37,3 +37,21 @@ var mapped = `SELECT * FROM t_save_obj WHERE id = ?`.first(id).to(SaveThing)
 Test.assert(mapped is SaveThing, "row.to(Class) maps an instance")
 Test.assert(mapped.name == "second", "mapped instance reads fields")
 `DROP TABLE t_save_obj`.query
+
+// An instance maps its fields to columns by position, so a partial instance
+// used to fail loudly. Sending only the fields it has must not write them into
+// the first columns instead.
+class SavePartial {
+  construct new(data) {
+    _id = data["id"]
+    _name = data["name"]
+  }
+  id { _id }
+  name { _name }
+}
+`CREATE TABLE IF NOT EXISTS t_save_partial (id INTEGER PRIMARY KEY, name TEXT, tags TEXT)`.query
+var partial = Fiber.new { `t_save_partial`.save(SavePartial.new({"name": "p"})) }
+partial.try()
+Test.assert(partial.error != null, "a partial instance is refused")
+Test.assert(`SELECT COUNT(*) FROM t_save_partial`.toNum == 0, "nothing was written")
+`DROP TABLE t_save_partial`.query

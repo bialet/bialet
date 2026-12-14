@@ -1229,8 +1229,14 @@ class Query {
     // with an id went down the plain-INSERT path.
     if (cols.count == 0 && !(values is Map)) {
       var info = Query.fetchFromString("PRAGMA table_info(`%(table)`)", [])
+      // Field order is the only column mapping an instance offers, so the count
+      // has to match the table exactly. Zipping a short instance onto the first
+      // columns would write each value into the wrong column; the old
+      // column-less INSERT failed loudly instead.
+      if (bind.count != info.count) {
+        Fiber.abort("save(instance): the instance has %(bind.count) field(s) but table `%(table)` has %(info.count) column(s); include a field for every column")
+      }
       for (i in 0...info.count) {
-        if (i >= bind.count) break
         var name = "%(info[i]["name"])"
         cols.add(name)
         keys.add("`%(name)`")
