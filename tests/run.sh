@@ -628,6 +628,8 @@ fi
 # each request starts a fresh VM and cron another, so both kept the process zone.
 # Now the runtime reads the row once at startup and the Date primitives fall back
 # to it. Pacific/Kiritimati is UTC+14: 1700000000 is 2023-11-15 12:13:20 there.
+# One result covers request, migration, cron, log prefix and SQLite's
+# localtime/CURRENT_TIMESTAMP split: they all share the same server run.
 if [[ "$TARGET_EXEC" != "-" && "$IS_WINE" -eq 0 ]]; then
   tz_line=$LINENO
   _test_start_ms=$(now_ms)
@@ -666,41 +668,37 @@ WREN
     -d "$tz_run/tz.sqlite3" "$tz_root"
   tz_request=$(curl -s --max-time 5 "http://$HOST:$CRON_PORT/index")
   tz_db_request=$(curl -s --max-time 5 "http://$HOST:$CRON_PORT/tzdb")
-  # The cron thread runs its first pass right after startup; one more second
-  # covers a slow scheduler without waiting for the next minute.
-  sleep 1
+  # The cron thread runs its first pass right after startup; wait for its line
+  # instead of a fixed second.
+  tz_cron_deadline=$(( $(now_ms) + 5000 ))
+  while ! grep -q "TZCRON" "$tz_log" 2>/dev/null \
+        && [[ $(now_ms) -lt $tz_cron_deadline ]]; do
+    sleep 0.1
+  done
   stop_matching_servers "$TARGET_EXEC.*-d $tz_run/tz.sqlite3 $tz_root"
   tz_zone_hour_after=$(TZ=Pacific/Kiritimati date +'%Y-%m-%d %H')
   tz_expected="|Pacific/Kiritimati|2023-11-15 12:13:20"
-  if [[ "$tz_request" == "TZREQUEST$tz_expected" ]] \
-     && grep -q "TZMIGRATION$tz_expected" "$tz_log" 2>/dev/null \
-     && grep -q "TZCRON$tz_expected" "$tz_log" 2>/dev/null; then
-    report_result "BIALET_TIMEZONE applies everywhere" "$tz_line" 0
-  else
-    report_result "BIALET_TIMEZONE applies everywhere" "$tz_line" 1 \
-      "Expected '${tz_expected#|}' in request, migration and cron. Got request '$tz_request', log: $(grep -E 'TZMIGRATION|TZCRON' "$tz_log" 2>/dev/null | tr '\n' ' ')"
-  fi
+  tz_vm_ok=0
+  [[ "$tz_request" == "TZREQUEST$tz_expected" ]] && tz_vm_ok=1
+  grep -q "TZMIGRATION$tz_expected" "$tz_log" 2>/dev/null || tz_vm_ok=0
+  grep -q "TZCRON$tz_expected" "$tz_log" 2>/dev/null || tz_vm_ok=0
   # The "YYYY-MM-DD HH:MM:SS " prefix of a log line follows BIALET_TIMEZONE,
   # not the process zone. The process ran with TZ=UTC, so the first 13 columns
   # must match the configured zone's date and hour and can never match UTC's.
-  tz_log_line=$LINENO
   tz_migration_line=$(grep -m1 "TZMIGRATION" "$tz_log" 2>/dev/null)
   tz_log_prefix="${tz_migration_line:0:13}"
   tz_utc_prefix=$(TZ=UTC date +'%Y-%m-%d %H')
+  tz_prefix_ok=0
   if [[ -n "$tz_log_prefix" ]] \
      && [[ "$tz_log_prefix" == "$tz_zone_hour_before" \
         || "$tz_log_prefix" == "$tz_zone_hour_after" ]] \
      && [[ "$tz_log_prefix" != "$tz_utc_prefix" ]]; then
-    report_result "BIALET_TIMEZONE sets the log prefix" "$tz_log_line" 0
-  else
-    report_result "BIALET_TIMEZONE sets the log prefix" "$tz_log_line" 1 \
-      "Expected a log prefix in Pacific/Kiritimati ($tz_zone_hour_before or $tz_zone_hour_after), not UTC ($tz_utc_prefix). Got '${tz_log_prefix}' from '$tz_migration_line'"
+    tz_prefix_ok=1
   fi
   # SQLite follows the setting through its explicit "localtime" modifier, while
   # what it stores (CURRENT_TIMESTAMP, the default) stays UTC. TZ=UTC on the
   # server makes both halves distinguishable: local must be the zone's date and
   # hour, stored must be UTC's.
-  tz_db_line=$LINENO
   tz_db_local=$(printf '%s' "${tz_db_request#TZDB|}")
   tz_db_stored="${tz_db_local##*|}"
   tz_db_local="${tz_db_local%|*}"
@@ -721,11 +719,11 @@ WREN
     [[ "$tz_db_stored_prefix" != "$tz_zone_hour_before" \
        && "$tz_db_stored_prefix" != "$tz_zone_hour_after" ]] || tz_db_ok=0
   fi
-  if [[ "$tz_db_ok" -eq 1 ]]; then
-    report_result "localtime follows the zone, storage stays UTC" "$tz_db_line" 0
+  if [[ "$tz_vm_ok" -eq 1 && "$tz_prefix_ok" -eq 1 && "$tz_db_ok" -eq 1 ]]; then
+    report_result "BIALET_TIMEZONE applies everywhere" "$tz_line" 0
   else
-    report_result "localtime follows the zone, storage stays UTC" "$tz_db_line" 1 \
-      "Expected localtime in Pacific/Kiritimati ($tz_zone_hour_before/$tz_zone_hour_after) and stored UTC ($tz_utc_hour_before/$tz_utc_prefix). Got '$tz_db_request'"
+    report_result "BIALET_TIMEZONE applies everywhere" "$tz_line" 1 \
+      "vm:$tz_vm_ok prefix:$tz_prefix_ok db:$tz_db_ok. Expected '${tz_expected#|}' in request, migration and cron; log prefix in Pacific/Kiritimati ($tz_zone_hour_before/$tz_zone_hour_after) not UTC ($tz_utc_prefix), got '$tz_log_prefix' from '$tz_migration_line'; SQLite localtime in Pacific/Kiritimati and stored UTC ($tz_utc_hour_before/$tz_utc_prefix), got '$tz_db_request'. Request '$tz_request', log: $(grep -E 'TZMIGRATION|TZCRON' "$tz_log" 2>/dev/null | tr '\n' ' ')"
   fi
   rm -rf "$tz_root" "$tz_run"
 else
@@ -4295,10 +4293,12 @@ if [[ "$TARGET_EXEC" != "-" && "$IS_WINE" == 0 ]]; then
   done
   BIALET_CRON_TICK_SECONDS=2 start_test_server CRON_PORT "$align_log" \
     -h "$HOST" "$align_root"
+  # Three ticks (the immediate one plus two aligned) prove the fixed phase;
+  # each extra tick costs a full 2 s period.
   align_deadline=$(( $(now_ms) + 10000 ))
-  while [[ $(grep -c "ALIGN-TICK" "$align_log" 2>/dev/null) -lt 4 \
+  while [[ $(grep -c "ALIGN-TICK" "$align_log" 2>/dev/null) -lt 3 \
         && $(now_ms) -lt $align_deadline ]]; do
-    sleep 0.3
+    sleep 0.2
   done
   stop_matching_servers "$TARGET_EXEC.*$align_root"
   rm -rf "$align_root"
@@ -4481,63 +4481,18 @@ else
   skip_test "bialet dev starts" "requires local binary access"
 fi
 
-# Tests - --no-watch
-# The flag turns the file watcher off. Startup still migrates, so the first
-# request sees the seeded row; a later save of _migration.wren must not apply
-# the new migration. The edit happens after WAIT_FOR_RELOAD (3s) so a live
-# watcher would not drop it as a startup-window save: it would run it.
-if [[ "$TARGET_EXEC" != "-" ]]; then
-  nowatch_line=$LINENO
-  _test_start_ms=$(now_ms)
-  nowatch_root=$(mktemp -d)
-  nowatch_log=/tmp/tests-no-watch.log
-  rm -f "$nowatch_log"
-  cat > "$nowatch_root/_migration.wren" <<'NOWATCH_MIG'
-Db.migrate("no-watch seed", `
-  CREATE TABLE nowatch (value TEXT);
-  INSERT INTO nowatch VALUES ('v1');
-`)
-NOWATCH_MIG
-  cat > "$nowatch_root/index.wren" <<'NOWATCH_PAGE'
-return `SELECT value FROM nowatch ORDER BY rowid DESC`.val
-NOWATCH_PAGE
-  start_test_server CRON_PORT - -W -q -h "$HOST" \
-    -l "$nowatch_log" -d "$nowatch_root/_db.sqlite3" "$nowatch_root"
-  nowatch_before=$(curl -s --max-time 5 "http://$HOST:$CRON_PORT/index")
-  nowatch_notice=$(grep -c "File watching disabled" "$nowatch_log" 2>/dev/null)
-  nowatch_notice=${nowatch_notice:-0}
-  # Past the 3s reload debounce, so an active watcher would act on the edit.
-  sleep 3.2
-  cat > "$nowatch_root/_migration.wren" <<'NOWATCH_MIG'
-Db.migrate("no-watch edit", `INSERT INTO nowatch VALUES ('v2')`)
-NOWATCH_MIG
-  # A live watcher runs the edit's migration immediately (the debounce is only
-  # on the startup window); two seconds is ample and saves one.
-  sleep 2
-  nowatch_after=$(curl -s --max-time 5 "http://$HOST:$CRON_PORT/index")
-  stop_matching_servers "$TARGET_EXEC.*-l $nowatch_log"
-  rm -rf "$nowatch_root"
-  if [[ "$nowatch_before" == "v1" && "$nowatch_after" == "v1" \
-        && "$nowatch_notice" -ge 1 ]]; then
-    report_result "--no-watch skips reload      " "$nowatch_line" 0
-  else
-    report_result "--no-watch skips reload      " "$nowatch_line" 1 \
-      "Expected startup migration v1 and no save-triggered run. before:'$nowatch_before' after:'$nowatch_after' notice:$nowatch_notice"
-  fi
-else
-  skip_test "--no-watch skips reload      " "requires local binary access"
-fi
-
-# Tests - --watch-run / --watch-skip
+# Tests - watcher flags: --watch-run, --watch-skip and --no-watch
 # --watch-run runs a command once at startup (the same moment migrations get
 # their startup run) and again whenever a watched file changes. It is a watcher
-# option, not a `dev` option: a plain start honors it. --watch-skip keeps a path
-# from counting as a change, which is what stops a command that writes its own
-# output inside the app tree from reloading the browser (and being asked to run
-# again) in a loop.
+# option, not a `dev` option; --watch-skip keeps a path from counting as a
+# change, which is what stops a command that writes its own output inside the
+# app tree from reloading the browser (and being asked to run again) in a
+# loop. Both are exercised on one dev server (so /_livereload is live) and the
+# flag that turns the watcher off (--no-watch) on its own server.
 if [[ "$TARGET_EXEC" != "-" ]]; then
   watch_line=$LINENO
   _test_start_ms=$(now_ms)
+  watch_fail=""
   watch_root=$(mktemp -d)
   watch_log=/tmp/tests-watch-run.log
   rm -f "$watch_log"
@@ -4590,11 +4545,20 @@ WATCH_BUILD
     done
     printf '%s' "$last"
   }
+  # /_livereload's version is time(NULL), so wait for a fresh second before a
+  # change that must bump it (or must not, when it is skipped).
+  watch_next_second() {
+    local sec deadline=$(( $(now_ms) + 2000 ))
+    sec=$(date +%S)
+    while [[ "$(date +%S)" == "$sec" && $(now_ms) -lt $deadline ]]; do
+      sleep 0.05
+    done
+  }
   # The command writes runs.log into the watched tree, which is exactly the
   # loop --watch-skip exists to break. Skipping it here makes the test about
   # the skip (and keeps it deterministic when events are delivered slowly, as
   # under Wine, where the write used to queue another run past the debounce).
-  start_test_server WATCH_PORT - --watch-run "$watch_root/build.sh" \
+  start_test_server WATCH_PORT - dev --watch-run "$watch_root/build.sh" \
     --watch-skip 'css/site.min.css,runs.log' -q -h "$HOST" -l "$watch_log" \
     "$watch_root"
   # The banner (and the startup run) come before dmon_init() and before the
@@ -4603,6 +4567,8 @@ WATCH_BUILD
   wait_http "http://$HOST:$WATCH_PORT/" 200 10
   # The banner is printed before the startup run, so wait for the run itself.
   watch_first=$(watch_at_least 1)
+  watch_v1=$(curl -s --max-time 5 "http://$HOST:$WATCH_PORT/_livereload")
+  watch_next_second
   # Content, not mtime: macOS FSEvents does not report a bare `touch`, while
   # every backend reports a write. The watch root was created moments before
   # the server started, and macOS drops changes that land in the first second
@@ -4616,68 +4582,71 @@ WATCH_BUILD
   watch_second=$(watch_runs)
   # Let every event from the change above drain before recording the baseline.
   watch_settled=$(watch_settle)
+  watch_v2=$(curl -s --max-time 5 "http://$HOST:$WATCH_PORT/_livereload")
+  watch_next_second
   printf 'body{color:green}\n' >> "$watch_root/css/site.min.css"
   watch_after_skip=$(watch_settle)
+  watch_v3=$(curl -s --max-time 5 "http://$HOST:$WATCH_PORT/_livereload")
   stop_matching_servers "$TARGET_EXEC.*-l $watch_log"
   rm -rf "$watch_root"
-  if [[ "$watch_first" -ge 1 && "$watch_second" -gt "$watch_first" \
-        && "$watch_after_skip" == "$watch_settled" ]]; then
-    report_result "--watch-run runs once at startup and on change" \
-      "$watch_line" 0
+  if [[ -n "$watch_v1" && "$watch_first" -ge 1 \
+        && "$watch_second" -gt "$watch_first" \
+        && "$watch_v2" != "$watch_v1" \
+        && "$watch_after_skip" == "$watch_settled" \
+        && "$watch_v3" == "$watch_v2" ]]; then
+    watch_ok=1
   else
-    report_result "--watch-run runs once at startup and on change" \
-      "$watch_line" 1 \
-      "Expected a startup run, a run for the changed input, and no run for the skipped path. first:$watch_first second:$watch_second settled:$watch_settled after-skip:$watch_after_skip log:[$(tail -5 "$watch_log" 2>/dev/null | tr '\n' '|')] root:$watch_root"
+    watch_ok=0
+    watch_fail="--watch-run/skip expected startup run, a run + livereload bump on input.css, and no run or bump on the skipped path. first:$watch_first second:$watch_second settled:$watch_settled after-skip:$watch_after_skip livereload:$watch_v1/$watch_v2/$watch_v3 log:[$(tail -5 "$watch_log" 2>/dev/null | tr '\n' '|')]"
   fi
-else
-  skip_test "--watch-run runs once at startup and on change" \
-    "requires local binary access"
-fi
 
-# Tests - --watch-skip and live reload
-# A skipped path must not bump /_livereload either: the early return happens
-# before the notification, so a command writing its own output cannot reload the
-# page, which would ask for that output again. Without the skip the version
-# bumps and the loop is real.
-if [[ "$TARGET_EXEC" != "-" ]]; then
-  wskip_line=$LINENO
-  _test_start_ms=$(now_ms)
-  wskip_root=$(mktemp -d)
-  wskip_log=/tmp/tests-watch-skip.log
-  rm -f "$wskip_log"
-  mkdir -p "$wskip_root/css"
-  printf 'body{color:red}\n' > "$wskip_root/css/site.min.css"
-  printf 'ok\n' > "$wskip_root/index.html"
-  start_test_server WATCH_SKIP_PORT - dev --watch-skip 'css/site.min.css' \
-    -q -h "$HOST" -l "$wskip_log" "$wskip_root"
-  wait_http "http://$HOST:$WATCH_SKIP_PORT/" 200 10
-  wskip_v1=$(curl -s --max-time 5 "http://$HOST:$WATCH_SKIP_PORT/_livereload")
-  # Across a second boundary, since the version is time(NULL).
+  # --no-watch: the flag turns the file watcher off. Startup still migrates, so
+  # the first request sees the seeded row; a later save of _migration.wren must
+  # not apply the new migration.
+  nowatch_root=$(mktemp -d)
+  nowatch_log=/tmp/tests-no-watch.log
+  rm -f "$nowatch_log"
+  cat > "$nowatch_root/_migration.wren" <<'NOWATCH_MIG'
+Db.migrate("no-watch seed", `
+  CREATE TABLE nowatch (value TEXT);
+  INSERT INTO nowatch VALUES ('v1');
+`)
+NOWATCH_MIG
+  cat > "$nowatch_root/index.wren" <<'NOWATCH_PAGE'
+return `SELECT value FROM nowatch ORDER BY rowid DESC`.val
+NOWATCH_PAGE
+  start_test_server CRON_PORT - -W -q -h "$HOST" \
+    -l "$nowatch_log" -d "$nowatch_root/_db.sqlite3" "$nowatch_root"
+  nowatch_before=$(curl -s --max-time 5 "http://$HOST:$CRON_PORT/index")
+  nowatch_notice=$(grep -c "File watching disabled" "$nowatch_log" 2>/dev/null)
+  nowatch_notice=${nowatch_notice:-0}
+  # Past the watcher's first-second warm-up: migrations are not debounced, so a
+  # live watcher would run the edit as soon as the event arrives.
+  sleep 1.5
+  cat > "$nowatch_root/_migration.wren" <<'NOWATCH_MIG'
+Db.migrate("no-watch edit", `INSERT INTO nowatch VALUES ('v2')`)
+NOWATCH_MIG
+  # A live watcher runs the edit's migration immediately; two seconds is ample
+  # to notice if --no-watch failed to disable it.
   sleep 2
-  printf 'body{color:green}\n' >> "$wskip_root/css/site.min.css"
-  sleep 2
-  wskip_v2=$(curl -s --max-time 5 "http://$HOST:$WATCH_SKIP_PORT/_livereload")
-  # A path not listed still bumps it, or the assertion above would pass for a
-  # watcher that never fires at all.
-  printf 'changed\n' >> "$wskip_root/index.html"
-  wskip_deadline=$(( $(now_ms) + 5000 ))
-  wskip_v3=$wskip_v2
-  while [[ "$wskip_v3" == "$wskip_v2" && $(now_ms) -lt $wskip_deadline ]]; do
-    sleep 1
-    wskip_v3=$(curl -s --max-time 5 "http://$HOST:$WATCH_SKIP_PORT/_livereload")
-  done
-  stop_matching_servers "$TARGET_EXEC.*-l $wskip_log"
-  rm -rf "$wskip_root"
-  if [[ -n "$wskip_v1" && "$wskip_v1" == "$wskip_v2" \
-        && "$wskip_v3" != "$wskip_v2" ]]; then
-    report_result "--watch-skip does not reload the page" "$wskip_line" 0
+  nowatch_after=$(curl -s --max-time 5 "http://$HOST:$CRON_PORT/index")
+  stop_matching_servers "$TARGET_EXEC.*-l $nowatch_log"
+  rm -rf "$nowatch_root"
+  nowatch_ok=0
+  if [[ "$nowatch_before" == "v1" && "$nowatch_after" == "v1" \
+        && "$nowatch_notice" -ge 1 ]]; then
+    nowatch_ok=1
   else
-    report_result "--watch-skip does not reload the page" "$wskip_line" 1 \
-      "Expected the skipped path to leave /_livereload alone and a normal change to bump it. v1:$wskip_v1 v2:$wskip_v2 v3:$wskip_v3"
+    watch_fail="$watch_fail; --no-watch expected startup migration v1 and no save-triggered run. before:'$nowatch_before' after:'$nowatch_after' notice:$nowatch_notice"
+  fi
+  if [[ "$watch_ok" -eq 1 && "$nowatch_ok" -eq 1 ]]; then
+    report_result "Watch flags: run, skip, no-watch" "$watch_line" 0
+  else
+    report_result "Watch flags: run, skip, no-watch" "$watch_line" 1 \
+      "${watch_fail#; }"
   fi
 else
-  skip_test "--watch-skip does not reload the page" \
-    "requires local binary access"
+  skip_test "Watch flags: run, skip, no-watch" "requires local binary access"
 fi
 
 # Tests - Port binding
