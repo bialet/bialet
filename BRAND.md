@@ -86,11 +86,11 @@ philosophy as the framework itself.
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--bg` | `#FFF` | `#024` | Page background |
-| `--text` | `#024` | `#FFF` | Body text |
-| `--link` | `#06F` | `#0BF` | Hyperlinks, primary CTAs |
-| `--link-hover` | `#04F` | `#0FF` | Link/CTA hover, focus |
-| `--code` | `#B00` | `#FA0` | Inline code, short snippets |
+| `--bg` | `#FFF` | `#222` | Page background |
+| `--text` | `#024` | `#FFE` | Body text |
+| `--link` | `#06F` | `#6BF` | Hyperlinks, primary CTAs |
+| `--link-hover` | `#04F` | `#9CF` | Link/CTA hover, focus |
+| `--code` | `#B00` | `#FC6` | Inline code, short snippets |
 
 ```css
 :root {
@@ -103,11 +103,11 @@ philosophy as the framework itself.
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #024;
-    --text: #FFF;
-    --link: #0BF;
-    --link-hover: #0FF;
-    --code: #FA0;
+    --bg: #222;
+    --text: #FFE;
+    --link: #6BF;
+    --link-hover: #9CF;
+    --code: #FC6;
   }
 }
 ```

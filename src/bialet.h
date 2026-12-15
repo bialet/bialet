@@ -256,16 +256,13 @@ void free_bialet_query_result(BialetQueryResult* result);
  * Response.defaultPage_ builds the same chrome from these macros, so the
  * C-side fallbacks and the Wren API render the exact same template. */
 #define BIALET_CSS_PAGE                                                             \
-  "<style>body{background:#fff;color:#024;font-family:system-ui;font-size:clamp(1." \
+  "<style>body{background:#FFF;color:#024;font-family:system-ui;font-size:clamp(1." \
   "8rem, 2.5vw, 2rem);"                                                             \
   "line-height:2em;text-align:center;padding:.5em;max-width:45ch;margin:auto}"      \
-  "a{color:#06f;text-decoration:none}"                                              \
-  "a:hover{color:#04f;text-decoration:underline}"                                   \
-  "a:visited{color:#06f}"                                                           \
-  "code{color:#b00;font-family:inherit}"                                            \
-  "@media (prefers-color-scheme:dark){body{background:#024;color:#fff}"             \
-  "a{color:#0bf}a:hover{color:#0ff;text-decoration:underline}a:visited{color:#0bf}" \
-  "code{color:#fa0}}</style>"
+  "a{color:#06F;text-decoration:none}"                                              \
+  "a:hover{color:#04F;text-decoration:underline}"                                   \
+  "a:visited{color:#06F}"                                                           \
+  "code{color:#B00;font-family:inherit}</style>"
 #define BIALET_HEADER_PAGE "<!DOCTYPE html>" BIALET_CSS_PAGE "<h1>"
 #define BIALET_FOOTER_PAGE                                                          \
   "</p><p "                                                                         \
