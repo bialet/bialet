@@ -93,6 +93,11 @@ files.
 
 - `tests/run.sh` drives integration checks by calling the built binary and
   asserting HTTP responses
+- **Keep the full suite under 2 minutes.** When `Elapsed Time` from
+  `tests/run.sh` passes 2 minutes, stop and review the slowest tests before
+  adding more. Consolidate overlapping cases, replace fixed sleeps with
+  polling, and put timing waits behind short test-only overrides; do not drop
+  coverage just to gain time.
 - Documentation built with Sphinx (`docs/`); workflow in
   `.github/workflows/sphinx.yml`
 
