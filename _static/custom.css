@@ -17,11 +17,11 @@ html:not([data-theme]) {
 }
 
 html[data-theme="dark"] {
-  --brand-bg: #024;
-  --brand-text: #FFF;
-  --brand-link: #0BF;
-  --brand-link-hover: #0FF;
-  --brand-code: #FA0;
+  --brand-bg: #222;
+  --brand-text: #FFE;
+  --brand-link: #6BF;
+  --brand-link-hover: #9CF;
+  --brand-code: #FC6;
 }
 
 /* Shared geometry: one radius for controls, cards and code, one for
