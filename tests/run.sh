@@ -4274,9 +4274,13 @@ fi
 # cron_thread used to run `sleep(60)` after every tick, so each tick added its
 # own duration to the schedule. A 20 s tick shifted the phase by a minute every
 # three ticks and the wall-clock minute had no tick at all: Cron.at() silently
-# missed it. The suite sets BIALET_CRON_TICK_SECONDS=2 and starts on an odd
-# second: the first tick is immediate (odd), every aligned tick after it is
-# even. The old loop keeps the startup parity, so every later tick was odd.
+# missed it. The suite sets BIALET_CRON_TICK_SECONDS=2; with it, cron_thread
+# logs "CRON-TICK <epoch-ms>" from the supervisor right before forking each
+# tick. The phase is read from that wake millisecond, not from the forked
+# child's System.print timestamp: the child's fork + Wren startup can take
+# long enough to cross a second boundary, which says nothing about the wake.
+# The first tick is immediate; every aligned wake after it must sit within
+# 400 ms of a 2 s boundary.
 if [[ "$TARGET_EXEC" != "-" && "$IS_WINE" == 0 ]]; then
   align_line=$LINENO
   align_root=$(mktemp -d)
@@ -4300,20 +4304,21 @@ if [[ "$TARGET_EXEC" != "-" && "$IS_WINE" == 0 ]]; then
   rm -rf "$align_root"
   align_even=0
   align_odd=0
-  while IFS= read -r align_sec; do
-    [[ -z "$align_sec" ]] && continue
-    if [[ $((10#$align_sec % 2)) -eq 0 ]]; then
+  while IFS= read -r align_ms; do
+    [[ -z "$align_ms" ]] && continue
+    align_phase=$((10#$align_ms % 2000))
+    if [[ "$align_phase" -le 400 ]]; then
       align_even=$((align_even + 1))
     else
       align_odd=$((align_odd + 1))
     fi
-  done < <(grep "ALIGN-TICK" "$align_log" 2>/dev/null | tail -n +2 \
-    | sed -E 's/^[0-9-]+ [0-9]{2}:[0-9]{2}:([0-9]{2}).*/\1/')
+  done < <(grep "CRON-TICK " "$align_log" 2>/dev/null | tail -n +2 \
+    | sed -E 's/.* CRON-TICK ([0-9]+).*/\1/')
   if [[ "$align_odd_start" == 1 && "$align_even" -ge 2 && "$align_odd" -eq 0 ]]; then
     report_result "Cron ticks align to the clock" "$align_line" 0
   else
     report_result "Cron ticks align to the clock" "$align_line" 1 \
-      "even:$align_even odd:$align_odd (log: $align_log)"
+      "aligned:$align_even off-phase:$align_odd (log: $align_log)"
   fi
 else
   skip_test "Cron ticks align to the clock" "requires local POSIX binary access"

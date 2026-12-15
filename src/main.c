@@ -302,6 +302,23 @@ static void cron_run() {
 // would be unused there and -Werror rejects that.
 static int cron_tick_seconds = 60;
 
+#ifndef _WIN32
+// Test-only: when BIALET_CRON_TICK_SECONDS is set, cron_thread logs the
+// wall-clock millisecond of every wake before forking the tick. The suite has
+// to check the wake phase itself: the log timestamp of the forked child's
+// System.print includes the child's fork + Wren startup, which on a slow or
+// emulated host can cross the second boundary and make an aligned tick look
+// off-phase.
+static int cron_tick_trace = 0;
+
+static long long realtime_milliseconds(void) {
+  struct timespec now;
+  if(clock_gettime(CLOCK_REALTIME, &now) != 0)
+    return -1;
+  return (long long)now.tv_sec * 1000LL + now.tv_nsec / 1000000LL;
+}
+#endif
+
 // Sleeps until the next tick boundary. The old loop ran `sleep(60)` after each
 // tick, so every tick added its own duration to the schedule: a 20 s tick
 // shifted the phase by 20 s a minute, and once the drift crossed a minute the
@@ -335,6 +352,16 @@ static void sleep_until_next_tick(void) {
 void* cron_thread(void* arg) {
   (void)arg;
   while(keep_running) {
+#ifndef _WIN32
+    if(cron_tick_trace) {
+      long long wake_ms = realtime_milliseconds();
+      if(wake_ms >= 0) {
+        char trace[32];
+        snprintf(trace, sizeof(trace), "%lld", wake_ms);
+        message("CRON-TICK", trace);
+      }
+    }
+#endif
     cron_run();
 #ifdef _WIN32
     sleep(60);
@@ -1273,8 +1300,12 @@ int main(int argc, char* argv[]) {
   const char* cron_period = getenv("BIALET_CRON_TICK_SECONDS");
   if(cron_period != NULL) {
     int value = atoi(cron_period);
-    if(value >= 1 && value <= 60)
+    if(value >= 1 && value <= 60) {
       cron_tick_seconds = value;
+#ifndef _WIN32
+      cron_tick_trace = 1;
+#endif
+    }
   }
 
   // The cron thread is started in the parent branch below, once the HTTP child
