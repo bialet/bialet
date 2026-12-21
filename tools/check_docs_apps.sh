@@ -116,7 +116,6 @@ report() {
   fi
 }
 
-# get_code <path> [curl args...] -> prints the status code, body in $BODY
 request() {
   local method="$1" path="$2" data="${3:-}" jar="${4:-}"
   BODY="$(mktemp "${TMPDIR:-/tmp}/bialet-docs-body.XXXXXX")"
@@ -216,7 +215,6 @@ if start_app inventory; then
     | head -1 | sed 's/.*value="//;s/"$//')"
   report "inventory: create form CSRF    " "$([[ -n "$ITEM_TOKEN" ]] && echo 1 || echo 0)"
 
-  # multipart/form-data: name, sku, quantity, notes and a photo file
   curl -s -o /dev/null -w '%{http_code}' --max-time 20 \
     -b "$JAR" -c "$JAR" \
     -F "_bialet_csrf=$ITEM_TOKEN" \

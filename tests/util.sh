@@ -284,7 +284,6 @@ start_test_server() {
     wait_port "$probe" "$port" 10
 }
 
-# Function to run and assert GET requests
 test_get() {
     description=$1
     url_path=$2
@@ -309,7 +308,6 @@ test_get() {
     report_result "$description" "$line" 0
 }
 
-# Function to run and assert POST requests
 test_post() {
     description=$1
     url_path=$2
@@ -349,7 +347,6 @@ run_test() {
     fi
 }
 
-# Function to run and assert a request using HTTP basic auth
 test_auth() {
     description=$1
     url_path=$2
@@ -511,7 +508,6 @@ test_syntax_errors() {
     report_result "$description" "$line" 0
 }
 
-# Function to print the final result
 print_summary() {
     local elapsed
     if [[ -n "$test_start_time" ]] && command -v python3 >/dev/null 2>&1; then
@@ -586,7 +582,6 @@ if [[ "${QUIET:-0}" != 1 ]]; then
   echo -e "🚲Run tests with ${BLUE}$TARGET_EXEC${NC} server on ${BLUE}$HOST:$PORT${NC}\n"
 fi
 
-# Check if server port is up
 [[ "${QUIET:-0}" != 1 ]] && echo -e -n "${BLUE}Server port is up...\t"
 # Try connecting to the port (works on both Linux and macOS)
 (bash -c "echo >/dev/tcp/$HOST/$PORT" 2>/dev/null &

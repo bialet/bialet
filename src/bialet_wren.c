@@ -681,7 +681,6 @@ static WrenLoadModuleResult bialet_wren_load_module(WrenVM* vm, const char* name
 
   if(is_remote_module_name(name)) {
     char url[MAX_URL_LEN];
-    // If name start with https:// or http://
     if(strncmp(name, "http://", 7) == 0 || strncmp(name, "https://", 8) == 0) {
       snprintf(url, MAX_URL_LEN, "%s", name);
     } else if(strncmp(name, BIALET_MODULE_GITHUB_PREFIX,
@@ -745,7 +744,6 @@ static WrenLoadModuleResult bialet_wren_load_module(WrenVM* vm, const char* name
     req.timeout = 20000L;
     req.connectTimeout = 2000L;
     http_call_perform(&req, &resp);
-    // Check if HTTP request was successful (2xx status codes)
     if(resp.status >= 200 && resp.status < 300 && !resp.error) {
       // File found, save it in cache. resp.body ownership moves into
       // result.source and is released by the onComplete callback.
@@ -1148,17 +1146,15 @@ static void query_execute(WrenVM* vm, BialetQuery* query) {
   const char*   columns[MAX_COLUMNS];
   int           colType, colCount = 0, rowCount = 0, cached = 0;
 
-  // Check if the query string contains only whitespace
   const char* str = query->queryString;
-  int         isEmpty = 1; // Assume the string is empty or contains only whitespaces
+  int         isEmpty = 1;
   while(*str) {
     if(!isspace((unsigned char)*str)) {
-      isEmpty = 0; // Found a non-whitespace character
+      isEmpty = 0;
       break;
     }
     str++;
   }
-  // Ignore empty queries
   if(isEmpty)
     return;
 
@@ -1176,17 +1172,14 @@ static void query_execute(WrenVM* vm, BialetQuery* query) {
   if(stmt == NULL)
     return; // nothing executable (comment-only text)
 
-  /* Bind parameters */
   if(bind_query_parameters(vm, query, stmt) != 0) {
     stmt_release(stmt, cached);
     return;
   }
 
-  /* Execute statement and fetch results */
   int alloc_error = 0;
   while((result = sqlite3_step(stmt)) == SQLITE_ROW) {
     if(!colCount) {
-      /* Get column names */
       colCount = sqlite3_column_count(stmt);
       if(colCount > MAX_COLUMNS) {
         // Silently cutting the row at 100 columns returned a map that looked
@@ -1621,7 +1614,7 @@ static const char* next_part(const char* resume, const char* end,
 // request carried a multipart body.
 int save_uploaded_files(struct HttpMessage* hm, char* filesIds,
                         struct MultipartInfo* mp) {
-  filesIds[0] = '\0'; // Initialize empty string
+  filesIds[0] = '\0';
   mp->fields = NULL;
   mp->fields_len = 0;
   mp->is_multipart = 0;
@@ -1634,7 +1627,6 @@ int save_uploaded_files(struct HttpMessage* hm, char* filesIds,
   if(msg == NULL || msg_len == 0)
     return 0;
 
-  // End of the request header block.
   const char* headerEnd = mem_find(msg, msg_len, "\r\n\r\n", 4);
   if(!headerEnd)
     return 0;
@@ -1902,7 +1894,6 @@ int save_uploaded_files(struct HttpMessage* hm, char* filesIds,
       continue;
     }
 
-    // Save file to database
     sqlite3_stmt* stmt = NULL;
     int result = sqlite3_prepare_v2(db,
                                     "INSERT INTO BIALET_FILES (name, "
@@ -1945,7 +1936,6 @@ int save_uploaded_files(struct HttpMessage* hm, char* filesIds,
           tempBytes += (sqlite3_int64)fileSize;
           tempRows++;
 
-          // Append file ID to filesIds string safely
           char idStr[32];
           snprintf(idStr, sizeof(idStr), "%lld", fileId);
 
@@ -3430,7 +3420,7 @@ static int test_savepoint_rollback(void) {
 
 typedef struct {
   int       index;
-  int       result; // TestResult
+  int       result;
   int       line;
   long long elapsed_ms;
   char      msg[TEST_FAIL_MSG_LEN];
@@ -3949,7 +3939,7 @@ static void apply_sqlite_pragmas() {
   const char* sync_modes[] = {"OFF", "NORMAL", "FULL", "EXTRA"};
   int         sync_mode = bialet_config.sqlite_synchronous;
   if(sync_mode < 0 || sync_mode > 3)
-    sync_mode = 1; // Default to NORMAL
+    sync_mode = 1;
   snprintf(pragma_cmd, sizeof(pragma_cmd), "PRAGMA synchronous = %s;",
            sync_modes[sync_mode]);
   sqlite_exec_checked(pragma_cmd);
@@ -4343,29 +4333,27 @@ void free_bialet_query_result(BialetQueryResult* result) {
     free(result->rows[j].value);
     result->rows[j].value = NULL;
   }
-  free(result->rows); // Free the rows array itself
+  free(result->rows);
   result->rows = NULL;
   result->rowCount = 0;
 }
 
 void free_bialet_query(BialetQuery* query) {
   if(!query)
-    return; // Guard clause to prevent dereferencing a NULL pointer
+    return;
 
   for(int i = 0; i < query->resultsCount; i++)
     free_bialet_query_result(&query->results[i]);
-  free(query->results); // Free the results array
+  free(query->results);
   query->results = NULL;
 
-  // Free each parameter value
   for(int i = 0; i < query->parametersCount; i++) {
     free(query->parameters[i].value);
     query->parameters[i].value = NULL;
   }
-  free(query->parameters); // Free the parameters array
+  free(query->parameters);
   query->parameters = NULL;
 
-  // Free queryString and lastInsertId if they exist
   if(query->queryString) {
     free(query->queryString);
     query->queryString = NULL;
@@ -4375,6 +4363,5 @@ void free_bialet_query(BialetQuery* query) {
     query->lastInsertId = NULL;
   }
 
-  // Finally, free the BialetQuery structure itself
   free(query);
 }

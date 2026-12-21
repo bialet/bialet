@@ -124,7 +124,6 @@ class Request {
     return all
   }
 
-  // Getters
   static method { __method }
   static uri { __uri }
   static body { __body }
@@ -236,7 +235,6 @@ class Response {
     Cookie.init
   }
 
-  // Getters
   static out { __out.trim() }
   static status { __status }
   // Each cookie and header is its own "\r\n"-terminated line. Concatenating
@@ -654,7 +652,6 @@ class JsonStringifier {
       return obj.toString
     } else if (obj is String) {
       var substrings = []
-      // Escape special characters
       for (char in obj) {
         if (char == "\"") {
           substrings.add("\\\"")
@@ -671,7 +668,6 @@ class JsonStringifier {
         } else if (char == "\t") {
           substrings.add("\\t")
         } else if (char.bytes[0] <= 0x1f) {
-          // Control characters!
           var byte = char.bytes[0]
           var hex = Util.lpad(Util.toHex(byte), 4, "0")
           substrings.add("\\u" + hex)
@@ -1927,7 +1923,6 @@ class Http {
   static error { __error || 0 }
   static errorMessage { __errorMessage || "" }
   static status { __http ? __http.status : 0 }
-  // Shortcuts for common HTTP methods
   static get(url, options) { request(url, "GET", null, options) }
   static post(url, data, options) { request(url, "POST", data, options) }
   static put(url, data, options) { request(url, "PUT", data, options) }

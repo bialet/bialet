@@ -1064,7 +1064,6 @@ int start_server(struct BialetConfig* config) {
   // listening socket: it would keep the port bound after the supervisor exits.
   fcntl(server_fd, F_SETFD, FD_CLOEXEC);
 #endif
-  // Enable SO_REUSEADDR option
   int opt = 1;
   if(setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR, setsockopt_val(&opt),
                 sizeof(opt)) == -1) {
@@ -2340,7 +2339,6 @@ void handle_client(bialet_socket_t client_socket) {
     return;
   }
 
-  // Handle routes ending with "/" or without
   size_t pathlen = strlen(path);
   if(pathlen > 0 && path[pathlen - 1] == '/') {
     path[pathlen - 1] = '\0';
@@ -2413,7 +2411,6 @@ void handle_client(bialet_socket_t client_socket) {
       path_is_dir = S_ISDIR(file_stat.st_mode);
       path_is_file = S_ISREG(file_stat.st_mode);
     } else {
-      // Replace the ".wren" suffix with ".html"
       size_t L = strlen(path);
       if(L >= 5) {
         strncpy(path + L - 5, ".html", 6);
@@ -2611,7 +2608,6 @@ void handle_client(bialet_socket_t client_socket) {
   free(file_content);
   free_response_owned(&response);
 
-  // Free allocated memory if we had to read a large request
   if(should_free_request)
     free(full_request);
 }

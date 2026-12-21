@@ -542,7 +542,6 @@ static void run_watch_command(void) {
     message(yellow("Watch"), "command failed", command);
 }
 
-/* Reload files */
 static void trigger_reload_files(const char* filepath) {
   // Cron installs must never be debounced. Cron jobs are installed once at
   // process start and re-installed only when their file changes; a cron event
@@ -888,8 +887,6 @@ int main(int argc, char* argv[]) {
   struct rlimit cpu_limit;
 
 #endif
-  /* Default config values */
-  /* Arg config values */
   bialet_config.root_dir = ".";
   bialet_config.host = BIALET_DEFAULT_HOST;
   bialet_config.port = -1;
@@ -904,7 +901,6 @@ int main(int argc, char* argv[]) {
   // under normal load is worse than no limit at all.
   bialet_config.cpu_soft_limit = 3600;
   bialet_config.cpu_hard_limit = 7200;
-  /* Env config values */
   bialet_config.debug = 0;
   bialet_config.quiet = 0;
   bialet_config.output_color = 1;
@@ -967,7 +963,6 @@ int main(int argc, char* argv[]) {
     }
     bialet_config.db_path = temp_db_path;
 
-    // If test_dir was specified, set it as root_dir for resolution
     if(test_dir != NULL) {
       bialet_config.root_dir = (char*)test_dir;
     }
@@ -1215,7 +1210,6 @@ int main(int argc, char* argv[]) {
     // was never created.
     int migration_failed = migrate();
 
-    // Run tests
     if(test_dir == NULL) {
       test_dir = bialet_config.root_dir;
     }
@@ -1247,7 +1241,6 @@ int main(int argc, char* argv[]) {
       fclose(quiet_sink);
     }
 
-    // Clean up temp database
     bialet_cleanup();
     unlink(temp_db_path);
 

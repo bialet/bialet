@@ -2,7 +2,7 @@
 #
 # musl/Alpine build check without a build host.
 #
-# The Docker image (`Dockerfile`, `alpine:latest`) and the `-musl` release
+# The Docker image (`Dockerfile`) and the `-musl` release
 # archive are built against musl, while `make` and the full test suite run
 # against glibc. GCC's warnings are not identical between the two: 1.3.0 and
 # 1.4.0 both reached the tag with `-Wformat-truncation` errors that only the
@@ -47,8 +47,8 @@ for arg in "$@"; do
 done
 
 # Pinned to the release image so this gate and the shipped artifact agree.
-# `alpine:latest` in the Dockerfile follows it; the release notes explain why
-# 3.25 and not edge (curl's LTO bytecode, 3.22's untyped-enum check).
+# The release notes explain why 3.25 and not edge (curl's LTO bytecode,
+# 3.22's untyped-enum check).
 IMAGE="alpine:3.25"
 if [[ ${#ARGS[@]} -gt 0 ]]; then
   IMAGE="${ARGS[0]}"

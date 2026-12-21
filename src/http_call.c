@@ -1106,7 +1106,6 @@ static void http_configure_handle(CURL* handle) {
    * with alarm()/SIGALRM, which is process-wide: a slow lookup could deliver
    * SIGALRM to another thread and take the whole process down. */
   curl_easy_setopt(handle, CURLOPT_NOSIGNAL, 1L);
-  /* For completeness */
   curl_easy_setopt(handle, CURLOPT_ACCEPT_ENCODING, "");
   /* Do not follow redirects in the transport: it merges every hop's header
    * block into one buffer, so a Set-Cookie from the redirect target would be
@@ -1503,11 +1502,9 @@ void http_call_perform(struct HttpRequest* request, struct HttpResponse* respons
   }
   http_configure_handle(handle);
 
-  /* Per-call options. */
   curl_easy_setopt(handle, CURLOPT_URL, url);
   curl_easy_setopt(handle, CURLOPT_CUSTOMREQUEST, method);
 
-  /* Headers */
   int failed = 0;
   headers = http_headers_for(raw_headers, &failed);
   if(failed) {
@@ -1537,9 +1534,7 @@ void http_call_perform(struct HttpRequest* request, struct HttpResponse* respons
     curl_easy_setopt(handle, CURLOPT_POSTFIELDSIZE_LARGE,
                      (curl_off_t)request->postDataLen);
   }
-  /* each transfer needs to be done within this many milliseconds */
   curl_easy_setopt(handle, CURLOPT_TIMEOUT_MS, timeout);
-  /* connect fast or fail */
   curl_easy_setopt(handle, CURLOPT_CONNECTTIMEOUT_MS, connectTimeout);
 
   curl_easy_setopt(handle, CURLOPT_WRITEDATA, &chunk);
@@ -1554,11 +1549,9 @@ void http_call_perform(struct HttpRequest* request, struct HttpResponse* respons
   response->headers =
       header_chunk.response ? header_chunk.response : string_safe_copy("");
 
-  /* Get HTTP status code */
   curl_easy_getinfo(handle, CURLINFO_RESPONSE_CODE, &http_code);
   response->status = (int)http_code;
 
-  /* Check for errors */
   if(res != CURLE_OK) {
     fprintf(stderr, "curl_easy_perform() failed: %s\n", curl_easy_strerror(res));
     response->error = 1;

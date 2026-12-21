@@ -556,21 +556,17 @@ char* markdown_to_html(const char* markdown) {
       if(!render_inline(line, &buf))
         goto fail;
 
-      // Collect consecutive non-empty lines into the same paragraph
       i++;
       while(i < line_count) {
         char* next_line = lines[i];
 
-        // Trim leading spaces
         while(*next_line == ' ')
           next_line++;
 
-        // Empty line ends the paragraph
         if(*next_line == '\0') {
           break;
         }
 
-        // Check if this line starts a special block
         bool is_special =
             (next_line[0] == '#') || (strncmp(next_line, "- ", 2) == 0) ||
             (strncmp(next_line, "* ", 2) == 0) ||
@@ -582,7 +578,6 @@ char* markdown_to_html(const char* markdown) {
           break;
         }
 
-        // Add space and continue the paragraph
         if(!md_append(&buf, " "))
           goto fail;
         if(!render_inline(next_line, &buf))

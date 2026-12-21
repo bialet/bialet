@@ -63,7 +63,7 @@ class BialetLexer(RegexLexer):
 
             # Comments.
             (r'/\*', Comment.Multiline, 'comment'), # Multiline, can nest.
-            (r'//.*?$', Comment.Single),            # Single line.
+            (r'//.*?$', Comment.Single),
             (r'#.*?(\(.*?\))?$', Comment.Special),  # Attribute or shebang.
 
             # Names and operators.
@@ -78,9 +78,9 @@ class BialetLexer(RegexLexer):
             (r'\d+(\.\d+)?([eE][-+]?\d+)?', Number.Float),
 
             # Strings.
-            (r'""".*?"""', String),   # Raw string
-            (r'"', String.Double, 'string_double'), # Other string
-            (r"'", String.Single, 'string_single'), # Single quote string
+            (r'""".*?"""', String),
+            (r'"', String.Double, 'string_double'),
+            (r"'", String.Single, 'string_single'),
 
             # Query
             (r'`([^`\\]*(?:\\.[^`\\]*)*)`', String.Backtick),
@@ -93,23 +93,23 @@ class BialetLexer(RegexLexer):
         ],
         'string_double': [
             (r'"', String.Double, '#pop'),
-            (r'\\[\\%"0abefnrtv]', String.Escape), # Escape.
-            (r'\\x[a-fA-F0-9]{2}', String.Escape), # Byte escape.
-            (r'\\u[a-fA-F0-9]{4}', String.Escape), # Unicode escape.
-            (r'\\U[a-fA-F0-9]{8}', String.Escape), # Long Unicode escape.
+            (r'\\[\\%"0abefnrtv]', String.Escape),
+            (r'\\x[a-fA-F0-9]{2}', String.Escape),
+            (r'\\u[a-fA-F0-9]{4}', String.Escape),
+            (r'\\U[a-fA-F0-9]{8}', String.Escape),
 
             (r'%\(', String.Interpol, 'interpolation'),
-            (r'[^\\"%]+', String.Double), # All remaining characters.
+            (r'[^\\"%]+', String.Double),
         ],
         'string_single': [
             (r"'", String.Single, '#pop'),
-            (r'\\[\\%"0abefnrtv]', String.Escape), # Escape.
-            (r'\\x[a-fA-F0-9]{2}', String.Escape), # Byte escape.
-            (r'\\u[a-fA-F0-9]{4}', String.Escape), # Unicode escape.
-            (r'\\U[a-fA-F0-9]{8}', String.Escape), # Long Unicode escape.
+            (r'\\[\\%"0abefnrtv]', String.Escape),
+            (r'\\x[a-fA-F0-9]{2}', String.Escape),
+            (r'\\u[a-fA-F0-9]{4}', String.Escape),
+            (r'\\U[a-fA-F0-9]{8}', String.Escape),
 
             (r'%\(', String.Interpol, 'interpolation'),
-            (r"[^\\'%]+", String.Single), # All remaining characters.
+            (r"[^\\'%]+", String.Single),
         ],
         'html': [
             (r'<[^>]+>', Other, '#pop'),
