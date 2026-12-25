@@ -4279,7 +4279,9 @@ fi
 # child's System.print timestamp: the child's fork + Wren startup can take
 # long enough to cross a second boundary, which says nothing about the wake.
 # The first tick is immediate; every aligned wake after it must sit within
-# 400 ms of a 2 s boundary.
+# 400 ms of a 2 s boundary. Any wake in the startup wall-clock second is the
+# immediate tick, not an aligned one: drop all of them rather than only the
+# first line, so an extra immediate tick could not be counted off-phase.
 if [[ "$TARGET_EXEC" != "-" && "$IS_WINE" == 0 ]]; then
   align_line=$LINENO
   align_root=$(mktemp -d)
@@ -4294,26 +4296,38 @@ if [[ "$TARGET_EXEC" != "-" && "$IS_WINE" == 0 ]]; then
   done
   BIALET_CRON_TICK_SECONDS=2 start_test_server CRON_PORT "$align_log" \
     -h "$HOST" "$align_root"
-  # Three ticks (the immediate one plus two aligned) prove the fixed phase;
-  # each extra tick costs a full 2 s period.
-  align_deadline=$(( $(now_ms) + 10000 ))
-  while [[ $(grep -c "ALIGN-TICK" "$align_log" 2>/dev/null) -lt 3 \
-        && $(now_ms) -lt $align_deadline ]]; do
+  # Two aligned wakes after the startup second prove the fixed phase; each
+  # extra tick costs a full 2 s period.
+  align_deadline=$(( $(now_ms) + 12000 ))
+  align_late=0
+  while [[ $(now_ms) -lt $align_deadline ]]; do
+    align_first_ms=$(grep "CRON-TICK " "$align_log" 2>/dev/null | head -n 1 \
+      | sed -E 's/.* CRON-TICK ([0-9]+).*/\1/')
+    if [[ -n "$align_first_ms" ]]; then
+      align_late=$(grep "CRON-TICK " "$align_log" 2>/dev/null \
+        | sed -E 's/.* CRON-TICK ([0-9]+).*/\1/' \
+        | awk -v first="$align_first_ms" \
+            'int($1 / 1000) != int(first / 1000)' | wc -l)
+      [[ "$align_late" -ge 2 ]] && break
+    fi
     sleep 0.2
   done
   stop_matching_servers "$TARGET_EXEC.*$align_root"
   rm -rf "$align_root"
+  align_first_sec=$(( ${align_first_ms:-0} / 1000 ))
   align_even=0
   align_odd=0
   while IFS= read -r align_ms; do
     [[ -z "$align_ms" ]] && continue
+    align_sec=$((10#$align_ms / 1000))
+    [[ "$align_sec" -eq "$align_first_sec" ]] && continue
     align_phase=$((10#$align_ms % 2000))
     if [[ "$align_phase" -le 400 ]]; then
       align_even=$((align_even + 1))
     else
       align_odd=$((align_odd + 1))
     fi
-  done < <(grep "CRON-TICK " "$align_log" 2>/dev/null | tail -n +2 \
+  done < <(grep "CRON-TICK " "$align_log" 2>/dev/null \
     | sed -E 's/.* CRON-TICK ([0-9]+).*/\1/')
   if [[ "$align_odd_start" == 1 && "$align_even" -ge 2 && "$align_odd" -eq 0 ]]; then
     report_result "Cron ticks align to the clock" "$align_line" 0
