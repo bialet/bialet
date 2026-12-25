@@ -2306,6 +2306,7 @@ fi
 
 run_test "Response page escapes title " "response-page" 200 "Page&lt;title&gt;"
 run_test "Response page escapes msg   " "response-page" 200 "Hello &amp; welcome"
+run_test "Default page dark palette   " "response-page" 200 "prefers-color-scheme:dark"
 run_test "Response out buffer         " "response-out"  200 "out:[first"
 run_test "Response out HTML literal   " "response-out-html" 200 "<p>hi</p>"
 run_test "Response headers getter     " "response-headers" 200 "custom:true|cookie:true"
