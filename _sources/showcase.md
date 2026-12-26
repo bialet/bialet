@@ -15,51 +15,54 @@ running on Bialet since 2023.
 It is not a showcase app written for this page. It is the site that pays for the
 framework's existence.
 
-### Traffic, 20 October to 11 November 2026
+### Traffic, 4 to 25 December 2026
 
 > ℹ️ This is a small production app, not a benchmark. For latency, throughput,
 > and memory, see [Performance](performance.md).
 
-| Metric                         | Value                          |
-| ------------------------------ | ------------------------------ |
-| Requests                       | ~160,000 (about 7,300 per day) |
-| Bytes served                   | 620 MB                         |
-| 5xx responses                  | under 0.1%                     |
-| 200 / 302 / 403 / 404          | 24% / 10.5% / 27% / 38%        |
-| Logins (`/iniciar-sesion`)     | 545                            |
-| Dashboard views (`/dashboard`) | 508                            |
+| Metric                         | Value                              |
+| ------------------------------ | ---------------------------------- |
+| Requests                       | 710,891 (about 32,300 per day)     |
+| Unique IPs                     | 21,981                             |
+| Bytes served                   | 817 MB                             |
+| 5xx responses                  | 2 (under 0.001%)                   |
+| 200 / 302 / 403 / 404          | 6.7% / 3.8% / 1.4% / 8.5%          |
+| 444 / 429 / 301 / 410          | 40.4% / 21.0% / 9.7% / 7.2%        |
+| Logins (`/iniciar-sesion`)     | 1,308                              |
+| Dashboard views (`/dashboard`) | 2,826                              |
 
 Top paths over the same window:
 
-| Path              | Requests |
-| ----------------- | -------- |
-| `/`               | 25,400   |
-| `/redirect`       | 17,500   |
-| `/robots.txt`     | 1,400    |
-| `/js/scripts.js`  | 812      |
-| `/.env`           | 648      |
-| `/css/styles.css` | 592      |
-| `/iniciar-sesion` | 545      |
-| `/dashboard`      | 508      |
+| Path                    | Requests |
+| ----------------------- | -------- |
+| `/`                     | 77,107   |
+| `/robots.txt`           | 9,973    |
+| `/.env`                 | 8,555    |
+| `/.git/config`          | 7,632    |
+| `/index.php`            | 5,691    |
+| `/wp-content/debug.log` | 4,298    |
+| `/.env.local`           | 4,154    |
+| `/.env.production`      | 3,716    |
 
 ### What the numbers say
 
-- **Most of the traffic is not users.** Two-thirds of requests are 403s and
-  404s: scanners asking for `/.env`, `/.git/config`, and API paths that do not
-  exist. Bialet answers them and keeps serving.
-- **The 5xx rate is the number that matters.** Under 0.1% while roughly a
-  hundred thousand hostile requests arrived is the useful result. A single
-  worker with no keep-alive did not fall over.
-- **Real usage is small.** 545 logins and 508 dashboard views in 22 days is a
-  handful of people per day. That is exactly the size of app Bialet is for, and
-  saying so is more useful than a synthetic load test.
+- **Most of the traffic is not users.** nginx answered 287,183 scanner probes
+  with 444 and rate-limited 149,127 more with 429. Another 131,053 requests
+  ended in 4xx, so four out of five requests are noise.
+- **The 5xx rate is the number that matters.** Two responses were 5xx in 22
+  days (under 0.001%). Bialet logged 192,636 requests at 10 ms average and
+  11 ms p95. A single worker did not fall over.
+- **Real usage is small.** 1,308 logins and 2,826 dashboard views in 22 days is
+  roughly 60 logins and 130 dashboard views per day. That is exactly the size
+  of app Bialet is for.
 
 ### What runs it
 
-nginx terminates TLS and proxies to Bialet; the app is server-rendered pages and
-a SQLite file. There is no frontend build, no API gateway, and no JavaScript
-framework. The one operational number worth repeating is the 5xx rate:
-everything else is a scanner.
+nginx terminates TLS, applies rate limits, and blocks scanner probes. It proxies
+real requests to Bialet; the app is server-rendered pages and a SQLite file.
+There is no frontend build, no API gateway, and no JavaScript framework. The one
+operational number worth repeating is the 5xx rate: 2 responses out of 710,891
+requests.
 
 ## Add yours
 

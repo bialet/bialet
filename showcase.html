@@ -67,7 +67,7 @@
     <link rel="prev" title="Wren Language Guide" href="wren.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.4.8" />
+  <meta name="docsearch:version" content="1.4.9" />
   </head>
   
   
@@ -440,7 +440,7 @@
             <nav aria-label="Page">
                 <ul class="visible nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#dev-ar">dev.ar</a><ul class="nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#traffic-20-october-to-11-november-2026">Traffic, 20 October to 11 November 2026</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#traffic-4-to-25-december-2026">Traffic, 4 to 25 December 2026</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#what-the-numbers-say">What the numbers say</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#what-runs-it">What runs it</a></li>
 </ul>
@@ -471,8 +471,8 @@ login and a dashboard, built and maintained by one developer, and it has been
 running on Bialet since 2023.</p>
 <p>It is not a showcase app written for this page. It is the site that pays for the
 framework’s existence.</p>
-<section id="traffic-20-october-to-11-november-2026">
-<h3>Traffic, 20 October to 11 November 2026<a class="headerlink" href="#traffic-20-october-to-11-november-2026" title="Link to this heading">#</a></h3>
+<section id="traffic-4-to-25-december-2026">
+<h3>Traffic, 4 to 25 December 2026<a class="headerlink" href="#traffic-4-to-25-december-2026" title="Link to this heading">#</a></h3>
 <blockquote>
 <div><p>ℹ️ This is a small production app, not a benchmark. For latency, throughput,
 and memory, see <a class="reference internal" href="performance.html"><span class="std std-doc">Performance</span></a>.</p>
@@ -485,22 +485,28 @@ and memory, see <a class="reference internal" href="performance.html"><span clas
 </thead>
 <tbody>
 <tr class="row-even"><td><p>Requests</p></td>
-<td><p>~160,000 (about 7,300 per day)</p></td>
+<td><p>710,891 (about 32,300 per day)</p></td>
 </tr>
-<tr class="row-odd"><td><p>Bytes served</p></td>
-<td><p>620 MB</p></td>
+<tr class="row-odd"><td><p>Unique IPs</p></td>
+<td><p>21,981</p></td>
 </tr>
-<tr class="row-even"><td><p>5xx responses</p></td>
-<td><p>under 0.1%</p></td>
+<tr class="row-even"><td><p>Bytes served</p></td>
+<td><p>817 MB</p></td>
 </tr>
-<tr class="row-odd"><td><p>200 / 302 / 403 / 404</p></td>
-<td><p>24% / 10.5% / 27% / 38%</p></td>
+<tr class="row-odd"><td><p>5xx responses</p></td>
+<td><p>2 (under 0.001%)</p></td>
+</tr>
+<tr class="row-even"><td><p>200 / 302 / 403 / 404</p></td>
+<td><p>6.7% / 3.8% / 1.4% / 8.5%</p></td>
+</tr>
+<tr class="row-odd"><td><p>444 / 429 / 301 / 410</p></td>
+<td><p>40.4% / 21.0% / 9.7% / 7.2%</p></td>
 </tr>
 <tr class="row-even"><td><p>Logins (<code class="docutils literal notranslate"><span class="pre">/iniciar-sesion</span></code>)</p></td>
-<td><p>545</p></td>
+<td><p>1,308</p></td>
 </tr>
 <tr class="row-odd"><td><p>Dashboard views (<code class="docutils literal notranslate"><span class="pre">/dashboard</span></code>)</p></td>
-<td><p>508</p></td>
+<td><p>2,826</p></td>
 </tr>
 </tbody>
 </table>
@@ -514,28 +520,28 @@ and memory, see <a class="reference internal" href="performance.html"><span clas
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">/</span></code></p></td>
-<td><p>25,400</p></td>
+<td><p>77,107</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">/redirect</span></code></p></td>
-<td><p>17,500</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">/robots.txt</span></code></p></td>
-<td><p>1,400</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">/js/scripts.js</span></code></p></td>
-<td><p>812</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">/robots.txt</span></code></p></td>
+<td><p>9,973</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">/.env</span></code></p></td>
-<td><p>648</p></td>
+<td><p>8,555</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">/css/styles.css</span></code></p></td>
-<td><p>592</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">/.git/config</span></code></p></td>
+<td><p>7,632</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">/iniciar-sesion</span></code></p></td>
-<td><p>545</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">/index.php</span></code></p></td>
+<td><p>5,691</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">/dashboard</span></code></p></td>
-<td><p>508</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">/wp-content/debug.log</span></code></p></td>
+<td><p>4,298</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">/.env.local</span></code></p></td>
+<td><p>4,154</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">/.env.production</span></code></p></td>
+<td><p>3,716</p></td>
 </tr>
 </tbody>
 </table>
@@ -544,23 +550,24 @@ and memory, see <a class="reference internal" href="performance.html"><span clas
 <section id="what-the-numbers-say">
 <h3>What the numbers say<a class="headerlink" href="#what-the-numbers-say" title="Link to this heading">#</a></h3>
 <ul class="simple">
-<li><p><strong>Most of the traffic is not users.</strong> Two-thirds of requests are 403s and
-404s: scanners asking for <code class="docutils literal notranslate"><span class="pre">/.env</span></code>, <code class="docutils literal notranslate"><span class="pre">/.git/config</span></code>, and API paths that do not
-exist. Bialet answers them and keeps serving.</p></li>
-<li><p><strong>The 5xx rate is the number that matters.</strong> Under 0.1% while roughly a
-hundred thousand hostile requests arrived is the useful result. A single
-worker with no keep-alive did not fall over.</p></li>
-<li><p><strong>Real usage is small.</strong> 545 logins and 508 dashboard views in 22 days is a
-handful of people per day. That is exactly the size of app Bialet is for, and
-saying so is more useful than a synthetic load test.</p></li>
+<li><p><strong>Most of the traffic is not users.</strong> nginx answered 287,183 scanner probes
+with 444 and rate-limited 149,127 more with 429. Another 131,053 requests
+ended in 4xx, so four out of five requests are noise.</p></li>
+<li><p><strong>The 5xx rate is the number that matters.</strong> Two responses were 5xx in 22
+days (under 0.001%). Bialet logged 192,636 requests at 10 ms average and
+11 ms p95. A single worker did not fall over.</p></li>
+<li><p><strong>Real usage is small.</strong> 1,308 logins and 2,826 dashboard views in 22 days is
+roughly 60 logins and 130 dashboard views per day. That is exactly the size
+of app Bialet is for.</p></li>
 </ul>
 </section>
 <section id="what-runs-it">
 <h3>What runs it<a class="headerlink" href="#what-runs-it" title="Link to this heading">#</a></h3>
-<p>nginx terminates TLS and proxies to Bialet; the app is server-rendered pages and
-a SQLite file. There is no frontend build, no API gateway, and no JavaScript
-framework. The one operational number worth repeating is the 5xx rate:
-everything else is a scanner.</p>
+<p>nginx terminates TLS, applies rate limits, and blocks scanner probes. It proxies
+real requests to Bialet; the app is server-rendered pages and a SQLite file.
+There is no frontend build, no API gateway, and no JavaScript framework. The one
+operational number worth repeating is the 5xx rate: 2 responses out of 710,891
+requests.</p>
 </section>
 </section>
 <section id="add-yours">
@@ -619,7 +626,7 @@ the app, not the visitor count.</p>
   <nav class="bd-toc-nav page-toc">
     <ul class="visible nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#dev-ar">dev.ar</a><ul class="nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#traffic-20-october-to-11-november-2026">Traffic, 20 October to 11 November 2026</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#traffic-4-to-25-december-2026">Traffic, 4 to 25 December 2026</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#what-the-numbers-say">What the numbers say</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#what-runs-it">What runs it</a></li>
 </ul>
