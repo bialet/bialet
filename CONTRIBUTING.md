@@ -397,28 +397,32 @@ make html
 ## CI/CD
 
 Five GitHub Actions workflows:
-- **ci.yml** (CI): on every pull request and every push to `main`: builds with
-  gcc 11, gcc 13, and clang, then runs `make check`; compiles every source for
-  `_WIN32` with MinGW (`Windows syntax (MinGW)`); compiles the tree against musl
-  in the Alpine image the release ships (`Linux musl (Alpine)`); and runs the
-  suite on `ubuntu-22.04-arm` (`Test (gcc, ubuntu-22.04-arm)`). Those last three
-  cover the artifacts `make check` never builds, which used to fail only after
-  the tag. `Sanitizers (ASan + UBSan)` builds with both sanitizers and fails on
-  any report. All eight jobs are required status checks on `main`: `Lockfile /
-  Verify actions.lock`, the three `Test` legs, `Sanitizers (ASan + UBSan)`,
-  `Windows syntax (MinGW)`, `Linux musl (Alpine)` and
-  `Test (gcc, ubuntu-22.04-arm)`. Renaming a job drops
-  the requirement silently, so update the branch protection rule in the same
+- **ci.yml** (CI): on every pull request and every push to `main`: the whole
+  test matrix, each job calling a `tools/ci/*.sh` script that
+  `tools/check_release.sh` also runs locally. It builds with gcc 11, gcc 13,
+  clang, and on Ubuntu 22.04 arm64, runs `make check`, tests the static/mimalloc
+  Linux release configuration, builds the Windows binary and runs the suite
+  under Wine, builds and tests macOS arm64, builds the musl archive and smoke
+  tests it on Alpine, builds the Docker image, and runs the ASan+UBSan build
+  with documentation examples. All twelve jobs are required status checks on
+  `main`: `Lockfile / Verify actions.lock`, the three `Test` legs, `Linux
+  x86_64 (static, mimalloc)`, `Sanitizers (ASan + UBSan)`, `Windows syntax
+  (MinGW)`, `Windows x86_64 (Wine)`, `Linux musl (Alpine)`, `Docker image`,
+  `Test (gcc, ubuntu-22.04-arm)` and `macOS arm64`. Renaming a job drops the
+  requirement silently, so update the branch protection rule in the same
   change
-- **release.yml**: on version tags (`v*`): a guard job first refuses a tag that
-  is not on `main` or whose version does not match `BIALET_VERSION`; then it
-  builds platform binaries (Linux x86_64, Linux x86_64 static musl, Linux
-  ARM64, macOS ARM64, Windows),
-  creates the GitHub Release with the archives and `SHA256SUMS`, bumps the
-  Homebrew formula, publishes the Debian source package to the PPA, and finally
+- **release.yml**: runs after CI succeeds on a `chore(release): bump to X.Y.Z`
+  commit on `main` (or on a manual tag push / `workflow_dispatch`). Guard
+  verifies CI is green on the exact commit, the tag is on `main`, and the tag
+  matches `BIALET_VERSION`; it then builds platform binaries (Linux x86_64,
+  Linux x86_64 static musl, Linux ARM64, macOS ARM64, Windows), smoke tests
+  them, creates the annotated tag if the release was auto-triggered, creates
+  the GitHub Release with the archives and `SHA256SUMS`, bumps the Homebrew
+  formula, publishes the Debian source package to the PPA, and finally
   redeploys the documentation, so the site's download links go live only once
-  the assets exist. The image and release jobs use the `release` environment;
-  add required reviewers there to hold a publish
+  the assets exist. It runs no test suites: CI owns those. The image and
+  release jobs use the `release` environment; add required reviewers there to
+  hold a publish
 - **sphinx.yml** (Documentation): builds `docs/` and deploys it to
   `bialet.dev`. It is deliberately not triggered by a push: the site embeds
   download links for one tag, so it is called by `release.yml` after the
@@ -433,34 +437,17 @@ Five GitHub Actions workflows:
 
 ### Before a Release
 
-A tag is public the moment it is pushed, so every shipped platform is built and
-tested before the tag, not after:
+`make check-release` runs every CI job through the same `tools/ci/*.sh`
+scripts in the same base images (macOS on the host, Linux x86_64/arm64 and
+Windows/Wine in Docker, musl and the Docker image build on the host). It needs
+Docker and writes `.git/bialet-release-gate` only when all jobs pass. The
+pre-push hook also verifies CI is green on the tagged commit. CI is the single
+owner of the test matrix; `release.yml` builds, smoke tests the artifacts and
+publishes, and creates the tag after CI succeeds on the release-bump commit.
 
-- macOS arm64, on the host: `make clean && make && make check && make check-mingw`
-- Linux x86_64, in `ubuntu:24.04` with the release flags:
-
-  ```bash
-  docker run --rm -v "$PWD:/src:ro" ubuntu:24.04 bash -c '
-    apt-get update -qq && apt-get install -y -qq build-essential libsqlite3-dev \
-      libcurl4-openssl-dev libssl-dev python3 curl sqlite3 >/dev/null
-    mkdir /w && cp -a /src/. /w && cd /w && make clean && make -j4 &&
-    ./tests/run.sh ./build/bialet && ./build/bialet -T tests'
-  ```
-
-  `make clean` inside the copy matters. The copy brings the host's `build/`
-  directory, and macOS objects do not link on Linux.
-- Windows x86_64: `make check-mingw` for the syntax gate. The Wine suite needs
-  an x86_64 Linux host; on Apple Silicon a container runs `aarch64` and cannot
-  load the PE.
-
-A platform that cannot be checked locally blocks the release. clang on macOS
-does not diagnose GCC-only warnings such as `-Wformat-truncation`, and the
-release sets `-Werror`. A macOS-only gate has already shipped a tag that no
-platform could build.
-
-Do not mix build directories either. The Windows cross-compile leaves PE
-objects in `build/`, and a later host build fails on them. Run `make clean`
-after a cross build.
+Do not mix build directories: the Windows cross-compile leaves PE objects in
+`build/`, and a later host build fails on them. Run `make clean` after a cross
+build.
 
 ## Submitting Changes
 

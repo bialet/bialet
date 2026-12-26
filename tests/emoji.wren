@@ -1,5 +1,5 @@
-import "gh:4lb0/emoji/emoji" for Emoji // Using main branch
-import "gh:4lb0/emoji/export@1.0" for Emoji as EmojiV1 // Using 1.0 branch
+import "_emoji/emoji" for Emoji
+import "_emoji/export" for Emoji as EmojiV1
 if (EmojiV1.star == Emoji.star) {
   return Emoji.heart
 }

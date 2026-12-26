@@ -1,2 +1,3 @@
-var data = Http.get("https://microsoftedge.github.io/Demos/json-dummy-data/64KB-min.json")
+var target = Request.get("target")
+var data = Http.get(target + "/echo?mode=api")
 return data[0]["name"]

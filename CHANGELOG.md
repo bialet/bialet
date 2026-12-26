@@ -4,6 +4,22 @@ Releases 1.2.6–1.2.13 were tagged and published on the
 [releases page](https://github.com/bialet/bialet/releases); this file resumes at
 1.2.14.
 
+## Unreleased
+
+### Changed
+
+- CI is the single owner of the test matrix: it now also builds and runs the
+  static/mimalloc Linux release configuration, the Windows binary under Wine,
+  macOS arm64, the musl archive and the Docker image, using `tools/ci` scripts
+  that `tools/check_release.sh` runs locally in the same base images.
+- The Release workflow is triggered by CI completing on a release-bump commit,
+  creates the annotated tag only after all builds and smoke tests pass, and no
+  longer re-runs the test suite. A manual `workflow_dispatch` can republish an
+  existing tag.
+- Tests that fetched data from the network (the third-party emoji module and
+  an external JSON document) use local fixtures so a release gate cannot fail
+  on an external HTTP request.
+
 ## 1.4.9 — 2026-12-26
 
 ### Changed

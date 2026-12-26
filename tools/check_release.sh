@@ -1,31 +1,22 @@
 #!/usr/bin/env bash
-# Runs every check the CI and release workflows run, locally, before a tag.
+# Runs every CI job locally, with the same scripts CI calls, before a tag.
 #
-# The tag is public the moment it is pushed and the release workflow runs after
-# it; a failure there is a patch release, not a reset. This script exists because
-# 1.4.5 and 1.4.6 were tagged after a partial local gate: the Wine suite and the
-# GCC sanitizer build had never run on the machine that tagged them.
+# The tag is public the moment it is pushed, so a failure on it costs a patch
+# release. Each job below is a tools/ci/*.sh script; .github/workflows/ci.yml
+# invokes the same script with the same base image/toolchain. If a job is
+# added or changed in CI, add or change the script here too.
 #
-# Usage: tools/check_release.sh [--skip-windows] [--skip-amd64]
+# Usage: tools/check_release.sh
 #
-# Requires Docker (started) for the cross-platform jobs and MinGW for the fast
-# syntax gate. Each job prints its own summary; the script exits non-zero if any
-# of them failed. Expect this to take 30-60 minutes on an Apple Silicon machine
-# (the x86_64 images are emulated).
+# Requires Docker (started). Linux jobs run in the same base images as CI:
+# x86_64 through emulation on Apple Silicon, arm64 natively. Expect this to
+# take a while; it covers the whole matrix.
 set -u
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 FAILED=()
-SKIP_WINDOWS=0
-SKIP_AMD64=0
-
-for arg in "$@"; do
-  case "$arg" in
-    --skip-windows) SKIP_WINDOWS=1 ;;
-    --skip-amd64)   SKIP_AMD64=1 ;;
-    *) echo "unknown argument: $arg" >&2; exit 2 ;;
-  esac
-done
+CACHE_HOST="${BIALET_CI_CACHE:-$HOME/.cache/bialet-ci}"
+mkdir -p "$CACHE_HOST"
 
 note() { printf '\n=== %s ===\n' "$*"; }
 record() { # name status
@@ -38,7 +29,7 @@ record() { # name status
 }
 
 if ! docker info >/dev/null 2>&1; then
-  echo "Docker is not running; the cross-platform jobs cannot run." >&2
+  echo "Docker is not running; the CI jobs cannot run." >&2
   echo "Start Docker Desktop, then run this script again." >&2
   exit 2
 fi
@@ -52,116 +43,69 @@ if [ -n "$(git -C "$ROOT" status --porcelain)" ]; then
 fi
 RELEASE_SHA="$(git -C "$ROOT" rev-parse HEAD)"
 
-# ── macOS host: the same two commands the release skill runs ────────────────
-note "macOS host: make check + check-mingw"
-( cd "$ROOT" && make clean && make -j"$(sysctl -n hw.ncpu)" && make check && make check-mingw )
-record "macOS host (make check, check-mingw)" $?
+# On an Apple Silicon Mac the x86_64 legs run through Rosetta, which cannot
+# mmap its translation cache inside the default RLIMIT_AS (128 MB): every HTTP
+# worker would restart-loop before serving. Raise the limits for those
+# emulated runs only; the arm64 and macOS legs above run natively.
+EMULATED_AMD64_ENV=(-e TEST_SERVER_EXTRA_ARGS="-m 8192 -M 16384")
 
-# ── Linux arm64: build, full HTTP suite, in-process suite ───────────────────
-note "Linux arm64 suite (ubuntu:22.04)"
-docker run --rm --platform linux/arm64 \
-  -e DEBIAN_FRONTEND=noninteractive -e TZ=UTC \
-  -v "$ROOT:/src:ro" ubuntu:22.04 bash -c '
-  set -e
-  apt-get update -qq
-  apt-get install -y -qq build-essential libsqlite3-dev libcurl4-openssl-dev \
-    libssl-dev python3 curl sqlite3 tzdata >/dev/null
-  mkdir /w && cp -a /src/. /w && cd /w
-  make clean && make -j4
-  ./tests/run.sh ./build/bialet 127.0.0.1 7712
-  ./build/bialet -T tests'
-record "Linux arm64 (run.sh + -T)" $?
+docker_job() { # label platform image script [extra docker args...]
+  local label="$1" platform="$2" image="$3" script="$4"
+  shift 4
+  note "$label"
+  docker run --rm --platform "$platform" \
+    -e DEBIAN_FRONTEND=noninteractive -e TZ=UTC \
+    -e BIALET_CI_CACHE=/cache \
+    -v "$ROOT:/src:ro" -v "$CACHE_HOST:/cache" \
+    "$@" "$image" bash -c '
+      set -e
+      mkdir /w && cp -a /src/. /w && cd /w
+      ./"$0"
+    ' "$script"
+  record "$label" $?
+}
 
-# ── Linux x86_64: build, full HTTP suite, in-process suite ──────────────────
-if [ "$SKIP_AMD64" -eq 0 ]; then
-  note "Linux x86_64 suite (ubuntu:24.04, emulated on Apple Silicon)"
-  # On an Apple Silicon Mac this leg runs through Rosetta, which cannot mmap
-  # its translation cache inside the default RLIMIT_AS (128 MB): every HTTP
-  # worker would restart-loop before serving, which is emulation, not a bug.
-  # The limits themselves are exercised natively by the arm64 leg above and by
-  # CI; here they are raised so the suite can run.
-  docker run --rm --platform linux/amd64 \
-    -v "$ROOT:/src:ro" ubuntu:24.04 bash -c '
-    set -e
-    apt-get update -qq
-    apt-get install -y -qq build-essential libsqlite3-dev libcurl4-openssl-dev \
-      libssl-dev python3 curl sqlite3 >/dev/null
-    mkdir /w && cp -a /src/. /w && cd /w
-    make clean && make -j4
-    TEST_SERVER_EXTRA_ARGS="-m 8192 -M 16384" \
-      ./tests/run.sh ./build/bialet 127.0.0.1 7711
-    ./build/bialet -T tests'
-  record "Linux x86_64 (run.sh + -T)" $?
-else
-  note "Linux x86_64 suite skipped (--skip-amd64)"
-fi
+host_job() { # label script
+  local label="$1" script="$2"
+  note "$label"
+  ( cd "$ROOT" && "./$script" )
+  record "$label" $?
+}
 
-# ── musl (Alpine): the archive the release ships ────────────────────────────
-note "Linux musl build (alpine:3.25)"
-( cd "$ROOT" && make check-musl )
-record "Linux musl (check-musl)" $?
+# ── macOS arm64 ─────────────────────────────────────────────────────────────
+host_job "macOS arm64 (make check)" "tools/ci/macos.sh"
 
-# ── Sanitizers: the exact CI job (GCC on ubuntu:24.04) ─────────────────────
-note "Sanitizers (ASan + UBSan, GCC, ubuntu:24.04)"
-docker run --rm --platform linux/amd64 -v "$ROOT:/src:ro" ubuntu:24.04 bash -c '
-  set -e
-  apt-get update -qq
-  apt-get install -y -qq build-essential libsqlite3-dev libcurl4-openssl-dev \
-    libssl-dev pkg-config python3 curl >/dev/null
-  mkdir /w && cp -a /src/. /w && cd /w
-  make clean
-  make -j4 \
-    EXTRA_CFLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer" \
-    EXTRA_LDFLAGS="-fsanitize=address,undefined"
-  ASAN_OPTIONS=detect_leaks=0:abort_on_error=1 \
-    UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
-    ./build/bialet -T tests
-  python3 tools/check_docs_examples.py --binary ./build/bialet --docs docs'
-record "Sanitizers (GCC ASan+UBSan)" $?
+# ── Linux x86_64 matrix ────────────────────────────────────────────────────
+for leg in \
+  "gcc ubuntu-22.04 ubuntu:22.04 gcc" \
+  "gcc ubuntu-24.04 ubuntu:24.04 gcc" \
+  "clang ubuntu-22.04 ubuntu:22.04 clang"; do
+  read -r cc ubuntu image compiler <<< "$leg"
+  docker_job "Test ($cc, $ubuntu)" "linux/amd64" "$image" "tools/ci/linux-glibc.sh" \
+    "${EMULATED_AMD64_ENV[@]}" -e CC="$compiler"
+done
 
-# ── Windows: the static .exe and the suite under Wine ───────────────────────
-if [ "$SKIP_WINDOWS" -eq 0 ]; then
-  note "Windows x86_64 (MinGW static build + Wine suite)"
-  docker run --rm --privileged --platform linux/amd64 \
-    -v "$ROOT:/src:ro" ubuntu:22.04 bash -c '
-    set -e
-    apt-get update -qq
-    apt-get install -y -qq gcc-mingw-w64-x86-64-posix gcc make unzip curl perl \
-      wine64 lsof >/dev/null
-    cd /tmp
-    curl -fsSLO https://www.sqlite.org/2024/sqlite-amalgamation-3460100.zip
-    unzip -q sqlite-amalgamation-3460100.zip
-    cd sqlite-amalgamation-3460100
-    x86_64-w64-mingw32-gcc -c sqlite3.c -O2 -o sqlite3.o
-    x86_64-w64-mingw32-ar rcs libsqlite3.a sqlite3.o
-    install -Dm644 libsqlite3.a /usr/x86_64-w64-mingw32/lib/libsqlite3.a
-    install -Dm644 sqlite3.h sqlite3ext.h -t /usr/x86_64-w64-mingw32/include/
-    cd /tmp
-    curl -fsSLO https://www.openssl.org/source/openssl-3.0.15.tar.gz
-    tar xf openssl-3.0.15.tar.gz
-    cd openssl-3.0.15
-    ./Configure mingw64 --cross-compile-prefix=x86_64-w64-mingw32- \
-      --prefix=/usr/x86_64-w64-mingw32 --libdir=lib no-shared no-tests >/dev/null
-    make -j4 >/dev/null
-    make install_sw >/dev/null
-    mkdir /w && cp -a /src/. /w && cd /w
-    make clean && CC=x86_64-w64-mingw32-gcc make static
-    mount -t binfmt_misc binfmt_misc /proc/sys/fs/binfmt_misc 2>/dev/null || true
-    # binfmt_misc belongs to the Docker VM, not the container: a previous run
-    # (or another tool) may have registered WinePE already, and writing the
-    # entry again fails with EEXIST. Reuse it instead of aborting.
-    if [ ! -e /proc/sys/fs/binfmt_misc/WinePE ]; then
-      echo ":WinePE:M::MZ::/usr/bin/wine64:" > /proc/sys/fs/binfmt_misc/register
-    fi
-    # Create the Wine prefix up front. The first wine invocation initialises it,
-    # and on this emulated runner that can take longer than the startup in the suite
-    # wait, which then reports "server port never came up" with no test running.
-    WINEDEBUG=-all wineboot -u >/dev/null 2>&1 || true
-    WINEDEBUG=-all ./tests/run.sh ./build/bialet.exe 127.0.0.1 7221'
-  record "Windows x86_64 (Wine suite)" $?
-else
-  note "Windows suite skipped (--skip-windows)"
-fi
+# ── Linux arm64 ────────────────────────────────────────────────────────────
+docker_job "Test (gcc, ubuntu-22.04-arm)" "linux/arm64" "ubuntu:22.04" \
+  "tools/ci/linux-arm64.sh"
+
+# ── Linux static release configuration ─────────────────────────────────────
+docker_job "Linux x86_64 (static, mimalloc)" "linux/amd64" "ubuntu:22.04" \
+  "tools/ci/linux-static.sh" "${EMULATED_AMD64_ENV[@]}"
+
+# ── Sanitizers ─────────────────────────────────────────────────────────────
+docker_job "Sanitizers (ASan + UBSan)" "linux/amd64" "ubuntu:24.04" \
+  "tools/ci/sanitizers.sh"
+
+# ── Windows ────────────────────────────────────────────────────────────────
+docker_job "Windows syntax (MinGW)" "linux/amd64" "ubuntu:22.04" \
+  "tools/ci/mingw-syntax.sh"
+docker_job "Windows x86_64 (Wine suite)" "linux/amd64" "ubuntu:22.04" \
+  "tools/ci/windows-wine.sh" --privileged
+
+# ── musl (Alpine) and Docker image ─────────────────────────────────────────
+host_job "Linux musl (Alpine)" "tools/ci/musl.sh"
+host_job "Docker image" "tools/ci/docker-image.sh"
 
 printf '\n================ summary ================\n'
 if [ "${#FAILED[@]}" -eq 0 ]; then
@@ -169,10 +113,10 @@ if [ "${#FAILED[@]}" -eq 0 ]; then
   # it names the exact commit the tag must point at.
   printf 'sha=%s\nepoch=%s\n' "$RELEASE_SHA" "$(date +%s)" \
     > "$ROOT/.git/bialet-release-gate"
-  echo "All local release gates passed for $RELEASE_SHA."
+  echo "All local CI jobs passed for $RELEASE_SHA."
   echo "Marker written: .git/bialet-release-gate"
   exit 0
 fi
-printf 'Failed gates:\n'
+printf 'Failed jobs:\n'
 for f in "${FAILED[@]}"; do printf '  - %s\n' "$f"; done
 exit 1

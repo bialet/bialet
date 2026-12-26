@@ -2396,9 +2396,9 @@ run_test "UTF-8 range slices stay intact" "utf8-range" "v=café" 200 "lit:true|l
 run_test "UTF-8 code point above max   " "utf8-codepoint" 200 "same:yes|byte:244|iter:yes"
 
 # Tests - HTTP & External
-run_test "API call                    " "http"            200 "Adeel Solangi"
-run_test "Third party modules         " "emoji"           200 "❤️"
+run_test "Local module imports        " "emoji"           200 "❤️"
 if [[ "$ECHO_REACHABLE" == 1 ]]; then
+  run_test "API call                    " "http?target=http://$HOST:$ECHO_PORT" 200 "Adeel Solangi"
   run_test "Http POST PUT DELETE        " "http-methods?target=http://$HOST:$ECHO_PORT" 200 "POST|PUT|DELETE|GET|GET"
   run_test "Http client headers/auth/json " "http-client?target=http://$HOST:$ECHO_PORT" 200 "hello|Basic YWRtaW46c2VjcmV0|v|null"
   run_test "Http handle reuse resets state" "http-reuse?target=http://$HOST:$ECHO_PORT" 200 \

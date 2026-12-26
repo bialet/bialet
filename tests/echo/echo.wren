@@ -9,6 +9,7 @@
 //   mode=form      -> echoes back the "k" and "v" form fields
 //   mode=echo      -> returns the "msg" query parameter
 //   mode=utf8      -> sets a UTF-8 header, returns "ok"
+//   mode=api       -> returns the small JSON fixture Http tests read
 var mode = Request.get("mode")
 
 if (mode == "header") return Request.header("x-echo") || "no-header"
@@ -73,6 +74,10 @@ if (mode == "echo") return Request.get("msg") || "empty"
 if (mode == "utf8") {
   Response.header("X-Utf8", "ñandú-ñ")
   return "ok"
+}
+if (mode == "api") {
+  Response.json(Json.parse("[{\"name\":\"Adeel Solangi\"}]"))
+  return
 }
 if (Request.isPost) return "POST"
 if (Request.method == "PUT") return "PUT"

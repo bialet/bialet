@@ -32,8 +32,14 @@ OPENSSL_SHA256=23c666d0edf20f14249b3d8f0368acaee9ab585b09e1de82107c66e1f3ec9533
 # paths probed by tools/check_mingw_syntax.sh.
 PREFIX="${MINGW_PREFIX:-/usr/x86_64-w64-mingw32}"
 # `SUDO=`, not `${SUDO:-sudo}`: an empty SUDO has to mean "no sudo", for a
-# writable MINGW_PREFIX.
-SUDO="${SUDO-sudo}"
+# writable MINGW_PREFIX. When unset, root containers run without sudo.
+if [ -z "${SUDO+x}" ]; then
+  if [ "$(id -u)" -eq 0 ]; then
+    SUDO=""
+  else
+    SUDO="sudo"
+  fi
+fi
 
 require() {
   if ! command -v "$1" >/dev/null 2>&1; then

@@ -1,17 +1,19 @@
 #!/bin/bash
 #
-# Pre-push hook: refuse to publish a release tag that did not pass the full
-# local gate for the exact commit it points at.
+# Pre-push hook: refuse to publish a release tag unless the exact commit it
+# points at passed both the full local gate and GitHub CI.
 #
-# `tools/check_release.sh` (make check-release) runs every CI and release job
-# locally -- host checks, Linux arm64 and x86_64 suites, musl, the GCC
-# sanitizer build and the Windows suite under Wine -- and only on success
-# writes .git/bialet-release-gate with the commit SHA. This hook is the hard
-# rule: a v* tag whose commit has no fresh marker is not pushed.
+# `tools/check_release.sh` (make check-release) runs the same tools/ci scripts
+# as CI locally and writes .git/bialet-release-gate with the commit SHA on
+# success. This hook requires a fresh marker for the tagged commit AND a
+# completed-successful CI run for it on GitHub. Auto-releases are created by
+# the Release workflow after CI passes, so this hook guards manual tag pushes.
 #
 # 1.4.5 and 1.4.6 were tagged after partial local gates (clang-only sanitizers,
-# no Wine) and both failed in the release workflow. This makes that impossible
-# from a checkout that has the hook installed (`make install-hooks`).
+# no Wine) and both failed in the release workflow. 1.4.9 was tagged before CI
+# finished and the Guard failed on a missing/in-progress run. This hook makes
+# both impossible from a checkout that has the hook installed
+# (`make install-hooks`).
 set -u
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -57,7 +59,25 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     exit 1
   fi
 
-  echo "pre-push: $tag passed the local release gate for $commit."
+  if ! command -v gh >/dev/null 2>&1; then
+    echo "pre-push: refusing to push $tag: gh is required to verify CI on $commit." >&2
+    exit 1
+  fi
+  line="$(gh api "repos/{owner}/{repo}/actions/workflows/ci.yml/runs?head_sha=${commit}&event=push&per_page=1" \
+    --jq '(.workflow_runs[0] // {}) | "\(.status // "missing") \(.conclusion // "")"')" || {
+    echo "pre-push: refusing to push $tag: could not query GitHub CI for $commit." >&2
+    exit 1
+  }
+  status="${line%% *}"
+  conclusion="${line#* }"
+  if [ "$status" != "completed" ] || [ "$conclusion" != "success" ]; then
+    echo "pre-push: refusing to push $tag: CI on $commit is ${status}/${conclusion:-pending}." >&2
+    echo "          Wait for CI to finish green on main, then push the tag (or let" >&2
+    echo "          the Release workflow create it automatically)." >&2
+    exit 1
+  fi
+
+  echo "pre-push: $tag passed the local release gate and CI for $commit."
 done
 
 exit 0

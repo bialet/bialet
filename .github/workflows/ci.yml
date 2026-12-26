@@ -1,23 +1,17 @@
 name: CI
 
-# Builds and runs the suite on every pull request and every push to main.
+# Builds and runs the full test matrix on every pull request and every push to
+# main. This is the only place tests gate a release: release.yml builds and
+# publishes after this workflow is green on the release-bump commit, and runs
+# no test suite of its own.
 #
-# Before this workflow the only automated run of tests/run.sh was the release
-# gate on a tag and the pre-commit hook, which only exists on the machine that
-# commits. A pull request from anyone else therefore went green with no checks
-# actually executed.
-#
-# It covers the three things that can break silently: the pinned actions, the
-# Linux build and suite on the oldest and current LTS, and the Windows syntax
-# gate. The Windows job is a compile-only gate (-c, never a link); the PE
-# binary is built and run under Wine only by release.yml on a tag.
+# Every job calls a script in tools/ci/. tools/check_release.sh calls the same
+# scripts in the same base images, so a local run and a CI run execute the same
+# commands instead of two lists that drift.
 #
 # The job names below are the required status checks on main (see
 # CONTRIBUTING.md). Renaming a job silently drops the requirement, so keep the
 # two in sync.
-#
-# The Linux jobs run `make check`, the same target the pre-commit hook runs, so
-# there is one definition of "the suite" instead of two that drift.
 
 on:
   push:
@@ -65,67 +59,48 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential clang libsqlite3-dev \
-            libcurl4-openssl-dev libssl-dev pkg-config python3 curl sqlite3
-
-      # make check rebuilds nothing on its own: it runs the binary it finds. A
-      # stale build/ would make the suite test the previous commit, so start
-      # from scratch every time.
       - name: Build and test
         env:
           CC: ${{ matrix.cc }}
-        run: make clean && make -j"$(nproc)" && make check
+        run: ./tools/ci/linux-glibc.sh
 
-  # AddressSanitizer and UndefinedBehaviorSanitizer over the in-process suite.
-  # The audit that found the NUL-truncation and JSON bugs ran ASan/UBSan by
-  # hand; nothing did it in CI, and a UBSan abort inside `bialet -t` once passed
-  # as "0 of 429 tests failed" because the harness only checked a non-zero exit.
-  # halt_on_error and -fno-sanitize-recover make every report fail the job.
-  # -T is used here instead of the full HTTP suite because it is the
-  # deterministic half (it boots a VM per file and touches SQLite, JSON,
-  # Markdown, sessions and crypto) and the connection-level tests already run
-  # in the matrix above.
-  sanitizers:
-    name: Sanitizers (ASan + UBSan)
+  # The release binary links static SQLite/curl/OpenSSL and mimalloc. CI tests
+  # the same configuration before the tag, so a release-only link or runtime
+  # failure cannot first appear on the tag.
+  linux-static:
+    name: Linux x86_64 (static, mimalloc)
     needs: lockfile
-    runs-on: ubuntu-24.04
-    env:
-      ASAN_OPTIONS: detect_leaks=0:abort_on_error=1
-      UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
-      - name: Install build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential libsqlite3-dev \
-            libcurl4-openssl-dev libssl-dev pkg-config python3 curl
+      - uses: actions/cache@v6.1.0
+        with:
+          path: ~/.cache/bialet-ci
+          key: bialet-ci-${{ runner.os }}-${{ runner.arch }}-mimalloc-${{ hashFiles('tools/release/build-mimalloc.sh') }}
 
-      - name: Build with sanitizers
-        run: |
-          make clean
-          make -j"$(nproc)" \
-            EXTRA_CFLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer" \
-            EXTRA_LDFLAGS="-fsanitize=address,undefined"
+      - name: Build release configuration and test
+        run: ./tools/ci/linux-static.sh
 
-      - name: Run the in-process suite
-        run: ./build/bialet -T tests
+  # AddressSanitizer and UndefinedBehaviorSanitizer over the in-process suite,
+  # plus the documentation examples. halt_on_error and -fno-sanitize-recover
+  # make every report fail the job.
+  sanitizers:
+    name: Sanitizers (ASan + UBSan)
+    needs: lockfile
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Validate the documentation examples
-        run: python3 tools/check_docs_examples.py --binary ./build/bialet --docs docs
+      - name: Run sanitizers
+        run: ./tools/ci/sanitizers.sh
 
-  # The Windows release is cross-compiled; nothing in the pull request path
-  # compiled a single line for _WIN32, so a Windows-only break (LLP64 `long`,
-  # unguarded POSIX calls, -Wformat-truncation) reached the tag. This job runs
-  # the same fast gate a dev machine runs (make check-mingw) with --require, so
-  # an uninstalled toolchain or a missing header fails the job instead
-  # of skipping green. It compiles with -c and never links, so it installs
-  # headers only; release.yml builds the libraries for the real binary.
+  # The fast Windows compile gate (make check-mingw with --require so a missing
+  # toolchain fails instead of skipping green).
   windows-syntax:
     name: Windows syntax (MinGW)
     needs: lockfile
@@ -135,28 +110,30 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install MinGW toolchain
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y gcc-mingw-w64-x86-64-posix \
-            build-essential curl unzip perl
-
-      # Headers only: the gate compiles, it does not link. tools/mingw_headers.sh
-      # downloads the same pinned SQLite/OpenSSL sources and sha256 digests
-      # release.yml uses and installs just the include/ tree.
-      - name: Install Windows headers
-        run: ./tools/mingw_headers.sh
-
       - name: Compile every source for _WIN32
-        run: make check-mingw MINGW_CHECK_ARGS=--require
+        run: ./tools/ci/mingw-syntax.sh
 
-  # The suite above runs on glibc/x86_64. The release ships three artifacts
-  # that path never builds: the Docker image and the -musl archive (Alpine,
-  # musl), and the arm64 archive. Each one has failed at tag time while every
-  # check on this page was green: 1.4.0 was tagged with -Wformat-truncation
-  # errors that only musl's headers and aarch64's GCC emitted, and the tag is
-  # public the moment it is pushed. These two jobs are the same class of gate as
-  # the Windows one above: compile what ships, at pull-request time.
+  # The actual Windows PE, cross-compiled and run under Wine. release.yml
+  # builds and packages the same binary; this job owns the test suite.
+  windows-wine:
+    name: Windows x86_64 (Wine)
+    needs: lockfile
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/cache@v6.1.0
+        with:
+          path: ~/.cache/bialet-ci
+          key: bialet-ci-${{ runner.os }}-${{ runner.arch }}-windows-deps-${{ hashFiles('tools/release/build-windows.sh') }}
+
+      - name: Build Windows binary and run Wine suite
+        run: ./tools/ci/windows-wine.sh
+
+  # The release ships a -musl archive and a Docker image; compile and smoke
+  # test the same artifact before the tag instead of on it.
   musl:
     name: Linux musl (Alpine)
     needs: lockfile
@@ -166,12 +143,20 @@ jobs:
         with:
           persist-credentials: false
 
-      # Docker is preinstalled on the runner. The script pulls the pinned
-      # alpine:3.25 image (the one the release and the Dockerfile build
-      # against) and compiles the tree inside it with -Werror, which is what
-      # the Docker image job does after the tag.
-      - name: Build against musl
-        run: ./tools/check_musl_build.sh --require
+      - name: Build musl archive and smoke test
+        run: ./tools/ci/musl.sh
+
+  docker-image:
+    name: Docker image
+    needs: lockfile
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the Docker image
+        run: ./tools/ci/docker-image.sh
 
   test-arm64:
     name: Test (gcc, ubuntu-22.04-arm)
@@ -182,13 +167,22 @@ jobs:
         with:
           persist-credentials: false
 
-      # tzdata is part of the runner image; the suite asserts Pacific/Kiritimati
-      # applies, which needs a real zone database.
-      - name: Install build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential libsqlite3-dev \
-            libcurl4-openssl-dev libssl-dev pkg-config python3 curl sqlite3
+      - uses: actions/cache@v6.1.0
+        with:
+          path: ~/.cache/bialet-ci
+          key: bialet-ci-${{ runner.os }}-${{ runner.arch }}-mimalloc-${{ hashFiles('tools/release/build-mimalloc.sh') }}
+
+      - name: Build release configuration and test
+        run: ./tools/ci/linux-arm64.sh
+
+  macos-arm64:
+    name: macOS arm64
+    needs: lockfile
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Build and test
-        run: make clean && make -j"$(nproc)" && make check
+        run: ./tools/ci/macos.sh

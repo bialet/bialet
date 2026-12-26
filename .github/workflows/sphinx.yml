@@ -16,6 +16,11 @@ on:
         required: false
         type: boolean
         default: true
+      ref:
+        description: Commit to build (release passes the tag commit)
+        required: false
+        type: string
+        default: ''
   workflow_dispatch:
     inputs:
       verify_links:
@@ -48,7 +53,8 @@ jobs:
         with:
           # A manual run publishes the default branch, never the branch the
           # operator happened to select: this job writes to bialet.dev.
-          ref: ${{ github.event_name == 'workflow_dispatch' && github.event.repository.default_branch || github.sha }}
+          # A release call passes the exact commit the release tag points at.
+          ref: ${{ inputs.ref || (github.event_name == 'workflow_dispatch' && github.event.repository.default_branch || github.sha) }}
           persist-credentials: false
 
       - name: Setup Python

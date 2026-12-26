@@ -113,69 +113,34 @@ release. 1.4.5 and 1.4.6 repeated it in smaller form: a clang-only local
 sanitizer build missed GCC's `-Werror=stringop-truncation`, and the Windows
 suite under Wine was never run locally, so both failed after the tag.
 
-**The gate is one command:** `make check-release` runs every job below, in the
-same containers and with the same flags as CI and the release workflow. Run it
-from a clean tree and paste its final summary into the release notes. Do not
-tag while any line says `FAIL`. The individual commands remain documented for
-debugging a failing job, but running a subset is not the gate.
+**The gate is one command:** `make check-release` runs every CI job locally
+through the same `tools/ci/*.sh` scripts and base images CI uses. Run it from a
+clean tree and paste its final summary into the release notes. Do not tag while
+any line says `FAIL`. The individual commands remain documented for debugging
+a failing job, but running a subset is not the gate.
 
 **The rule is enforced mechanically, not by this document:**
 
 - `make check-release` writes `.git/bialet-release-gate` with the commit SHA
   only when every job passed.
 - `.githooks/pre-push` (installed by `make install-hooks`) refuses to push any
-  `v*` tag unless that marker matches the tagged commit and is younger than 7
-  days. A hand-made `git tag` cannot be published without it.
-- `make tag VERSION=X.Y.Z` creates the annotated tag only for a clean tree with
-  a matching marker; it is the normal way to tag.
-- The release workflow's `Guard` job queries GitHub for the CI run of the
-  tagged commit and fails before any build when its conclusion is not
-  `success`. A tag on a red commit cannot publish a release.
+  `v*` tag unless that marker matches the tagged commit, is younger than 7
+  days, and GitHub CI on that commit is completed-successful.
+- CI is the single test owner. `.github/workflows/release.yml` is triggered by
+  CI completing on a release-bump commit, creates the annotated tag only after
+  builds and smoke tests pass, and does not re-run the test suite. Guard still
+  verifies CI on manual tag pushes and `workflow_dispatch` (waiting for an
+  in-progress CI run instead of failing on a null conclusion).
+- `make tag VERSION=X.Y.Z` remains available for manual recovery; the pre-push
+  hook enforces the same checks.
 
-- **macOS arm64 (host):**
-  `make clean && make && make check && make check-mingw && make check-musl`.
-- **Linux arm64 (required):** the release ships an `aarch64` archive and its GCC
-  diagnoses warnings the x86_64 one does not. On an Apple Silicon machine the
-  container is native:
-  ```bash
-  docker run --rm --platform linux/arm64 \
-    -e DEBIAN_FRONTEND=noninteractive -e TZ=UTC \
-    -v "$PWD:/src:ro" ubuntu:22.04 bash -c '
-    apt-get update -qq && apt-get install -y -qq build-essential libsqlite3-dev \
-      libcurl4-openssl-dev libssl-dev python3 curl sqlite3 tzdata >/dev/null
-    mkdir /w && cp -a /src/. /w && cd /w && make clean && make -j4 && \
-      ./tests/run.sh ./build/bialet 127.0.0.1 7712'
-  ```
-  `tzdata` is not optional: without it three timezone tests fail on a missing
-  `Pacific/Kiritimati`, which is a container gap and not an arm64 bug.
-  `DEBIAN_FRONTEND=noninteractive` is not optional either: the tzdata package
-  otherwise blocks on its zone prompt and the run hangs with no output.
-- **Linux x86_64 (required, same compiler family as the release):**
-  - Start Docker if it is not running (`open -a Docker`, then wait for
-    `docker info`). "Docker is down" blocks the release; do not tag without it.
-  - Build with the release flags in `ubuntu:24.04` (or 22.04, the oldest
-    supported) and run the whole suite there, not just `make`:
-    ```bash
-    docker run --rm -v "$PWD:/src:ro" ubuntu:24.04 bash -c '
-      apt-get update -qq && apt-get install -y -qq build-essential libsqlite3-dev \
-        libcurl4-openssl-dev libssl-dev python3 curl sqlite3 >/dev/null
-      mkdir /w && cp -a /src/. /w && cd /w && make clean && make -j4 && \
-      ./tests/run.sh ./build/bialet 127.0.0.1 7711 && ./build/bialet -T tests'
-    ```
-  - `make clean` is part of the command on purpose: the copy brings the host's
-    `build/` directory with macOS Mach-O objects, and linking them inside the
-    container fails with "file not recognized". Never copy `build/` into the
-    container and expect the host's objects to link.
-  - Why it is mandatory: clang on macOS does not diagnose GCC-only warnings
-    such as `-Wformat-truncation`, and the release sets `-Werror`. Compiling is
-    the minimum; the suite is what proves the binary.
-- **Windows x86_64:** `make check-mingw` for the syntax gate, every time. The
-  Wine suite (`tests/run.sh ./build/bialet.exe`) needs an **x86_64** Linux: on
-  Apple Silicon a Docker container is `aarch64`, `wine64` accepts the binfmt
-  entry and then cannot load the PE, and the suite reports `server process did
-  not start`. Use `docker run --platform linux/amd64 ...` (emulated, slow) or
-  the CI `Windows x86_64` job; say which one, and run the Wine suite when the
-  container is already available.
+- **Local matrix:** run `make check-release` (or `tools/check_release.sh`). It
+  invokes every CI job through the exact `tools/ci/*.sh` script CI runs:
+  macOS arm64 on the host, the three Ubuntu x86_64 matrix legs (emulated on
+  Apple Silicon), Ubuntu 22.04 arm64 natively, the static/mimalloc release
+  configuration, sanitizers, MinGW syntax, Windows/Wine, musl + Alpine smoke,
+  and the Docker image build. Do not hand-roll a subset: if a job changes, the
+  script and `.github/workflows/ci.yml` must change together.
 - **Do not mix build directories.** The Windows crosscompile leaves PE objects
   in `build/`; a later host `make` reuses them and the link fails with "unknown
   file type". Run `make clean` before building for the host (or before the

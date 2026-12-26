@@ -38,3 +38,6 @@ debian/debhelper-build-stamp
 debian/files
 debian/*.substvars
 debian/bialet/
+
+# Release staging directory
+/dist/

@@ -137,11 +137,12 @@ version and the changelog (plus any stale doc string). Do not tag yet.
 tools/check_release.sh          # or: make check-release
 ```
 
-It runs every job the CI and release workflows run, in the same containers and
-with the same flags: host `make check` + `check-mingw`, the Linux arm64 and
-x86_64 builds with both suites, musl, the **GCC** ASan+UBSan build and `-T`,
-and the **Windows static build with the full suite under Wine**. It takes
-30–60 minutes. Its final summary is the gate; paste it into the release notes.
+It runs every CI job through the same `tools/ci/*.sh` scripts and base images:
+macOS arm64 on the host, the three Ubuntu x86_64 matrix legs, Ubuntu 22.04
+arm64 natively, the static/mimalloc release configuration, the **GCC**
+ASan+UBSan build, MinGW syntax, the **Windows static build under Wine**, musl +
+Alpine smoke, and the Docker image build. It takes a while. Its final summary
+is the gate; paste it into the release notes.
 
 Running a subset is not the gate. 1.4.5 and 1.4.6 were tagged after a clang-only
 sanitizer build (which cannot see GCC's `-Werror=stringop-truncation`) and
@@ -251,7 +252,7 @@ High-risk areas in this codebase, check each one the diff touches:
 Pass condition: no confirmed high or critical finding. Everything else is
 written into the final report with severity and a recommendation.
 
-## Phase 4 — Land on `main` and tag
+## Phase 4 — Land on `main` and let CI/release publish
 
 ```bash
 git fetch origin --tags --prune
@@ -267,15 +268,28 @@ confirmation:
 
 ```bash
 git push origin main
-VERSION=X.Y.Z
-git tag -a "v$VERSION" -m "bialet $VERSION"
-git push origin "v$VERSION"
-git cat-file -t "v$VERSION"     # tag
-git tag -n9 "v$VERSION"         # bialet X.Y.Z
+# CI runs the full matrix on the bump commit. When it finishes green, the
+# Release workflow is triggered by workflow_run, creates the annotated tag
+# vX.Y.Z after all builds/smoke tests pass, and publishes the release.
 ```
 
+Do **not** push a tag manually on the normal path: the tag is created by the
+Release workflow only after CI and the builds succeed. If CI fails on the bump
+commit, fix it and push another `chore(release): bump to X.Y.Z` commit (the
+Release workflow only triggers for a bump commit whose subject matches
+`chore(release): bump to X.Y.Z`). To recover an existing tag or republish:
+
+```bash
+gh workflow run release.yml -f tag=vX.Y.Z   # existing tag
+# or, on main with the release-bump commit as HEAD and the tag absent:
+gh workflow run release.yml
+```
+
+Manual tag pushes still work but the pre-push hook refuses them until the local
+gate marker matches and GitHub CI on the commit is green.
+
 Pass condition: `origin/main` contains the bump commit, the tag is annotated
-(`cat-file -t` prints `tag`), and its message is `bialet X.Y.Z`.
+(`git cat-file -t vX.Y.Z` prints `tag`), and its message is `bialet X.Y.Z`.
 
 ## Phase 5 — Verify the GitHub release
 
