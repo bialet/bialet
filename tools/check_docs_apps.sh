@@ -73,7 +73,9 @@ start_app() {
   # `exec` matters: without it this background subshell is only the parent of
   # the server, so killing SERVER_PID left the supervisor (and its worker)
   # running on a deleted temp directory -- three orphans per invocation.
-  ( cd "$APP_DIR" && exec "$BINARY" -h "$HOST" -p "$PORT" -q . >"$APP_DIR/server.log" 2>&1 ) &
+  # TEST_SERVER_EXTRA_ARGS lets an emulated (Rosetta) local gate raise the
+  # worker memory limits the way tests/util.sh does; CI leaves it empty.
+  ( cd "$APP_DIR" && exec "$BINARY" ${TEST_SERVER_EXTRA_ARGS:-} -h "$HOST" -p "$PORT" -q . >"$APP_DIR/server.log" 2>&1 ) &
   SERVER_PID=$!
   local deadline=$(( $(date +%s) + 20 ))
   while (( $(date +%s) < deadline )); do
