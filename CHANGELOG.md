@@ -4,6 +4,14 @@ Releases 1.2.6–1.2.13 were tagged and published on the
 [releases page](https://github.com/bialet/bialet/releases); this file resumes at
 1.2.14.
 
+## 1.4.9 — 2026-12-26
+
+### Changed
+
+- Default server pages (directory listings, error pages) use the docs' warm
+  graphite palette and follow `prefers-color-scheme: dark`, replacing the
+  previous blue-on-white and navy-in-dark styling.
+
 ## 1.4.8 — 2026-12-14
 
 ### Fixed
