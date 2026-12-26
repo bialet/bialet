@@ -146,64 +146,17 @@ is the gate; paste it into the release notes.
 
 Running a subset is not the gate. 1.4.5 and 1.4.6 were tagged after a clang-only
 sanitizer build (which cannot see GCC's `-Werror=stringop-truncation`) and
-without the Wine suite, and both failed after the tag. The individual commands
-below are for debugging a failing job, not for deciding whether to tag.
+without the Wine suite, and both failed after the tag.
 
-The host pieces are:
+Every job is a `tools/ci/*.sh` script; `.github/workflows/ci.yml` and
+`tools/check_release.sh` call the same scripts in the same base images. To
+debug one job, run its script directly (or inspect the matching `docker_job`
+line in `tools/check_release.sh`); do not treat a subset as the gate.
 
-```bash
-make clean && make
-make check
-make check-mingw
-```
-
-`make check` runs `check-wren-inc` (embedded Wren `.inc` files match a fresh
-regeneration), `tests/run.sh`, `bialet -T tests/`, and `check-examples`.
-`make check-mingw` compiles every source with `-fsyntax-only` for `_WIN32` and
-skips cleanly when MinGW or the SQLite/curl/OpenSSL target headers are absent.
-
-Linux x86_64 mirror. **Required when Docker is running, not optional:** clang
-on macOS does not diagnose GCC-only warnings, and a `-Wformat-truncation` in
-`bialet init` tagged 1.3.0 with a scaffold that Linux x86_64, Linux arm64 and
-the Docker job all refused to compile. The release then never published.
-
-```bash
-docker info > /dev/null
-tools/crosscompile.sh linux
-```
-
-That produces `build/bialet` for Linux in an `ubuntu:22.04` container. It cannot
-run on the macOS host, so also build and run the suite inside an Ubuntu
-container with the test dependencies (build-essential, libsqlite3-dev,
-libcurl4-openssl-dev, libssl-dev, curl, sqlite3, python3):
-
-```bash
-docker run --rm -v "$PWD:/src:ro" ubuntu:24.04 bash -c '
-  apt-get update -qq && apt-get install -y -qq build-essential libsqlite3-dev \
-    libcurl4-openssl-dev libssl-dev python3 curl sqlite3 >/dev/null
-  mkdir /w && cp -a /src/. /w && cd /w && make -j4 && \
-  ./tests/run.sh ./build/bialet 127.0.0.1 7711 && ./build/bialet -T tests'
-```
-
-A build-only pass is not a substitute for the suite; an unrunnable platform
-(Windows without Wine, Linux without Docker) is a gap to state in the release
-summary.
-
-Honest matrix:
-
-| Platform              | Local gate (`check_release.sh`)                        | CI                        |
-| --------------------- | ------------------------------------------------------ | ------------------------- |
-| macOS arm64 (host)    | `make check` + `check-mingw`                           | suite                     |
-| Linux x86_64          | Ubuntu 24.04 container, full suite + `-T`              | suite                     |
-| Linux arm64           | Ubuntu 22.04 container, full suite + `-T`              | suite                     |
-| Linux musl            | Alpine container build                                 | musl job                  |
-| Sanitizers            | Ubuntu 24.04 **GCC** ASan+UBSan, `-T`, docs examples    | sanitizer job             |
-| Windows x86_64 (Wine) | MinGW static build + full suite under Wine             | cross-compile + Wine suite |
-
-The authoritative runs are the workflow jobs. The `release` job `needs` every
-platform job, so a red suite blocks publication before any asset is published.
-The tag, however, is already pushed by then, which is why the local gate comes
-first: a broken build caught here costs a reset, not a patch release.
+The authoritative run is CI on the bump commit. The Release workflow is
+triggered only after CI completes green on a release-bump commit, creates the
+tag only after all builds and smoke tests pass, and runs no test suites. This is
+why a red test cannot first appear on a tag push.
 
 Known-environmental, not waivers: `tests/run.sh` skips two tests on a `.exe`
 target (nested relative import, `folder.wren` symlink) because Wine does not
@@ -316,8 +269,8 @@ Every job must be `success`, and these must all appear:
 - `PPA / upload (<distro>)`, one per supported Ubuntu release
 - `Documentation / build` and `Documentation / deploy`
 
-`PPA / lockfile` reports `skipped` on a tag push by design: it only runs on
-`workflow_dispatch`. For a prerelease tag the PPA upload jobs are skipped too,
+`PPA / lockfile` reports `skipped` on normal release runs by design: it only
+runs on `workflow_dispatch`. For a prerelease tag the PPA upload jobs are skipped too,
 and so is every package-manager job (neither registry carries a
 prerelease). A package-manager job whose secret is not configured logs a warning
 and skips its push without failing the run: that is expected until the

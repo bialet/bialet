@@ -103,10 +103,13 @@ files.
 
 ### Before a release: every OS, before the tag (blocking gate)
 
-The tag is public the moment it is pushed, and the workflow builds it after.
+The tag is public the moment it is pushed and a release cannot be unpublished.
 Every platform the release ships must therefore be built and tested **before**
-the tag. This gate is not advisory and has no "state it as a gap" escape: a
-platform that cannot be checked locally is a release blocker, not a caveat.
+the version bump lands on main. CI runs the full matrix on every push, and the
+Release workflow creates the tag only after CI is green and the builds and
+smoke tests succeed. This gate is not advisory and has no "state it as a gap"
+escape: a platform that cannot be checked locally is a release blocker, not a
+caveat.
 1.4.0 was tagged after a macOS-only gate and Linux x86_64, Linux arm64, Windows
 and Docker all failed on `-Wformat-truncation`; the tag is public and has no
 release. 1.4.5 and 1.4.6 repeated it in smaller form: a clang-only local
@@ -176,8 +179,9 @@ a failing job, but running a subset is not the gate.
 
 ## Windows Build & Test (cross-compile on Linux)
 
-Releases build the Windows binary on Linux (see `.github/workflows/release.yml`);
-no Windows host is needed. The mingw sysroot must provide static `sqlite3` and
+CI and Release both build the Windows binary on Linux through
+`tools/release/build-windows.sh` and `tools/ci/windows-wine.sh`; no Windows
+host is needed. The mingw sysroot must provide static `sqlite3` and
 `openssl` libs (`/usr/x86_64-w64-mingw32/lib/{libsqlite3,libssl,libcrypto}.a`).
 
 ```bash
@@ -198,39 +202,26 @@ A skip is usable on a laptop and useless in CI, so the workflow runs
 `make check-mingw MINGW_CHECK_ARGS=--require`, which fails instead of skipping.
 `tools/mingw_headers.sh` installs the pinned SQLite (`sqlite3.h`) and OpenSSL
 (generated headers only) targets into `/usr/x86_64-w64-mingw32` for that job;
-it is headers-only on purpose, while `release.yml` still builds the libraries
-for the actual binary.
+it is headers-only on purpose, while `tools/release/build-windows.sh` builds
+the libraries for the actual binary (used by both CI and Release).
 
 ## The other two artifacts `make check` never builds
 
 `make` and the suite run against glibc on x86_64. The release also ships the
-Docker image and the `-musl` archive (Alpine, musl) and the arm64 archive, and
-both have gone red at tag time while every local check was green: 1.4.0 was
-tagged with `-Wformat-truncation` errors that only musl's headers and
-aarch64's GCC emitted. GCC's warning set is not the same across libc and
-architecture, and the tag is public the moment it is pushed.
+Docker image, the `-musl` archive (Alpine, musl) and the arm64 archive, and
+all of them have failed at tag time while every local check was green. GCC's
+warning set is not the same across libc and architecture, and a tag cannot be
+retracted.
 
-```bash
-# musl: compiles the tree in alpine:3.25, the image the Dockerfile and the
-# -musl release build against. Needs Docker; skips cleanly without it.
-make check-musl
+CI owns these configurations through the same scripts the local gate runs:
+`tools/ci/musl.sh` (builds the static musl archive and smoke-tests it on clean
+Alpine), `tools/ci/linux-arm64.sh` (builds the static/mimalloc arm64 release
+binary and runs `make check`), and `tools/ci/docker-image.sh` (builds the
+Dockerfile). `make check-musl` remains a quick compile-only local helper.
 
-# arm64, on an Apple Silicon machine this is native, not emulated
-docker run --rm --platform linux/arm64 \
-  -e DEBIAN_FRONTEND=noninteractive -e TZ=UTC \
-  -v "$PWD:/src:ro" ubuntu:22.04 bash -c '
-  apt-get update -qq && apt-get install -y -qq build-essential libsqlite3-dev \
-    libcurl4-openssl-dev libssl-dev python3 curl sqlite3 tzdata >/dev/null
-  mkdir /w && cp -a /src/. /w && cd /w && make clean && make -j4 && \
-    ./tests/run.sh ./build/bialet 127.0.0.1 7712'
-```
-
-CI runs both on every pull request (the `Linux musl (Alpine)` and
-`Test (gcc, ubuntu-22.04-arm)` jobs), with `--require` for musl so a runner
-without Docker fails instead of skipping green.
-
-Run the suite under Wine by registering a binfmt handler so PE executables run
-directly (needs root), then remove it when done:
+CI's `Windows x86_64 (Wine)` job (and the local gate through
+`tools/ci/windows-wine.sh`) registers a binfmt handler so PE executables run
+directly. Manually, with root:
 
 ```bash
 sudo sh -c 'echo ":WinePE:M::MZ::/usr/bin/wine:" > /proc/sys/fs/binfmt_misc/register'

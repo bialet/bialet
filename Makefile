@@ -241,11 +241,11 @@ MUSL_CHECK_ARGS ?=
 check-musl:
 	./tools/check_musl_build.sh $(MUSL_CHECK_ARGS)
 
-# Every CI and release job, run locally before a tag: host make check, the
-# Linux arm64 and x86_64 suites, musl, the GCC sanitizer build and the Windows
-# static build under Wine. The tag is public before the release workflow runs,
-# so a failure there costs a patch release; this target is the gate that
-# prevents it. Needs Docker.
+# Every CI job, run locally before a tag through the same tools/ci scripts and
+# base images CI uses: macOS, the Ubuntu x86_64/arm64 matrix, the static
+# release configuration, sanitizers, MinGW syntax, Windows/Wine, musl + Alpine
+# smoke and the Docker image. Needs Docker. The tag is created by the Release
+# workflow only after CI and builds pass; this is the local parity gate.
 check-release:
 	./tools/check_release.sh $(RELEASE_CHECK_ARGS)
 
