@@ -10,8 +10,11 @@ Releases 1.2.6–1.2.13 were tagged and published on the
 
 - CI is the single owner of the test matrix: it now also builds and runs the
   static/mimalloc Linux release configuration, the Windows binary under Wine,
-  macOS arm64, the musl archive and the Docker image, using `tools/ci` scripts
-  that `tools/check_release.sh` runs locally in the same base images.
+  the musl archive and the Docker image, using `tools/ci` scripts that
+  `tools/check_release.sh` runs locally in the same base images. macOS arm64 is
+  tested by the local gate on the host (GitHub's hosted arm64 runners cancel
+  queued jobs after 15 minutes); the Release workflow still builds its artifact
+  on `macos-latest`.
 - The Release workflow is triggered by CI completing on a release-bump commit,
   creates the annotated tag only after all builds and smoke tests pass, and no
   longer re-runs the test suite. A manual `workflow_dispatch` can republish an

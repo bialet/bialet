@@ -73,6 +73,10 @@ host_job() { # label script
 }
 
 # ── macOS arm64 ─────────────────────────────────────────────────────────────
+# GitHub's hosted macOS arm64 runners regularly cancel queued jobs after 15
+# minutes without starting a step ("not acquired by Runner of type hosted"),
+# so macOS is tested here on the host rather than in ci.yml. The release
+# workflow still builds the macOS artifact on macos-latest.
 host_job "macOS arm64 (make check)" "tools/ci/macos.sh"
 
 # ── Linux x86_64 matrix ────────────────────────────────────────────────────

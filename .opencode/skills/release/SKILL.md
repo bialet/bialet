@@ -138,11 +138,13 @@ tools/check_release.sh          # or: make check-release
 ```
 
 It runs every CI job through the same `tools/ci/*.sh` scripts and base images:
-macOS arm64 on the host, the three Ubuntu x86_64 matrix legs, Ubuntu 22.04
-arm64 natively, the static/mimalloc release configuration, the **GCC**
-ASan+UBSan build, MinGW syntax, the **Windows static build under Wine**, musl +
-Alpine smoke, and the Docker image build. It takes a while. Its final summary
-is the gate; paste it into the release notes.
+the three Ubuntu x86_64 matrix legs, Ubuntu 22.04 arm64 natively, the
+static/mimalloc release configuration, the **GCC** ASan+UBSan build, MinGW
+syntax, the **Windows static build under Wine**, musl + Alpine smoke, and the
+Docker image build, plus macOS arm64 on the host. macOS is local-only because
+GitHub's hosted macOS arm64 runners cancel queued jobs after 15 minutes without
+running a step; `release.yml` still builds the artifact on `macos-latest`. It
+takes a while. Its final summary is the gate; paste it into the release notes.
 
 Running a subset is not the gate. 1.4.5 and 1.4.6 were tagged after a clang-only
 sanitizer build (which cannot see GCC's `-Werror=stringop-truncation`) and
@@ -153,10 +155,10 @@ Every job is a `tools/ci/*.sh` script; `.github/workflows/ci.yml` and
 debug one job, run its script directly (or inspect the matching `docker_job`
 line in `tools/check_release.sh`); do not treat a subset as the gate.
 
-The authoritative run is CI on the bump commit. The Release workflow is
-triggered only after CI completes green on a release-bump commit, creates the
-tag only after all builds and smoke tests pass, and runs no test suites. This is
-why a red test cannot first appear on a tag push.
+The authoritative run is CI on the bump commit, plus the local macOS job. The
+Release workflow is triggered only after CI completes green on a release-bump
+commit, creates the tag only after all builds and smoke tests pass, and runs no
+test suites. This is why a red test cannot first appear on a tag push.
 
 Known-environmental, not waivers: `tests/run.sh` skips two tests on a `.exe`
 target (nested relative import, `folder.wren` symlink) because Wine does not

@@ -402,15 +402,16 @@ Five GitHub Actions workflows:
   `tools/check_release.sh` also runs locally. It builds with gcc 11, gcc 13,
   clang, and on Ubuntu 22.04 arm64, runs `make check`, tests the static/mimalloc
   Linux release configuration, builds the Windows binary and runs the suite
-  under Wine, builds and tests macOS arm64, builds the musl archive and smoke
-  tests it on Alpine, builds the Docker image, and runs the ASan+UBSan build
-  with documentation examples. All twelve jobs are required status checks on
+  under Wine, builds the musl archive and smoke tests it on Alpine, builds the
+  Docker image, and runs the ASan+UBSan build with documentation examples.
+  macOS arm64 is tested by `make check-release` on the host, not in CI:
+  GitHub's hosted macOS arm64 runners cancel queued jobs after 15 minutes
+  without running a step. All eleven CI jobs are required status checks on
   `main`: `Lockfile / Verify actions.lock`, the three `Test` legs, `Linux
   x86_64 (static, mimalloc)`, `Sanitizers (ASan + UBSan)`, `Windows syntax
-  (MinGW)`, `Windows x86_64 (Wine)`, `Linux musl (Alpine)`, `Docker image`,
-  `Test (gcc, ubuntu-22.04-arm)` and `macOS arm64`. Renaming a job drops the
-  requirement silently, so update the branch protection rule in the same
-  change
+  (MinGW)`, `Windows x86_64 (Wine)`, `Linux musl (Alpine)`, `Docker image`
+  and `Test (gcc, ubuntu-22.04-arm)`. Renaming a job drops the requirement
+  silently, so update the branch protection rule in the same change
 - **release.yml**: runs after CI succeeds on a `chore(release): bump to X.Y.Z`
   commit on `main` (or on a manual tag push / `workflow_dispatch`). Guard
   verifies CI is green on the exact commit, the tag is on `main`, and the tag

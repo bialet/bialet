@@ -11,7 +11,9 @@ name: CI
 #
 # The job names below are the required status checks on main (see
 # CONTRIBUTING.md). Renaming a job silently drops the requirement, so keep the
-# two in sync.
+# two in sync. macOS arm64 is tested by the local gate on the host instead: GitHub's
+# hosted macOS arm64 runners are capacity-constrained and cancel jobs after 15
+# minutes without running a step (see tools/check_release.sh).
 
 on:
   push:
@@ -174,15 +176,3 @@ jobs:
 
       - name: Build release configuration and test
         run: ./tools/ci/linux-arm64.sh
-
-  macos-arm64:
-    name: macOS arm64
-    needs: lockfile
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Build and test
-        run: ./tools/ci/macos.sh

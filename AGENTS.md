@@ -139,11 +139,14 @@ a failing job, but running a subset is not the gate.
 
 - **Local matrix:** run `make check-release` (or `tools/check_release.sh`). It
   invokes every CI job through the exact `tools/ci/*.sh` script CI runs:
-  macOS arm64 on the host, the three Ubuntu x86_64 matrix legs (emulated on
-  Apple Silicon), Ubuntu 22.04 arm64 natively, the static/mimalloc release
-  configuration, sanitizers, MinGW syntax, Windows/Wine, musl + Alpine smoke,
-  and the Docker image build. Do not hand-roll a subset: if a job changes, the
-  script and `.github/workflows/ci.yml` must change together.
+  the three Ubuntu x86_64 matrix legs (emulated on Apple Silicon), Ubuntu 22.04
+  arm64 natively, the static/mimalloc release configuration, sanitizers, MinGW
+  syntax, Windows/Wine, musl + Alpine smoke, and the Docker image build, plus
+  macOS arm64 on the host. macOS is local-only on purpose: GitHub's hosted
+  macOS arm64 runners are capacity-constrained and cancel queued jobs after 15
+  minutes with zero steps; `release.yml` still builds the macOS artifact on
+  `macos-latest`. Do not hand-roll a subset: if a job changes, the script and
+  `.github/workflows/ci.yml` must change together.
 - **Do not mix build directories.** The Windows crosscompile leaves PE objects
   in `build/`; a later host `make` reuses them and the link fails with "unknown
   file type". Run `make clean` before building for the host (or before the
