@@ -12,7 +12,7 @@ PackageName: Bialet
 PackageUrl: https://bialet.dev
 License: MIT
 LicenseUrl: https://github.com/bialet/bialet/blob/main/LICENSE
-Copyright: Copyright (c) 2023-2026 Rodrigo Arce
+Copyright: Copyright (c) 2023-2027 Rodrigo Arce
 ShortDescription: Single-process web framework with embedded Wren and SQLite.
 Description: >-
   Bialet is a web framework that compiles to one executable: an HTTP server,

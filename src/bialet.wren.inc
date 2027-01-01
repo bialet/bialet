@@ -4,7 +4,7 @@ static const char* bialetModuleSource =
 "// This file is part of Bialet, which is licensed under the\n"
 "// MIT License.\n"
 "//\n"
-"// Copyright (c) 2023-2026 Rodrigo Arce\n"
+"// Copyright (c) 2023-2027 Rodrigo Arce\n"
 "//\n"
 "// SPDX-License-Identifier: MIT\n"
 "//\n"
